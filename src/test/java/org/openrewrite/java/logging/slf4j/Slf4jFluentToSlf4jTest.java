@@ -30,8 +30,6 @@ import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 import org.openrewrite.test.SourceSpecs;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -1172,15 +1170,14 @@ class Slf4jFluentToSlf4jTest implements RewriteTest {
                     <scope>runtime</scope>
                 </dependency>
                 """),
-              spec -> spec.after(after -> {
-                  Matcher binding = Pattern.compile("<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>(2\\.\\d+\\.\\d+)</version>").matcher(after);
-                  Matcher core = Pattern.compile("<artifactId>log4j-core</artifactId>\\s*<version>(2\\.\\d+\\.\\d+)</version>").matcher(after);
-                  assertThat(binding.find()).isTrue();
-                  assertThat(core.find()).isTrue();
-                  assertThat(core.group(1)).isEqualTo(binding.group(1));
-                  assertThat(after).doesNotContain("log4j-slf4j-impl", "2.17.1");
-                  return after;
-              })
+              spec -> spec.after(after -> assertThat(after)
+                .doesNotContain("log4j-slf4j-impl")
+                .doesNotContain("2.17.1")
+                .containsPattern("(?s)<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>(2\\.\\d+\\.\\d+)</version>" +
+                                 ".*<artifactId>log4j-core</artifactId>\\s*<version>\\1</version>" +
+                                 "|<artifactId>log4j-core</artifactId>\\s*<version>(2\\.\\d+\\.\\d+)</version>" +
+                                 ".*<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>\\2</version>")
+                .actual())
             ),
             fluentUsage()
           )
