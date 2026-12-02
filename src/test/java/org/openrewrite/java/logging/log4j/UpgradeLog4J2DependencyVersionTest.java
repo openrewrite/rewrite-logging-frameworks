@@ -28,8 +28,8 @@ import static org.openrewrite.maven.Assertions.pomXml;
 
 class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
 
-    // Newest Log4j 2.x at the time of writing is 2.26.1, so match any 2.26 or later 2.2x release
-    private static final String LATEST_2X = "2\\.2[6-9]\\.\\d+";
+    // Newest Log4j 2.x at the time of writing is 2.26.1, so match any 2.26 or later 2.x release
+    private static final String LATEST_2X = "2\\.(2[6-9]|[3-9]\\d|\\d{3,})\\.\\d+";
 
     @Override
     public void defaults(RecipeSpec spec) {
