@@ -117,31 +117,33 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
     @Test
     void slf4j18BindingRaisesSlf4jApiToVersionTwo() {
         rewriteRun(
-          //language=xml
-          pomXml(
-            """
-              <project>
-                  <groupId>com.example</groupId>
-                  <artifactId>app</artifactId>
-                  <version>1</version>
-                  <dependencies>
-                      <dependency>
-                          <groupId>org.slf4j</groupId>
-                          <artifactId>slf4j-api</artifactId>
-                          <version>1.8.0-beta4</version>
-                      </dependency>
-                      <dependency>
-                          <groupId>org.apache.logging.log4j</groupId>
-                          <artifactId>log4j-slf4j18-impl</artifactId>
-                          <version>2.17.1</version>
-                      </dependency>
-                  </dependencies>
-              </project>
-              """,
-            spec -> spec.after(after -> assertThat(after)
-              .containsPattern("<artifactId>slf4j-api</artifactId>\\s*<version>2\\.0\\.\\d+</version>")
-              .containsPattern("<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>" + LATEST_2X + "</version>")
-              .actual())
+          mavenProject("app",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.slf4j</groupId>
+                            <artifactId>slf4j-api</artifactId>
+                            <version>1.8.0-beta4</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.apache.logging.log4j</groupId>
+                            <artifactId>log4j-slf4j18-impl</artifactId>
+                            <version>2.17.1</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(after -> assertThat(after)
+                .containsPattern("<artifactId>slf4j-api</artifactId>\\s*<version>2\\.0\\.\\d+</version>")
+                .containsPattern("<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>" + LATEST_2X + "</version>")
+                .actual())
+            )
           )
         );
     }
@@ -149,31 +151,33 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
     @Test
     void slf4jApiLeftAloneWithoutSlf4j18Binding() {
         rewriteRun(
-          //language=xml
-          pomXml(
-            """
-              <project>
-                  <groupId>com.example</groupId>
-                  <artifactId>app</artifactId>
-                  <version>1</version>
-                  <dependencies>
-                      <dependency>
-                          <groupId>org.slf4j</groupId>
-                          <artifactId>slf4j-api</artifactId>
-                          <version>1.7.36</version>
-                      </dependency>
-                      <dependency>
-                          <groupId>org.apache.logging.log4j</groupId>
-                          <artifactId>log4j-slf4j-impl</artifactId>
-                          <version>2.17.1</version>
-                      </dependency>
-                  </dependencies>
-              </project>
-              """,
-            spec -> spec.after(after -> assertThat(after)
-              .contains("<version>1.7.36</version>")
-              .containsPattern("<artifactId>log4j-slf4j-impl</artifactId>\\s*<version>" + LATEST_2X + "</version>")
-              .actual())
+          mavenProject("app",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.slf4j</groupId>
+                            <artifactId>slf4j-api</artifactId>
+                            <version>1.7.36</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.apache.logging.log4j</groupId>
+                            <artifactId>log4j-slf4j-impl</artifactId>
+                            <version>2.17.1</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(after -> assertThat(after)
+                .contains("<version>1.7.36</version>")
+                .containsPattern("<artifactId>log4j-slf4j-impl</artifactId>\\s*<version>" + LATEST_2X + "</version>")
+                .actual())
+            )
           )
         );
     }
@@ -356,4 +360,78 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void slf4jApiPropertyInParentRaisedForSlf4j18BindingInChild() {
+        rewriteRun(
+          // The parent's properties are raised only once the child's binding is replaced, in the next cycle
+          spec -> spec.expectedCyclesThatMakeChanges(2),
+          mavenProject("parent",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>parent</artifactId>
+                    <version>1</version>
+                    <packaging>pom</packaging>
+                    <modules>
+                        <module>child</module>
+                    </modules>
+                    <properties>
+                        <log4jVersion>2.17.1</log4jVersion>
+                        <slf4jVersion>1.8.0-beta4</slf4jVersion>
+                    </properties>
+                </project>
+                """,
+              spec -> spec.after(after -> assertThat(after)
+                .containsPattern("<log4jVersion>" + LATEST_2X + "</log4jVersion>")
+                .containsPattern("<slf4jVersion>2\\.0\\.\\d+</slf4jVersion>")
+                .actual())
+            ),
+            mavenProject("child",
+              //language=xml
+              pomXml(
+                """
+                  <project>
+                      <parent>
+                          <groupId>com.example</groupId>
+                          <artifactId>parent</artifactId>
+                          <version>1</version>
+                      </parent>
+                      <artifactId>child</artifactId>
+                      <dependencies>
+                          <dependency>
+                              <groupId>org.apache.logging.log4j</groupId>
+                              <artifactId>log4j-core</artifactId>
+                              <version>${log4jVersion}</version>
+                          </dependency>
+                          <dependency>
+                              <groupId>org.apache.logging.log4j</groupId>
+                              <artifactId>log4j-slf4j18-impl</artifactId>
+                              <version>${log4jVersion}</version>
+                              <exclusions>
+                                  <exclusion>
+                                      <groupId>org.slf4j</groupId>
+                                      <artifactId>slf4j-api</artifactId>
+                                  </exclusion>
+                              </exclusions>
+                          </dependency>
+                          <dependency>
+                              <groupId>org.slf4j</groupId>
+                              <artifactId>slf4j-api</artifactId>
+                              <version>${slf4jVersion}</version>
+                          </dependency>
+                      </dependencies>
+                  </project>
+                  """,
+                spec -> spec.after(after -> assertThat(after)
+                  .containsPattern("<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>" + LATEST_2X + "</version>")
+                  .actual())
+              )
+            )
+          )
+        );
+    }
+
 }
