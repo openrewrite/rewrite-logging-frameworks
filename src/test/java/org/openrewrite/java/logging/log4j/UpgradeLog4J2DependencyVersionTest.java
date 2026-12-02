@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging.log4j;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.test.RecipeSpec;
@@ -435,38 +436,6 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
     }
 
     @Test
-    void log4jOwnBuildKeepsItsModulesOnProjectVersion() {
-        rewriteRun(
-          spec -> spec.recipe(new PinRemovedLog4j2ModuleVersions()),
-          //language=xml
-          pomXml(
-            """
-              <project>
-                  <groupId>org.apache.logging.log4j</groupId>
-                  <artifactId>log4j-bom</artifactId>
-                  <version>2.17.2</version>
-                  <packaging>pom</packaging>
-                  <dependencyManagement>
-                      <dependencies>
-                          <dependency>
-                              <groupId>org.apache.logging.log4j</groupId>
-                              <artifactId>log4j-flume-ng</artifactId>
-                              <version>${project.version}</version>
-                          </dependency>
-                          <dependency>
-                              <groupId>org.apache.logging.log4j</groupId>
-                              <artifactId>log4j-liquibase</artifactId>
-                              <version>${project.version}</version>
-                          </dependency>
-                      </dependencies>
-                  </dependencyManagement>
-              </project>
-              """
-          )
-        );
-    }
-
-    @Test
     void mongodb2AndOsgiPinnedToLastRelease() {
         rewriteRun(
           spec -> spec.recipe(new PinRemovedLog4j2ModuleVersions()),
@@ -512,38 +481,6 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
                           <groupId>org.apache.logging.log4j</groupId>
                           <artifactId>log4j-osgi</artifactId>
                           <version>2.20.0</version>
-                      </dependency>
-                  </dependencies>
-              </project>
-              """
-          )
-        );
-    }
-
-    @Test
-    void log4j3ModulesAreNotDowngraded() {
-        rewriteRun(
-          spec -> spec.recipe(new PinRemovedLog4j2ModuleVersions()),
-          //language=xml
-          pomXml(
-            """
-              <project>
-                  <groupId>com.example</groupId>
-                  <artifactId>app</artifactId>
-                  <version>1</version>
-                  <properties>
-                      <log4j.version>3.0.0-beta2</log4j.version>
-                  </properties>
-                  <dependencies>
-                      <dependency>
-                          <groupId>org.apache.logging.log4j</groupId>
-                          <artifactId>log4j-kubernetes</artifactId>
-                          <version>3.0.0-beta2</version>
-                      </dependency>
-                      <dependency>
-                          <groupId>org.apache.logging.log4j</groupId>
-                          <artifactId>log4j-flume-ng</artifactId>
-                          <version>${log4j.version}</version>
                       </dependency>
                   </dependencies>
               </project>
@@ -611,5 +548,73 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void log4jOwnBuildKeepsItsModulesOnProjectVersion() {
+            rewriteRun(
+              spec -> spec.recipe(new PinRemovedLog4j2ModuleVersions()),
+              //language=xml
+              pomXml(
+                """
+                  <project>
+                      <groupId>org.apache.logging.log4j</groupId>
+                      <artifactId>log4j-bom</artifactId>
+                      <version>2.17.2</version>
+                      <packaging>pom</packaging>
+                      <dependencyManagement>
+                          <dependencies>
+                              <dependency>
+                                  <groupId>org.apache.logging.log4j</groupId>
+                                  <artifactId>log4j-flume-ng</artifactId>
+                                  <version>${project.version}</version>
+                              </dependency>
+                              <dependency>
+                                  <groupId>org.apache.logging.log4j</groupId>
+                                  <artifactId>log4j-liquibase</artifactId>
+                                  <version>${project.version}</version>
+                              </dependency>
+                          </dependencies>
+                      </dependencyManagement>
+                  </project>
+                  """
+              )
+            );
+        }
+
+        @Test
+        void log4j3ModulesAreNotDowngraded() {
+            rewriteRun(
+              spec -> spec.recipe(new PinRemovedLog4j2ModuleVersions()),
+              //language=xml
+              pomXml(
+                """
+                  <project>
+                      <groupId>com.example</groupId>
+                      <artifactId>app</artifactId>
+                      <version>1</version>
+                      <properties>
+                          <log4j.version>3.0.0-beta2</log4j.version>
+                      </properties>
+                      <dependencies>
+                          <dependency>
+                              <groupId>org.apache.logging.log4j</groupId>
+                              <artifactId>log4j-kubernetes</artifactId>
+                              <version>3.0.0-beta2</version>
+                          </dependency>
+                          <dependency>
+                              <groupId>org.apache.logging.log4j</groupId>
+                              <artifactId>log4j-flume-ng</artifactId>
+                              <version>${log4j.version}</version>
+                          </dependency>
+                      </dependencies>
+                  </project>
+                  """
+              )
+            );
+        }
     }
 }
