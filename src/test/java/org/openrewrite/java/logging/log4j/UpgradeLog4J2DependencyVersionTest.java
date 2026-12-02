@@ -465,4 +465,58 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void mongodb2AndOsgiPinnedToLastRelease() {
+        rewriteRun(
+          spec -> spec.recipe(new PinRemovedLog4j2ModuleVersions()),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <groupId>com.example</groupId>
+                  <artifactId>app</artifactId>
+                  <version>1</version>
+                  <properties>
+                      <log4j.version>2.13.0</log4j.version>
+                  </properties>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.apache.logging.log4j</groupId>
+                          <artifactId>log4j-mongodb2</artifactId>
+                          <version>${log4j.version}</version>
+                      </dependency>
+                      <dependency>
+                          <groupId>org.apache.logging.log4j</groupId>
+                          <artifactId>log4j-osgi</artifactId>
+                          <version>${log4j.version}</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            """
+              <project>
+                  <groupId>com.example</groupId>
+                  <artifactId>app</artifactId>
+                  <version>1</version>
+                  <properties>
+                      <log4j.version>2.13.0</log4j.version>
+                  </properties>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.apache.logging.log4j</groupId>
+                          <artifactId>log4j-mongodb2</artifactId>
+                          <version>2.13.3</version>
+                      </dependency>
+                      <dependency>
+                          <groupId>org.apache.logging.log4j</groupId>
+                          <artifactId>log4j-osgi</artifactId>
+                          <version>2.20.0</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """
+          )
+        );
+    }
 }

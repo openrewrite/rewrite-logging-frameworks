@@ -52,15 +52,17 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
         lastReleases.put("log4j-jmx-gui", "2.22.0");
         lastReleases.put("log4j-kubernetes", "2.23.1");
         lastReleases.put("log4j-liquibase", "2.19.0");
+        lastReleases.put("log4j-mongodb2", "2.13.3");
         lastReleases.put("log4j-mongodb3", "2.23.1");
         lastReleases.put("log4j-nosql", "2.9.1");
+        lastReleases.put("log4j-osgi", "2.20.0");
         LAST_RELEASES = unmodifiableMap(lastReleases);
     }
 
     String displayName = "Pin Log4j 2.x modules that are no longer released";
 
-    String description = "Sets the version of `log4j-mongodb3`, `log4j-kubernetes`, `log4j-jmx-gui`, `log4j-liquibase`, " +
-            "`log4j-flume-ng` and `log4j-nosql` to their last release in Maven poms. " +
+    String description = "Sets the version of `log4j-mongodb2`, `log4j-mongodb3`, `log4j-kubernetes`, `log4j-jmx-gui`, " +
+            "`log4j-liquibase`, `log4j-flume-ng`, `log4j-nosql` and `log4j-osgi` to their last release in Maven poms. " +
             "A version property they share with the rest of Log4j could otherwise not be raised past that release, " +
             "and a newer `log4j-bom` no longer manages their version. Log4j's own build is left alone.";
 
