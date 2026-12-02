@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging.log4j;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -146,20 +147,96 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
     }
 
     @Test
-    void leaveObjectArrayParameterizedMessageAlone() {
+    void fullyQualifiedConstructorKeepsTheImportsOfTheFile() {
         //language=java
         rewriteRun(
           java(
             """
-              import org.apache.logging.log4j.message.ParameterizedMessage;
+              package com.acme;
+
+              public class StructuredDataId {
+              }
+              """
+          ),
+          java(
+            """
+              import com.acme.StructuredDataId;
 
               class Test {
-                  ParameterizedMessage message(Object[] args, Throwable t) {
-                      return new ParameterizedMessage("{} {}", args, t);
-                  }
+                  StructuredDataId mine = new StructuredDataId();
+                  Object log4j = new org.apache.logging.log4j.message.StructuredDataId("origin", 32473, new String[0], new String[0]);
+              }
+              """,
+            """
+              import com.acme.StructuredDataId;
+
+              class Test {
+                  StructuredDataId mine = new StructuredDataId();
+                  Object log4j = new org.apache.logging.log4j.message.StructuredDataId("origin", String.valueOf(32473), new String[0], new String[0]);
               }
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void objectArrayParameterizedMessage() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.apache.logging.log4j.message.ParameterizedMessage;
+
+                  class Test {
+                      ParameterizedMessage message(Object[] args, Throwable t) {
+                          return new ParameterizedMessage("{} {}", args, t);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void superConstructorCallInSubclass() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.apache.logging.log4j.message.StructuredDataId;
+
+                  class MyId extends StructuredDataId {
+                      MyId(String[] required, String[] optional) {
+                          super("origin", 32473, required, optional);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void anonymousSubclass() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.apache.logging.log4j.message.StructuredDataId;
+
+                  class Test {
+                      StructuredDataId id = new StructuredDataId("origin", 32473, new String[0], new String[0], 32) {
+                          @Override
+                          public String toString() {
+                              return "custom";
+                          }
+                      };
+                  }
+                  """
+              )
+            );
+        }
     }
 }
