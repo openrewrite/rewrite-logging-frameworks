@@ -199,8 +199,8 @@ description: |-
   Some Log4j 2.x modules stopped being released before the latest 2.x version, so a version property they share with
   `log4j-core` can not be raised past their last release, and a `log4j-bom` import no longer manages them.
   Replaces `log4j-slf4j18-impl` with `log4j-slf4j2-impl`, and raises `slf4j-api` to 2.x where that binding was used.
-  In Maven poms, pins `log4j-mongodb2`, `log4j-mongodb3`, `log4j-kubernetes`, `log4j-jmx-gui`, `log4j-liquibase`,
-  `log4j-flume-ng`, `log4j-nosql` and `log4j-osgi` to their last release, which keeps the build resolving but leaves them
+  In Maven poms, pins `log4j-flume-ng`, `log4j-jmx-gui`, `log4j-kubernetes`, `log4j-liquibase`, `log4j-mongodb2`,
+  `log4j-mongodb3`, `log4j-nosql` and `log4j-osgi` to their last release, which keeps the build resolving but leaves them
   older than the rest of Log4j. Replace those by hand: `log4j-mongodb2`, `log4j-mongodb3` and `log4j-nosql` by `log4j-mongodb`,
   and `log4j-kubernetes` by `io.fabric8:kubernetes-log4j`.
 tags:

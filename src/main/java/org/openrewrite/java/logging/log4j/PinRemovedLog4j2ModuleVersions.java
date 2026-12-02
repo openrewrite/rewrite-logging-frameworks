@@ -21,9 +21,11 @@ import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
+import org.openrewrite.internal.StringUtils;
 import org.openrewrite.maven.MavenIsoVisitor;
 import org.openrewrite.maven.tree.ManagedDependency;
 import org.openrewrite.maven.tree.ResolvedManagedDependency;
+import org.openrewrite.semver.Semver;
 import org.openrewrite.xml.AddToTagVisitor;
 import org.openrewrite.xml.ChangeTagValueVisitor;
 import org.openrewrite.xml.tree.Content;
@@ -47,7 +49,7 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
     /**
      * Log4j 2.x modules that stopped being released, each with its last release.
      */
-    static final Map<String, String> LAST_RELEASES;
+    private static final Map<String, String> LAST_RELEASES;
 
     static {
         Map<String, String> lastReleases = new LinkedHashMap<>();
@@ -78,8 +80,8 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
 
     String displayName = "Pin Log4j 2.x modules that are no longer released";
 
-    String description = "Sets the version of `log4j-mongodb2`, `log4j-mongodb3`, `log4j-kubernetes`, `log4j-jmx-gui`, " +
-            "`log4j-liquibase`, `log4j-flume-ng`, `log4j-nosql` and `log4j-osgi` to their last release in Maven poms. " +
+    String description = "Sets the version of `log4j-flume-ng`, `log4j-jmx-gui`, `log4j-kubernetes`, `log4j-liquibase`, " +
+            "`log4j-mongodb2`, `log4j-mongodb3`, `log4j-nosql` and `log4j-osgi` to their last release in Maven poms. " +
             "A version property they share with the rest of Log4j could otherwise not be raised past that release, " +
             "and a newer `log4j-bom` no longer manages their version. Log4j's own build is left alone.";
 
@@ -98,7 +100,7 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
             @Override
             public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
                 Xml.Tag t = super.visitTag(tag, ctx);
-                String artifactId = removedModule();
+                String artifactId = removedModule(t);
                 if (artifactId == null) {
                     return t;
                 }
@@ -118,13 +120,15 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
                 return t;
             }
 
-            private @Nullable String removedModule() {
-                for (String artifactId : LAST_RELEASES.keySet()) {
-                    if (isDependencyTag(LOG4J_GROUP_ID, artifactId) || isManagedDependencyTag(LOG4J_GROUP_ID, artifactId)) {
-                        return artifactId;
-                    }
+            private @Nullable String removedModule(Xml.Tag tag) {
+                if (!isDependencyTag() && !isManagedDependencyTag()) {
+                    return null;
                 }
-                return null;
+                String artifactId = tag.getChildValue("artifactId").map(getResolutionResult().getPom()::getValue).orElse(null);
+                if (artifactId == null || !LAST_RELEASES.containsKey(artifactId)) {
+                    return null;
+                }
+                return isDependencyTag(LOG4J_GROUP_ID, artifactId) || isManagedDependencyTag(LOG4J_GROUP_ID, artifactId) ? artifactId : null;
             }
 
             /**
@@ -134,9 +138,8 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
                 if (version == null) {
                     return false;
                 }
-                int dot = version.indexOf('.');
-                String major = dot < 0 ? version : version.substring(0, dot);
-                return major.matches("\\d+") && Integer.parseInt(major) >= 3;
+                String major = Semver.majorVersion(version);
+                return StringUtils.isNumeric(major) && Integer.parseInt(major) >= 3;
             }
 
             private boolean isManagedByLog4jBom(String artifactId) {
