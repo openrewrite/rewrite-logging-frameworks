@@ -220,25 +220,6 @@ displayName: Replace `log4j-slf4j18-impl` with `log4j-slf4j2-impl`
 description: |-
   `log4j-slf4j18-impl`, the binding for the SLF4J 1.8 betas, was last released in Log4j 2.18.0.
   Replaces it with `log4j-slf4j2-impl` and raises `slf4j-api` to 2.x in the repositories that used it, since the new binding
-  only binds to SLF4J 2.x.
-tags:
-  - logging
-  - log4j
-  - slf4j
-recipeList:
-  - org.openrewrite.java.logging.log4j.UpgradeSlf4jApiForLog4jSlf4j18Impl
-  - org.openrewrite.java.dependencies.ChangeDependency:
-      oldGroupId: org.apache.logging.log4j
-      oldArtifactId: log4j-slf4j18-impl
-      newArtifactId: log4j-slf4j2-impl
-      newVersion: 2.x
-
----
-type: specs.openrewrite.org/v1beta/recipe
-name: org.openrewrite.java.logging.log4j.UpgradeSlf4jApiForLog4jSlf4j18Impl
-displayName: Upgrade `slf4j-api` to 2.x where `log4j-slf4j18-impl` is used
-description: >-
-  Raises `slf4j-api` to 2.x in repositories that use `log4j-slf4j18-impl`, since `log4j-slf4j2-impl`, which replaces it,
   only binds to SLF4J 2.x. The whole repository is checked, so that a version property in a parent pom is raised along
   with the module that uses the binding.
 tags:
@@ -254,6 +235,11 @@ recipeList:
       groupId: org.slf4j
       artifactId: slf4j-api
       newVersion: 2.0.x
+  - org.openrewrite.java.dependencies.ChangeDependency:
+      oldGroupId: org.apache.logging.log4j
+      oldArtifactId: log4j-slf4j18-impl
+      newArtifactId: log4j-slf4j2-impl
+      newVersion: 2.x
 
 ---
 type: specs.openrewrite.org/v1beta/recipe

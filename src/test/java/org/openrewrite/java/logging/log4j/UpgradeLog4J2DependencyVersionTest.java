@@ -40,41 +40,43 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
     @Test
     void removedModulesNoLongerCapSharedVersionProperty() {
         rewriteRun(
-          //language=xml
-          pomXml(
-            """
-              <project>
-                  <groupId>com.example</groupId>
-                  <artifactId>app</artifactId>
-                  <version>1</version>
-                  <properties>
-                      <log4j.version>2.17.2</log4j.version>
-                  </properties>
-                  <dependencies>
-                      <dependency>
-                          <groupId>org.apache.logging.log4j</groupId>
-                          <artifactId>log4j-core</artifactId>
-                          <version>${log4j.version}</version>
-                      </dependency>
-                      <dependency>
-                          <groupId>org.apache.logging.log4j</groupId>
-                          <artifactId>log4j-slf4j18-impl</artifactId>
-                          <version>${log4j.version}</version>
-                      </dependency>
-                      <dependency>
-                          <groupId>org.apache.logging.log4j</groupId>
-                          <artifactId>log4j-mongodb3</artifactId>
-                          <version>${log4j.version}</version>
-                      </dependency>
-                  </dependencies>
-              </project>
-              """,
-            spec -> spec.after(after -> assertThat(after)
-              .containsPattern("<log4j.version>" + LATEST_2X + "</log4j.version>")
-              .containsPattern("<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>" + LATEST_2X + "</version>")
-              .doesNotContain("log4j-slf4j18-impl")
-              .containsPattern("<artifactId>log4j-mongodb3</artifactId>\\s*<version>2\\.23\\.1</version>")
-              .actual())
+          mavenProject("app",
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1</version>
+                    <properties>
+                        <log4j.version>2.17.2</log4j.version>
+                    </properties>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.apache.logging.log4j</groupId>
+                            <artifactId>log4j-core</artifactId>
+                            <version>${log4j.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.apache.logging.log4j</groupId>
+                            <artifactId>log4j-slf4j18-impl</artifactId>
+                            <version>${log4j.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.apache.logging.log4j</groupId>
+                            <artifactId>log4j-mongodb3</artifactId>
+                            <version>${log4j.version}</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(after -> assertThat(after)
+                .containsPattern("<log4j.version>" + LATEST_2X + "</log4j.version>")
+                .containsPattern("<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>" + LATEST_2X + "</version>")
+                .doesNotContain("log4j-slf4j18-impl")
+                .containsPattern("<artifactId>log4j-mongodb3</artifactId>\\s*<version>2\\.23\\.1</version>")
+                .actual())
+            )
           )
         );
     }
@@ -274,23 +276,25 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
     void gradleRemovedModules() {
         rewriteRun(
           spec -> spec.beforeRecipe(withToolingApi()),
-          //language=groovy
-          buildGradle(
-            """
-              plugins { id 'java' }
-              repositories { mavenCentral() }
-              dependencies {
-                  implementation 'org.apache.logging.log4j:log4j-core:2.17.2'
-                  implementation 'org.apache.logging.log4j:log4j-slf4j18-impl:2.17.2'
-                  implementation 'org.apache.logging.log4j:log4j-flume-ng:2.17.2'
-              }
-              """,
-            spec -> spec.after(after -> assertThat(after)
-              .containsPattern("org.apache.logging.log4j:log4j-core:" + LATEST_2X)
-              .containsPattern("org.apache.logging.log4j:log4j-slf4j2-impl:" + LATEST_2X)
-              .contains("org.apache.logging.log4j:log4j-flume-ng:2.23.1")
-              .doesNotContain("log4j-slf4j18-impl")
-              .actual())
+          mavenProject("app",
+            //language=groovy
+            buildGradle(
+              """
+                plugins { id 'java' }
+                repositories { mavenCentral() }
+                dependencies {
+                    implementation 'org.apache.logging.log4j:log4j-core:2.17.2'
+                    implementation 'org.apache.logging.log4j:log4j-slf4j18-impl:2.17.2'
+                    implementation 'org.apache.logging.log4j:log4j-flume-ng:2.17.2'
+                }
+                """,
+              spec -> spec.after(after -> assertThat(after)
+                .containsPattern("org.apache.logging.log4j:log4j-core:" + LATEST_2X)
+                .containsPattern("org.apache.logging.log4j:log4j-slf4j2-impl:" + LATEST_2X)
+                .contains("org.apache.logging.log4j:log4j-flume-ng:2.23.1")
+                .doesNotContain("log4j-slf4j18-impl")
+                .actual())
+            )
           )
         );
     }
