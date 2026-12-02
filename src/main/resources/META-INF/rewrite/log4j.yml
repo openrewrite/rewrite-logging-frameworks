@@ -193,6 +193,21 @@ recipeList:
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.UpgradeLog4j2
+displayName: Upgrade to the latest Log4j 2.x
+description: |-
+  Upgrades the Log4j 2.x dependencies to the latest 2.x version, replacing or pinning the modules that are no longer
+  released, and then inlines the Log4j API methods deprecated in favor of others.
+  The inlined replacements need a recent Log4j, so they run after the upgrade.
+tags:
+  - logging
+  - log4j
+recipeList:
+  - org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion
+  - org.apache.logging.log4j.InlineLog4jApiMethods
+
+---
+type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.logging.log4j.MigrateRemovedLog4j2Modules
 displayName: Replace or pin Log4j 2.x modules that are no longer released
 description: |-

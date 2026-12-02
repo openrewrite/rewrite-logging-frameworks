@@ -17,13 +17,15 @@ package org.openrewrite.java.logging.log4j;
 
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
+import org.openrewrite.InMemoryExecutionContext;
+import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.gradle.Assertions.buildGradle;
 import static org.openrewrite.gradle.toolingapi.Assertions.withToolingApi;
-import static org.openrewrite.java.Assertions.mavenProject;
+import static org.openrewrite.java.Assertions.*;
 import static org.openrewrite.maven.Assertions.pomXml;
 
 class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
@@ -433,6 +435,61 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
                   .containsPattern("<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>" + LATEST_2X + "</version>")
                   .actual())
               )
+            )
+          )
+        );
+    }
+
+    @Test
+    void upgradeLog4j2UpgradesThenInlines() {
+        rewriteRun(
+          spec -> spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4j2")
+            .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2")),
+          mavenProject("app",
+            srcMainJava(
+              //language=java
+              java(
+                """
+                  import org.apache.logging.log4j.Marker;
+                  import org.apache.logging.log4j.MarkerManager;
+
+                  class Test {
+                      Marker child(Marker parent) {
+                          return MarkerManager.getMarker("child", parent);
+                      }
+                  }
+                  """,
+                """
+                  import org.apache.logging.log4j.Marker;
+                  import org.apache.logging.log4j.MarkerManager;
+
+                  class Test {
+                      Marker child(Marker parent) {
+                          return MarkerManager.getMarker("child").addParents(parent);
+                      }
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.apache.logging.log4j</groupId>
+                            <artifactId>log4j-api</artifactId>
+                            <version>2.17.1</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(after -> assertThat(after)
+                .containsPattern("<artifactId>log4j-api</artifactId>\\s*<version>" + LATEST_2X + "</version>")
+                .actual())
             )
           )
         );
