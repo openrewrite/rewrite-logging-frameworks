@@ -36,7 +36,8 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
 
     @Override
     public void defaults(RecipeSpec spec) {
-        spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion");
+        spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion")
+          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2"));
     }
 
     @DocumentExample
@@ -445,7 +446,6 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
     void upgradeLog4j2UpgradesThenInlines() {
         rewriteRun(
           spec -> spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4j2")
-            .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2"))
             // The inlines see the upgraded Log4j in the next cycle
             .expectedCyclesThatMakeChanges(2),
           mavenProject("app",
@@ -502,8 +502,7 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
         @Test
         void upgradeLog4j2LeavesDeprecatedCallsAloneWithoutLog4j218() {
             rewriteRun(
-              spec -> spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4j2")
-                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2")),
+              spec -> spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4j2"),
               mavenProject("app",
                 srcMainJava(
                   //language=java

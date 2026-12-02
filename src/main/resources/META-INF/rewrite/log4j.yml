@@ -207,12 +207,12 @@ tags:
 causesAnotherCycle: true
 recipeList:
   - org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion
-  - org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsOnLog4j218
+  - org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsWhereAvailable
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
-name: org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsOnLog4j218
-displayName: Inline deprecated Log4j API methods on Log4j 2.18 or later
+name: org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsWhereAvailable
+displayName: Inline deprecated Log4j API methods where their replacements exist
 description: >-
   Inlines the Log4j API methods deprecated in favor of others, in the modules that use `log4j-api` 2.18 or later.
   Some replacements, such as the `StructuredDataId` constructors that take a `String` enterprise number, only exist from
