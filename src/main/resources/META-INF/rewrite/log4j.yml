@@ -205,6 +205,9 @@ description: |-
 tags:
   - logging
   - log4j
+# A version property is planned from every module's dependencies before any of them changes,
+# so the upgrade that follows needs another cycle to see the replaced and pinned modules
+causesAnotherCycle: true
 recipeList:
   - org.openrewrite.java.logging.log4j.MigrateLog4jSlf4j18ImplToSlf4j2Impl
   - org.openrewrite.java.logging.log4j.PinRemovedLog4j2ModuleVersions
