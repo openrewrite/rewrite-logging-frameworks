@@ -88,7 +88,8 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
                 String lastRelease = LAST_RELEASES.get(artifactId);
                 Optional<Xml.Tag> version = t.getChild("version");
                 if (version.isPresent()) {
-                    if (!lastRelease.equals(version.get().getValue().orElse(null))) {
+                    String requested = version.get().getValue().orElse(null);
+                    if (!lastRelease.equals(requested) && !isLog4j3OrLater(getResolutionResult().getPom().getValue(requested))) {
                         t = (Xml.Tag) new ChangeTagValueVisitor<>(version.get(), lastRelease).visitNonNull(t, ctx, getCursor().getParentOrThrow());
                         maybeUpdateModel();
                     }
@@ -109,6 +110,18 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
                 return null;
             }
 
+            /**
+             * Log4j 3.x still releases some of these modules, so a version past 2.x is left as it is.
+             */
+            private boolean isLog4j3OrLater(@Nullable String version) {
+                if (version == null) {
+                    return false;
+                }
+                int dot = version.indexOf('.');
+                String major = dot < 0 ? version : version.substring(0, dot);
+                return major.matches("\\d+") && Integer.parseInt(major) >= 3;
+            }
+
             private boolean isManagedByLog4jBom(String artifactId) {
                 ResolvedManagedDependency managed = findManagedDependency(LOG4J_GROUP_ID, artifactId);
                 if (managed == null) {
@@ -116,6 +129,7 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
                 }
                 ManagedDependency bom = managed.getRequestedBom();
                 return bom != null &&
+                       !isLog4j3OrLater(managed.getVersion()) &&
                        LOG4J_GROUP_ID.equals(bom.getGroupId()) &&
                        "log4j-bom".equals(bom.getArtifactId());
             }

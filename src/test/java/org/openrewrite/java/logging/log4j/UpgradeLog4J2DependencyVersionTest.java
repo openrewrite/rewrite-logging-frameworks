@@ -519,4 +519,36 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void log4j3ModulesAreNotDowngraded() {
+        rewriteRun(
+          spec -> spec.recipe(new PinRemovedLog4j2ModuleVersions()),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <groupId>com.example</groupId>
+                  <artifactId>app</artifactId>
+                  <version>1</version>
+                  <properties>
+                      <log4j.version>3.0.0-beta2</log4j.version>
+                  </properties>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.apache.logging.log4j</groupId>
+                          <artifactId>log4j-kubernetes</artifactId>
+                          <version>3.0.0-beta2</version>
+                      </dependency>
+                      <dependency>
+                          <groupId>org.apache.logging.log4j</groupId>
+                          <artifactId>log4j-flume-ng</artifactId>
+                          <version>${log4j.version}</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """
+          )
+        );
+    }
 }
