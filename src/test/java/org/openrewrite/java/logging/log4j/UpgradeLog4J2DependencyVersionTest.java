@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging.log4j;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -444,28 +445,28 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
     void upgradeLog4j2UpgradesThenInlines() {
         rewriteRun(
           spec -> spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4j2")
-            .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2")),
+            .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2"))
+            // The inlines see the upgraded Log4j in the next cycle
+            .expectedCyclesThatMakeChanges(2),
           mavenProject("app",
             srcMainJava(
               //language=java
               java(
                 """
-                  import org.apache.logging.log4j.Marker;
-                  import org.apache.logging.log4j.MarkerManager;
+                  import org.apache.logging.log4j.message.StructuredDataId;
 
                   class Test {
-                      Marker child(Marker parent) {
-                          return MarkerManager.getMarker("child", parent);
+                      StructuredDataId id(StructuredDataId parent) {
+                          return parent.makeId("child", 32473);
                       }
                   }
                   """,
                 """
-                  import org.apache.logging.log4j.Marker;
-                  import org.apache.logging.log4j.MarkerManager;
+                  import org.apache.logging.log4j.message.StructuredDataId;
 
                   class Test {
-                      Marker child(Marker parent) {
-                          return MarkerManager.getMarker("child").addParents(parent);
+                      StructuredDataId id(StructuredDataId parent) {
+                          return parent.makeId("child", String.valueOf(32473));
                       }
                   }
                   """
@@ -493,5 +494,43 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
             )
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void upgradeLog4j2LeavesDeprecatedCallsAloneWithoutLog4j218() {
+            rewriteRun(
+              spec -> spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4j2")
+                .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2")),
+              mavenProject("app",
+                srcMainJava(
+                  //language=java
+                  java(
+                    """
+                      import org.apache.logging.log4j.message.StructuredDataId;
+
+                      class Test {
+                          StructuredDataId id(StructuredDataId parent) {
+                              return parent.makeId("child", 32473);
+                          }
+                      }
+                      """
+                  )
+                ),
+                //language=xml
+                pomXml(
+                  """
+                    <project>
+                        <groupId>com.example</groupId>
+                        <artifactId>app</artifactId>
+                        <version>1</version>
+                    </project>
+                    """
+                )
+              )
+            );
+        }
     }
 }
