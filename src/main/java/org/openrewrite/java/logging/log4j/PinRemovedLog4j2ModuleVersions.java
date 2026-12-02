@@ -62,11 +62,20 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
     String description = "Sets the version of `log4j-mongodb3`, `log4j-kubernetes`, `log4j-jmx-gui`, `log4j-liquibase`, " +
             "`log4j-flume-ng` and `log4j-nosql` to their last release in Maven poms. " +
             "A version property they share with the rest of Log4j could otherwise not be raised past that release, " +
-            "and a newer `log4j-bom` no longer manages their version.";
+            "and a newer `log4j-bom` no longer manages their version. Log4j's own build is left alone.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return new MavenIsoVisitor<ExecutionContext>() {
+            @Override
+            public Xml.Document visitDocument(Xml.Document document, ExecutionContext ctx) {
+                // Log4j's own build declares these modules at its own version, not at a release of them
+                if (LOG4J_GROUP_ID.equals(getResolutionResult().getPom().getGroupId())) {
+                    return document;
+                }
+                return super.visitDocument(document, ctx);
+            }
+
             @Override
             public Xml.Tag visitTag(Xml.Tag tag, ExecutionContext ctx) {
                 Xml.Tag t = super.visitTag(tag, ctx);

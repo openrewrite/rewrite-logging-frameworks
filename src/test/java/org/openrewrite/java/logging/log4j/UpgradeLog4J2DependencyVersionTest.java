@@ -434,4 +434,35 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
         );
     }
 
+    @Test
+    void log4jOwnBuildKeepsItsModulesOnProjectVersion() {
+        rewriteRun(
+          spec -> spec.recipe(new PinRemovedLog4j2ModuleVersions()),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <groupId>org.apache.logging.log4j</groupId>
+                  <artifactId>log4j-bom</artifactId>
+                  <version>2.17.2</version>
+                  <packaging>pom</packaging>
+                  <dependencyManagement>
+                      <dependencies>
+                          <dependency>
+                              <groupId>org.apache.logging.log4j</groupId>
+                              <artifactId>log4j-flume-ng</artifactId>
+                              <version>${project.version}</version>
+                          </dependency>
+                          <dependency>
+                              <groupId>org.apache.logging.log4j</groupId>
+                              <artifactId>log4j-liquibase</artifactId>
+                              <version>${project.version}</version>
+                          </dependency>
+                      </dependencies>
+                  </dependencyManagement>
+              </project>
+              """
+          )
+        );
+    }
 }
