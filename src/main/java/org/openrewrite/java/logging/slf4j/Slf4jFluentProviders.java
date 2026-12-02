@@ -28,6 +28,9 @@ import org.openrewrite.maven.tree.*;
 
 import java.util.*;
 
+import static java.util.Collections.disjoint;
+import static java.util.Collections.emptyMap;
+
 class Slf4jFluentProviders {
     private static final GroupArtifact LOGBACK = new GroupArtifact("ch.qos.logback", "logback-classic");
     private static final GroupArtifact LOG4J_BINDING = new GroupArtifact("org.apache.logging.log4j", "log4j-slf4j-impl");
@@ -114,7 +117,7 @@ class Slf4jFluentProviders {
             module.self = new GroupArtifact(gradle.get().getGroup(), gradle.get().getName());
             for (GradleDependencyConfiguration configuration : gradle.get().getConfigurations()) {
                 for (Dependency dependency : configuration.getRequested()) {
-                    module.declared(dependency.getGroupId(), dependency.getArtifactId(), dependency.getVersion(), Collections.emptyMap());
+                    module.declared(dependency.getGroupId(), dependency.getArtifactId(), dependency.getVersion(), emptyMap());
                 }
                 if (configuration.isCanBeResolved() && configuration.getName().toLowerCase(Locale.ROOT).endsWith("runtimeclasspath")) {
                     configuration.getResolved().forEach(module::resolved);
@@ -133,7 +136,7 @@ class Slf4jFluentProviders {
         }
         Set<JavaProject> affected = new HashSet<>(fluentProjects);
         for (Map.Entry<JavaProject, Module> module : modules.entrySet()) {
-            if (!Collections.disjoint(module.getValue().resolved.keySet(), fluentModules)) {
+            if (!disjoint(module.getValue().resolved.keySet(), fluentModules)) {
                 affected.add(module.getKey());
             }
         }
@@ -160,7 +163,7 @@ class Slf4jFluentProviders {
                 }
             }
             if (!reasons.isEmpty()) {
-                Collections.sort(reasons);
+                reasons.sort(null);
                 problems.put(project, "The slf4j-fluent migration requires SLF4J 2.x, but " + String.join("; ", reasons));
             }
         }

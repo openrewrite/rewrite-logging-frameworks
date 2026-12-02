@@ -22,8 +22,8 @@ import org.openrewrite.*;
 import org.openrewrite.java.*;
 import org.openrewrite.java.dependencies.AddDependency;
 import org.openrewrite.java.dependencies.ChangeDependency;
-import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.logging.internal.LogArguments;
+import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.tree.*;
 import org.openrewrite.marker.SearchResult;
 
@@ -280,8 +280,7 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
         if (body instanceof Expression) {
             return mayHoldSupplier(((Expression) body).getType());
         }
-        AtomicBoolean nestedSupplier = new AtomicBoolean();
-        new JavaIsoVisitor<AtomicBoolean>() {
+        return new JavaIsoVisitor<AtomicBoolean>() {
             @Override
             public J.Return visitReturn(J.Return statement, AtomicBoolean found) {
                 Expression value = statement.getExpression();
@@ -305,8 +304,7 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
             public J.NewClass visitNewClass(J.NewClass newClass, AtomicBoolean found) {
                 return newClass;
             }
-        }.visit(body, nestedSupplier);
-        return nestedSupplier.get();
+        }.reduce(body, new AtomicBoolean()).get();
     }
 
     private static boolean mayHoldSupplier(@Nullable JavaType type) {

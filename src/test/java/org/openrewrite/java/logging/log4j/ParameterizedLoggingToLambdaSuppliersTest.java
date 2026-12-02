@@ -336,7 +336,7 @@ class ParameterizedLoggingToLambdaSuppliersTest implements RewriteTest {
     void callsSupplierOverload() {
         rewriteRun(
           spec -> spec.afterRecipe(run -> {
-              J.CompilationUnit cu = (J.CompilationUnit) run.getChangeset().getAllResults().get(0).getAfter();
+              var cu = (J.CompilationUnit) run.getChangeset().getAllResults().getFirst().getAfter();
               new JavaIsoVisitor<Integer>() {
                   @Override
                   public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, Integer p) {
@@ -345,8 +345,8 @@ class ParameterizedLoggingToLambdaSuppliersTest implements RewriteTest {
                           assertThat(type).isNotNull();
                           assertThat(TypeUtils.isOfClassType(type.getDeclaringType(), "org.apache.logging.log4j.Logger")).isTrue();
                           assertThat(type.getParameterTypes()).last()
-                            .matches(t -> t instanceof JavaType.Array &&
-                                          TypeUtils.isOfClassType(((JavaType.Array) t).getElemType(), "org.apache.logging.log4j.util.Supplier"));
+                            .matches(t -> t instanceof JavaType.Array a &&
+                                          TypeUtils.isOfClassType(a.getElemType(), "org.apache.logging.log4j.util.Supplier"));
                       }
                       return super.visitMethodInvocation(method, p);
                   }

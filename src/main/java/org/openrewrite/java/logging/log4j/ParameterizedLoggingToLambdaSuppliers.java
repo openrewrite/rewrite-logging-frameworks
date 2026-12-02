@@ -20,7 +20,10 @@ import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
 import org.openrewrite.internal.ListUtils;
-import org.openrewrite.java.*;
+import org.openrewrite.java.JavaIsoVisitor;
+import org.openrewrite.java.JavaParser;
+import org.openrewrite.java.JavaTemplate;
+import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.logging.internal.LogArguments;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.trait.Scope;
@@ -207,7 +210,7 @@ public class ParameterizedLoggingToLambdaSuppliers extends Recipe {
             if (type == null || type instanceof JavaType.Unknown || type instanceof JavaType.Array ||
                 // A supplier is logged as an object; wrapping it in another supplier gains nothing
                 TypeUtils.isAssignableTo(LOG4J_SUPPLIER, type) || TypeUtils.isAssignableTo(JAVA_SUPPLIER, type) ||
-                param instanceof J.Literal && ((J.Literal) param).getValue() == null ||
+                J.Literal.isLiteralValue(param, null) ||
                 hasSideEffects(param) || mayThrowCheckedException(param)) {
                 return false;
             }
