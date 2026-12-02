@@ -26,13 +26,16 @@ import org.openrewrite.maven.tree.ManagedDependency;
 import org.openrewrite.maven.tree.ResolvedManagedDependency;
 import org.openrewrite.xml.AddToTagVisitor;
 import org.openrewrite.xml.ChangeTagValueVisitor;
-import org.openrewrite.xml.TagNameComparator;
+import org.openrewrite.xml.tree.Content;
 import org.openrewrite.xml.tree.Xml;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static java.util.Arrays.asList;
 import static java.util.Collections.unmodifiableMap;
 
 @EqualsAndHashCode(callSuper = false)
@@ -58,6 +61,20 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
         lastReleases.put("log4j-osgi", "2.20.0");
         LAST_RELEASES = unmodifiableMap(lastReleases);
     }
+
+    private static final List<String> DEPENDENCY_TAG_ORDER = asList(
+            "groupId", "artifactId", "version", "type", "classifier", "scope", "systemPath", "exclusions", "optional");
+
+    /**
+     * Places an added tag where Maven's documentation orders a dependency's tags, so `version` follows `artifactId`.
+     */
+    private static final Comparator<Content> DEPENDENCY_TAG_COMPARATOR = Comparator.comparingInt(content -> {
+        if (!(content instanceof Xml.Tag)) {
+            return -1;
+        }
+        int index = DEPENDENCY_TAG_ORDER.indexOf(((Xml.Tag) content).getName());
+        return index < 0 ? DEPENDENCY_TAG_ORDER.size() : index;
+    });
 
     String displayName = "Pin Log4j 2.x modules that are no longer released";
 
@@ -95,7 +112,7 @@ public class PinRemovedLog4j2ModuleVersions extends Recipe {
                     }
                 } else if (isDependencyTag() && isManagedByLog4jBom(artifactId)) {
                     t = (Xml.Tag) new AddToTagVisitor<>(t, Xml.Tag.build("<version>" + lastRelease + "</version>"),
-                            new TagNameComparator()).visitNonNull(t, ctx, getCursor().getParentOrThrow());
+                            DEPENDENCY_TAG_COMPARATOR).visitNonNull(t, ctx, getCursor().getParentOrThrow());
                     maybeUpdateModel();
                 }
                 return t;
