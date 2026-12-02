@@ -199,6 +199,8 @@ description: |-
   Upgrades the Log4j 2.x dependencies to the latest 2.x version, replacing or pinning the modules that are no longer
   released, and then inlines the Log4j API methods deprecated in favor of others.
   The inlined replacements need a recent Log4j, so they run after the upgrade.
+preconditions:
+  - org.openrewrite.Singleton
 tags:
   - logging
   - log4j
