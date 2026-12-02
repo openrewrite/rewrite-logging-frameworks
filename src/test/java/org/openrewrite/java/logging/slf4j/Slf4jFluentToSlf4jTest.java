@@ -33,10 +33,10 @@ import org.openrewrite.test.SourceSpecs;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.openrewrite.java.Assertions.*;
 import static org.openrewrite.gradle.Assertions.buildGradle;
 import static org.openrewrite.gradle.Assertions.settingsGradle;
 import static org.openrewrite.gradle.toolingapi.Assertions.withToolingApi;
+import static org.openrewrite.java.Assertions.*;
 import static org.openrewrite.kotlin.Assertions.kotlin;
 import static org.openrewrite.maven.Assertions.pomXml;
 import static org.openrewrite.properties.Assertions.properties;
@@ -1299,8 +1299,8 @@ class Slf4jFluentToSlf4jTest implements RewriteTest {
         );
     }
 
-    @ParameterizedTest
     @MethodSource("unsupportedProviders")
+    @ParameterizedTest
     void unsupportedProviderWithholdsMigration(String groupId, String artifactId, String reason) {
         String version = "slf4j-jcl".equals(artifactId) ? "1.7.36" : "2.7.18";
         rewriteRun(
