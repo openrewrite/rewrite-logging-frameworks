@@ -22,8 +22,12 @@ import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
+import org.openrewrite.test.SourceSpecs;
 
 import static org.openrewrite.java.Assertions.java;
+import static org.openrewrite.java.Assertions.mavenProject;
+import static org.openrewrite.java.Assertions.srcMainJava;
+import static org.openrewrite.maven.Assertions.pomXml;
 
 class InlineLog4jApiMethodsTest implements RewriteTest {
 
@@ -33,30 +37,56 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2"));
     }
 
+    // Some replacements only exist from Log4j 2.18 on, so each case runs in a module that uses a later `log4j-api`
+    private static SourceSpecs log4jApiProject(SourceSpecs... sources) {
+        return mavenProject("app",
+          srcMainJava(sources),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <groupId>com.example</groupId>
+                  <artifactId>app</artifactId>
+                  <version>1</version>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.apache.logging.log4j</groupId>
+                          <artifactId>log4j-api</artifactId>
+                          <version>2.26.0</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """
+          )
+        );
+    }
+
     @DocumentExample
     @Test
     void structuredDataIdConstructorWithIntEnterpriseNumber() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.apache.logging.log4j.message.StructuredDataId;
-
-              class Test {
-                  StructuredDataId id(String[] required, String[] optional) {
-                      return new StructuredDataId("origin", 32473, required, optional);
-                  }
-              }
-              """,
-            """
-              import org.apache.logging.log4j.message.StructuredDataId;
-
-              class Test {
-                  StructuredDataId id(String[] required, String[] optional) {
-                      return new StructuredDataId("origin", String.valueOf(32473), required, optional);
-                  }
-              }
+          log4jApiProject(
+            java(
               """
+                import org.apache.logging.log4j.message.StructuredDataId;
+
+                class Test {
+                    StructuredDataId id(String[] required, String[] optional) {
+                        return new StructuredDataId("origin", 32473, required, optional);
+                    }
+                }
+                """,
+              """
+                import org.apache.logging.log4j.message.StructuredDataId;
+
+                class Test {
+                    StructuredDataId id(String[] required, String[] optional) {
+                        return new StructuredDataId("origin", String.valueOf(32473), required, optional);
+                    }
+                }
+                """
+            )
           )
         );
     }
@@ -65,25 +95,27 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
     void structuredDataIdConstructorWithMaxLength() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.apache.logging.log4j.message.StructuredDataId;
-
-              class Test {
-                  StructuredDataId id(int enterpriseNumber) {
-                      return new StructuredDataId("origin", enterpriseNumber, new String[0], new String[0], 32);
-                  }
-              }
-              """,
-            """
-              import org.apache.logging.log4j.message.StructuredDataId;
-
-              class Test {
-                  StructuredDataId id(int enterpriseNumber) {
-                      return new StructuredDataId("origin", String.valueOf(enterpriseNumber), new String[0], new String[0], 32);
-                  }
-              }
+          log4jApiProject(
+            java(
               """
+                import org.apache.logging.log4j.message.StructuredDataId;
+
+                class Test {
+                    StructuredDataId id(int enterpriseNumber) {
+                        return new StructuredDataId("origin", enterpriseNumber, new String[0], new String[0], 32);
+                    }
+                }
+                """,
+              """
+                import org.apache.logging.log4j.message.StructuredDataId;
+
+                class Test {
+                    StructuredDataId id(int enterpriseNumber) {
+                        return new StructuredDataId("origin", String.valueOf(enterpriseNumber), new String[0], new String[0], 32);
+                    }
+                }
+                """
+            )
           )
         );
     }
@@ -92,27 +124,29 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
     void parameterizedMessageConstructorWithStringArguments() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.apache.logging.log4j.message.ParameterizedMessage;
-
-              class Test {
-                  ParameterizedMessage message(String[] args, Throwable t) {
-                      return new ParameterizedMessage("{} {}", args, t);
-                  }
-              }
-              """,
-            """
-              import org.apache.logging.log4j.message.ParameterizedMessage;
-
-              import java.util.Arrays;
-
-              class Test {
-                  ParameterizedMessage message(String[] args, Throwable t) {
-                      return new ParameterizedMessage("{} {}", Arrays.stream(args).toArray(Object[]::new), t);
-                  }
-              }
+          log4jApiProject(
+            java(
               """
+                import org.apache.logging.log4j.message.ParameterizedMessage;
+
+                class Test {
+                    ParameterizedMessage message(String[] args, Throwable t) {
+                        return new ParameterizedMessage("{} {}", args, t);
+                    }
+                }
+                """,
+              """
+                import org.apache.logging.log4j.message.ParameterizedMessage;
+
+                import java.util.Arrays;
+
+                class Test {
+                    ParameterizedMessage message(String[] args, Throwable t) {
+                        return new ParameterizedMessage("{} {}", Arrays.stream(args).toArray(Object[]::new), t);
+                    }
+                }
+                """
+            )
           )
         );
     }
@@ -121,27 +155,29 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
     void markerManagerGetMarkerWithParent() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.apache.logging.log4j.Marker;
-              import org.apache.logging.log4j.MarkerManager;
-
-              class Test {
-                  Marker child(Marker parent) {
-                      return MarkerManager.getMarker("child", parent);
-                  }
-              }
-              """,
-            """
-              import org.apache.logging.log4j.Marker;
-              import org.apache.logging.log4j.MarkerManager;
-
-              class Test {
-                  Marker child(Marker parent) {
-                      return MarkerManager.getMarker("child").addParents(parent);
-                  }
-              }
+          log4jApiProject(
+            java(
               """
+                import org.apache.logging.log4j.Marker;
+                import org.apache.logging.log4j.MarkerManager;
+
+                class Test {
+                    Marker child(Marker parent) {
+                        return MarkerManager.getMarker("child", parent);
+                    }
+                }
+                """,
+              """
+                import org.apache.logging.log4j.Marker;
+                import org.apache.logging.log4j.MarkerManager;
+
+                class Test {
+                    Marker child(Marker parent) {
+                        return MarkerManager.getMarker("child").addParents(parent);
+                    }
+                }
+                """
+            )
           )
         );
     }
@@ -150,31 +186,33 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
     void fullyQualifiedConstructorKeepsTheImportsOfTheFile() {
         //language=java
         rewriteRun(
-          java(
-            """
-              package com.acme;
-
-              public class StructuredDataId {
-              }
+          log4jApiProject(
+            java(
               """
-          ),
-          java(
-            """
-              import com.acme.StructuredDataId;
+                package com.acme;
 
-              class Test {
-                  StructuredDataId mine = new StructuredDataId();
-                  Object log4j = new org.apache.logging.log4j.message.StructuredDataId("origin", 32473, new String[0], new String[0]);
-              }
-              """,
-            """
-              import com.acme.StructuredDataId;
-
-              class Test {
-                  StructuredDataId mine = new StructuredDataId();
-                  Object log4j = new org.apache.logging.log4j.message.StructuredDataId("origin", String.valueOf(32473), new String[0], new String[0]);
-              }
+                public class StructuredDataId {
+                }
+                """
+            ),
+            java(
               """
+                import com.acme.StructuredDataId;
+
+                class Test {
+                    StructuredDataId mine = new StructuredDataId();
+                    Object log4j = new org.apache.logging.log4j.message.StructuredDataId("origin", 32473, new String[0], new String[0]);
+                }
+                """,
+              """
+                import com.acme.StructuredDataId;
+
+                class Test {
+                    StructuredDataId mine = new StructuredDataId();
+                    Object log4j = new org.apache.logging.log4j.message.StructuredDataId("origin", String.valueOf(32473), new String[0], new String[0]);
+                }
+                """
+            )
           )
         );
     }
@@ -186,16 +224,18 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
         void objectArrayParameterizedMessage() {
             //language=java
             rewriteRun(
-              java(
-                """
-                  import org.apache.logging.log4j.message.ParameterizedMessage;
-
-                  class Test {
-                      ParameterizedMessage message(Object[] args, Throwable t) {
-                          return new ParameterizedMessage("{} {}", args, t);
-                      }
-                  }
+              log4jApiProject(
+                java(
                   """
+                    import org.apache.logging.log4j.message.ParameterizedMessage;
+
+                    class Test {
+                        ParameterizedMessage message(Object[] args, Throwable t) {
+                            return new ParameterizedMessage("{} {}", args, t);
+                        }
+                    }
+                    """
+                )
               )
             );
         }
@@ -204,16 +244,18 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
         void superConstructorCallInSubclass() {
             //language=java
             rewriteRun(
-              java(
-                """
-                  import org.apache.logging.log4j.message.StructuredDataId;
-
-                  class MyId extends StructuredDataId {
-                      MyId(String[] required, String[] optional) {
-                          super("origin", 32473, required, optional);
-                      }
-                  }
+              log4jApiProject(
+                java(
                   """
+                    import org.apache.logging.log4j.message.StructuredDataId;
+
+                    class MyId extends StructuredDataId {
+                        MyId(String[] required, String[] optional) {
+                            super("origin", 32473, required, optional);
+                        }
+                    }
+                    """
+                )
               )
             );
         }
@@ -222,19 +264,21 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
         void anonymousSubclass() {
             //language=java
             rewriteRun(
-              java(
-                """
-                  import org.apache.logging.log4j.message.StructuredDataId;
-
-                  class Test {
-                      StructuredDataId id = new StructuredDataId("origin", 32473, new String[0], new String[0], 32) {
-                          @Override
-                          public String toString() {
-                              return "custom";
-                          }
-                      };
-                  }
+              log4jApiProject(
+                java(
                   """
+                    import org.apache.logging.log4j.message.StructuredDataId;
+
+                    class Test {
+                        StructuredDataId id = new StructuredDataId("origin", 32473, new String[0], new String[0], 32) {
+                            @Override
+                            public String toString() {
+                                return "custom";
+                            }
+                        };
+                    }
+                    """
+                )
               )
             );
         }
