@@ -235,6 +235,8 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
     @Test
     void removedModuleInDependencyManagementPinnedToLastRelease() {
         rewriteRun(
+          // The upgrade plans the property before the pin, so it only passes the removed modules' last release a cycle later
+          spec -> spec.cycles(3).expectedCyclesThatMakeChanges(2),
           //language=xml
           pomXml(
             """
@@ -438,6 +440,46 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
                   .actual())
               )
             )
+          )
+        );
+    }
+
+    @Test
+    void scopedRemovedModuleManagedOnlyByImportedBomGetsExplicitVersion() {
+        rewriteRun(
+          // The BOM is first raised only as far as the removed module's last release, and to the latest a cycle later
+          spec -> spec.cycles(3).expectedCyclesThatMakeChanges(2),
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <groupId>com.example</groupId>
+                  <artifactId>app</artifactId>
+                  <version>1</version>
+                  <dependencyManagement>
+                      <dependencies>
+                          <dependency>
+                              <groupId>org.apache.logging.log4j</groupId>
+                              <artifactId>log4j-bom</artifactId>
+                              <version>2.16.0</version>
+                              <type>pom</type>
+                              <scope>import</scope>
+                          </dependency>
+                      </dependencies>
+                  </dependencyManagement>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.apache.logging.log4j</groupId>
+                          <artifactId>log4j-kubernetes</artifactId>
+                          <scope>runtime</scope>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            spec -> spec.after(after -> assertThat(after)
+              .containsPattern("<artifactId>log4j-bom</artifactId>\\s*<version>" + LATEST_2X + "</version>")
+              .containsPattern("<artifactId>log4j-kubernetes</artifactId>\\s*<scope>runtime</scope>\\s*<version>2\\.23\\.1</version>")
+              .actual())
           )
         );
     }

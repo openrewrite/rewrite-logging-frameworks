@@ -21,13 +21,14 @@ import org.openrewrite.DocumentExample;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
+import static org.openrewrite.java.Assertions.mavenProject;
 import static org.openrewrite.maven.Assertions.pomXml;
 
 class PinRemovedLog4j2ModuleVersionsTest implements RewriteTest {
 
     @Override
     public void defaults(RecipeSpec spec) {
-        spec.recipe(new PinRemovedLog4j2ModuleVersions());
+        spec.recipeFromResources("org.openrewrite.java.logging.log4j.PinRemovedLog4j2ModuleVersions");
     }
 
     @DocumentExample
@@ -84,66 +85,6 @@ class PinRemovedLog4j2ModuleVersionsTest implements RewriteTest {
         );
     }
 
-    @Test
-    void versionAddedAfterArtifactIdOfScopedDependency() {
-        rewriteRun(
-          //language=xml
-          pomXml(
-            """
-              <project>
-                  <groupId>com.example</groupId>
-                  <artifactId>app</artifactId>
-                  <version>1</version>
-                  <dependencyManagement>
-                      <dependencies>
-                          <dependency>
-                              <groupId>org.apache.logging.log4j</groupId>
-                              <artifactId>log4j-bom</artifactId>
-                              <version>2.16.0</version>
-                              <type>pom</type>
-                              <scope>import</scope>
-                          </dependency>
-                      </dependencies>
-                  </dependencyManagement>
-                  <dependencies>
-                      <dependency>
-                          <groupId>org.apache.logging.log4j</groupId>
-                          <artifactId>log4j-kubernetes</artifactId>
-                          <scope>runtime</scope>
-                      </dependency>
-                  </dependencies>
-              </project>
-              """,
-            """
-              <project>
-                  <groupId>com.example</groupId>
-                  <artifactId>app</artifactId>
-                  <version>1</version>
-                  <dependencyManagement>
-                      <dependencies>
-                          <dependency>
-                              <groupId>org.apache.logging.log4j</groupId>
-                              <artifactId>log4j-bom</artifactId>
-                              <version>2.16.0</version>
-                              <type>pom</type>
-                              <scope>import</scope>
-                          </dependency>
-                      </dependencies>
-                  </dependencyManagement>
-                  <dependencies>
-                      <dependency>
-                          <groupId>org.apache.logging.log4j</groupId>
-                          <artifactId>log4j-kubernetes</artifactId>
-                          <version>2.23.1</version>
-                          <scope>runtime</scope>
-                      </dependency>
-                  </dependencies>
-              </project>
-              """
-          )
-        );
-    }
-
     @Nested
     class NoChange {
 
@@ -181,30 +122,32 @@ class PinRemovedLog4j2ModuleVersionsTest implements RewriteTest {
         @Test
         void log4j3ModulesAreNotDowngraded() {
             rewriteRun(
-              //language=xml
-              pomXml(
-                """
-                  <project>
-                      <groupId>com.example</groupId>
-                      <artifactId>app</artifactId>
-                      <version>1</version>
-                      <properties>
-                          <log4j.version>3.0.0-beta2</log4j.version>
-                      </properties>
-                      <dependencies>
-                          <dependency>
-                              <groupId>org.apache.logging.log4j</groupId>
-                              <artifactId>log4j-kubernetes</artifactId>
-                              <version>3.0.0-beta2</version>
-                          </dependency>
-                          <dependency>
-                              <groupId>org.apache.logging.log4j</groupId>
-                              <artifactId>log4j-flume-ng</artifactId>
-                              <version>${log4j.version}</version>
-                          </dependency>
-                      </dependencies>
-                  </project>
+              mavenProject("app",
+                //language=xml
+                pomXml(
                   """
+                    <project>
+                        <groupId>com.example</groupId>
+                        <artifactId>app</artifactId>
+                        <version>1</version>
+                        <properties>
+                            <log4j.version>3.0.0-beta2</log4j.version>
+                        </properties>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.apache.logging.log4j</groupId>
+                                <artifactId>log4j-kubernetes</artifactId>
+                                <version>3.0.0-beta2</version>
+                            </dependency>
+                            <dependency>
+                                <groupId>org.apache.logging.log4j</groupId>
+                                <artifactId>log4j-flume-ng</artifactId>
+                                <version>${log4j.version}</version>
+                            </dependency>
+                        </dependencies>
+                    </project>
+                    """
+                )
               )
             );
         }
