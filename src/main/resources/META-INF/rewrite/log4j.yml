@@ -175,6 +175,10 @@ displayName: Upgrade Log4j 2.x dependency version
 description: |-
   Upgrades the Log4j 2.x dependencies to the latest 2.x version.
   Mitigates the [Log4Shell and other Log4j2-related vulnerabilities](https://www.cisa.gov/news-events/cybersecurity-advisories/aa21-356a).
+  Modules that are no longer released keep their last release: `log4j-slf4j18-impl` is replaced with `log4j-slf4j2-impl`,
+  and `log4j-flume-ng`, `log4j-jmx-gui`, `log4j-kubernetes`, `log4j-liquibase`, `log4j-mongodb2`, `log4j-mongodb3`,
+  `log4j-nosql` and `log4j-osgi` are pinned to their last release. Replace those by hand: `log4j-mongodb2`, `log4j-mongodb3`
+  and `log4j-nosql` by `log4j-mongodb`, and `log4j-kubernetes` by `io.fabric8:kubernetes-log4j`.
 preconditions:
   - org.openrewrite.Singleton
 tags:
@@ -183,35 +187,87 @@ tags:
   - log4shell
   - security
   - CVE-2021-44228
+# A version property is planned from every module's dependencies before any of them changes,
+# so the upgrade needs another cycle to see the replaced and pinned modules
+causesAnotherCycle: true
 recipeList:
-  - org.openrewrite.java.logging.log4j.MigrateRemovedLog4j2Modules
+  - org.openrewrite.java.logging.log4j.MigrateLog4jSlf4j18ImplToSlf4j2Impl
+  - org.openrewrite.java.logging.log4j.PinRemovedLog4j2ModuleVersions
   - org.openrewrite.java.dependencies.UpgradeDependencyVersion:
       groupId: org.apache.logging.log4j
       artifactId: '*'
       newVersion: 2.x
       overrideManagedVersion: true
+      # A newer `log4j-bom` no longer manages the modules that are no longer released
+      retainVersions:
+        - org.apache.logging.log4j:log4j-flume-ng:2.23.1
+        - org.apache.logging.log4j:log4j-jmx-gui:2.22.0
+        - org.apache.logging.log4j:log4j-kubernetes:2.23.1
+        - org.apache.logging.log4j:log4j-liquibase:2.19.0
+        - org.apache.logging.log4j:log4j-mongodb2:2.13.3
+        - org.apache.logging.log4j:log4j-mongodb3:2.23.1
+        - org.apache.logging.log4j:log4j-nosql:2.9.1
+        - org.apache.logging.log4j:log4j-osgi:2.20.0
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
-name: org.openrewrite.java.logging.log4j.MigrateRemovedLog4j2Modules
-displayName: Replace or pin Log4j 2.x modules that are no longer released
+name: org.openrewrite.java.logging.log4j.PinRemovedLog4j2ModuleVersions
+displayName: Pin Log4j 2.x modules that are no longer released
 description: |-
-  Some Log4j 2.x modules stopped being released before the latest 2.x version, so a version property they share with
-  `log4j-core` can not be raised past their last release, and a `log4j-bom` import no longer manages them.
-  Replaces `log4j-slf4j18-impl` with `log4j-slf4j2-impl`, and raises `slf4j-api` to 2.x where that binding was used.
-  In Maven poms, pins `log4j-flume-ng`, `log4j-jmx-gui`, `log4j-kubernetes`, `log4j-liquibase`, `log4j-mongodb2`,
-  `log4j-mongodb3`, `log4j-nosql` and `log4j-osgi` to their last release, which keeps the build resolving but leaves them
-  older than the rest of Log4j. Replace those by hand: `log4j-mongodb2`, `log4j-mongodb3` and `log4j-nosql` by `log4j-mongodb`,
-  and `log4j-kubernetes` by `io.fabric8:kubernetes-log4j`.
+  Sets the version of `log4j-flume-ng`, `log4j-jmx-gui`, `log4j-kubernetes`, `log4j-liquibase`, `log4j-mongodb2`,
+  `log4j-mongodb3`, `log4j-nosql` and `log4j-osgi` to their last release in Maven poms, where it comes from a property.
+  A version property they share with the rest of Log4j could otherwise not be raised past that release.
+  `${project.version}`, as in Log4j's own build, and modules on Log4j 3.x are left alone.
 tags:
   - logging
   - log4j
-# A version property is planned from every module's dependencies before any of them changes,
-# so the upgrade that follows needs another cycle to see the replaced and pinned modules
-causesAnotherCycle: true
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.logging.log4j
+      # Only published for Log4j 3.x, whose releases so far are all pre-releases that no version range matches
+      artifactIdPattern: log4j-plugins
+      invertMarking: true
 recipeList:
-  - org.openrewrite.java.logging.log4j.MigrateLog4jSlf4j18ImplToSlf4j2Impl
-  - org.openrewrite.java.logging.log4j.PinRemovedLog4j2ModuleVersions
+  - org.openrewrite.xml.ChangeTagValue:
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-flume-ng']/version
+      oldValue: '\$\{(?!project\.version\}).+\}'
+      newValue: 2.23.1
+      regex: true
+  - org.openrewrite.xml.ChangeTagValue:
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-jmx-gui']/version
+      oldValue: '\$\{(?!project\.version\}).+\}'
+      newValue: 2.22.0
+      regex: true
+  - org.openrewrite.xml.ChangeTagValue:
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-kubernetes']/version
+      oldValue: '\$\{(?!project\.version\}).+\}'
+      newValue: 2.23.1
+      regex: true
+  - org.openrewrite.xml.ChangeTagValue:
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-liquibase']/version
+      oldValue: '\$\{(?!project\.version\}).+\}'
+      newValue: 2.19.0
+      regex: true
+  - org.openrewrite.xml.ChangeTagValue:
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-mongodb2']/version
+      oldValue: '\$\{(?!project\.version\}).+\}'
+      newValue: 2.13.3
+      regex: true
+  - org.openrewrite.xml.ChangeTagValue:
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-mongodb3']/version
+      oldValue: '\$\{(?!project\.version\}).+\}'
+      newValue: 2.23.1
+      regex: true
+  - org.openrewrite.xml.ChangeTagValue:
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-nosql']/version
+      oldValue: '\$\{(?!project\.version\}).+\}'
+      newValue: 2.9.1
+      regex: true
+  - org.openrewrite.xml.ChangeTagValue:
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-osgi']/version
+      oldValue: '\$\{(?!project\.version\}).+\}'
+      newValue: 2.20.0
+      regex: true
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
