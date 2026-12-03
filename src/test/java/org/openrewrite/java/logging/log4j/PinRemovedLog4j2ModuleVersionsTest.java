@@ -85,11 +85,56 @@ class PinRemovedLog4j2ModuleVersionsTest implements RewriteTest {
         );
     }
 
+    @Test
+    void pinnedDespiteLog4jPropertyThatIsNoVersion() {
+        rewriteRun(
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <groupId>com.example</groupId>
+                  <artifactId>app</artifactId>
+                  <version>1</version>
+                  <properties>
+                      <log4j.version>2.17.2</log4j.version>
+                      <log4j.retries>3</log4j.retries>
+                  </properties>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.apache.logging.log4j</groupId>
+                          <artifactId>log4j-mongodb3</artifactId>
+                          <version>${log4j.version}</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            """
+              <project>
+                  <groupId>com.example</groupId>
+                  <artifactId>app</artifactId>
+                  <version>1</version>
+                  <properties>
+                      <log4j.version>2.17.2</log4j.version>
+                      <log4j.retries>3</log4j.retries>
+                  </properties>
+                  <dependencies>
+                      <dependency>
+                          <groupId>org.apache.logging.log4j</groupId>
+                          <artifactId>log4j-mongodb3</artifactId>
+                          <version>2.23.1</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
         @Test
-        void log4jOwnBuildKeepsItsModulesOnProjectVersion() {
+        void log4jOwnBuildKeepsItsModulesOnItsOwnVersion() {
             rewriteRun(
               //language=xml
               pomXml(
@@ -109,7 +154,7 @@ class PinRemovedLog4j2ModuleVersionsTest implements RewriteTest {
                               <dependency>
                                   <groupId>org.apache.logging.log4j</groupId>
                                   <artifactId>log4j-liquibase</artifactId>
-                                  <version>${project.version}</version>
+                                  <version>${revision}</version>
                               </dependency>
                           </dependencies>
                       </dependencyManagement>
@@ -165,14 +210,14 @@ class PinRemovedLog4j2ModuleVersionsTest implements RewriteTest {
                         <version>1</version>
                         <packaging>pom</packaging>
                         <properties>
-                            <log4j.version>3.0.0-beta2</log4j.version>
+                            <Log4jVersion>3.0.0-beta2</Log4jVersion>
                         </properties>
                         <dependencyManagement>
                             <dependencies>
                                 <dependency>
                                     <groupId>org.apache.logging.log4j</groupId>
                                     <artifactId>log4j-flume-ng</artifactId>
-                                    <version>${log4j.version}</version>
+                                    <version>${Log4jVersion}</version>
                                 </dependency>
                             </dependencies>
                         </dependencyManagement>
