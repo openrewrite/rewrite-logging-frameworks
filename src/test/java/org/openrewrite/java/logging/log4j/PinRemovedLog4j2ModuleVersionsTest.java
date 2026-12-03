@@ -151,5 +151,36 @@ class PinRemovedLog4j2ModuleVersionsTest implements RewriteTest {
               )
             );
         }
+
+        @Test
+        void log4j3ManagedModulesAreNotDowngraded() {
+            rewriteRun(
+              mavenProject("bom",
+                //language=xml
+                pomXml(
+                  """
+                    <project>
+                        <groupId>com.example</groupId>
+                        <artifactId>bom</artifactId>
+                        <version>1</version>
+                        <packaging>pom</packaging>
+                        <properties>
+                            <log4j.version>3.0.0-beta2</log4j.version>
+                        </properties>
+                        <dependencyManagement>
+                            <dependencies>
+                                <dependency>
+                                    <groupId>org.apache.logging.log4j</groupId>
+                                    <artifactId>log4j-flume-ng</artifactId>
+                                    <version>${log4j.version}</version>
+                                </dependency>
+                            </dependencies>
+                        </dependencyManagement>
+                    </project>
+                    """
+                )
+              )
+            );
+        }
     }
 }
