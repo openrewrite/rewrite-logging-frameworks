@@ -33,21 +33,16 @@ recipeList:
       replacement: 'this(pattern, Arrays.stream(args).toArray(Object[]::new), throwable)'
       imports:
         - 'java.util.Arrays'
-        - 'org.apache.logging.log4j.message.ParameterizedMessage'
       classpathFromResources:
         - 'log4j-api-2'
   - org.openrewrite.java.InlineMethodCalls:
       methodPattern: 'org.apache.logging.log4j.message.StructuredDataId <constructor>(java.lang.String, int, java.lang.String[], java.lang.String[])'
       replacement: 'this(name, String.valueOf(enterpriseNumber), required, optional)'
-      imports:
-        - 'org.apache.logging.log4j.message.StructuredDataId'
       classpathFromResources:
         - 'log4j-api-2'
   - org.openrewrite.java.InlineMethodCalls:
       methodPattern: 'org.apache.logging.log4j.message.StructuredDataId <constructor>(java.lang.String, int, java.lang.String[], java.lang.String[], int)'
       replacement: 'this(name, String.valueOf(enterpriseNumber), required, optional, maxLength)'
-      imports:
-        - 'org.apache.logging.log4j.message.StructuredDataId'
       classpathFromResources:
         - 'log4j-api-2'
   - org.openrewrite.java.InlineMethodCalls:
