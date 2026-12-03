@@ -15,15 +15,18 @@
  */
 package org.openrewrite.java.logging.log4j;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
+import org.openrewrite.InMemoryExecutionContext;
+import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.gradle.Assertions.buildGradle;
 import static org.openrewrite.gradle.toolingapi.Assertions.withToolingApi;
-import static org.openrewrite.java.Assertions.mavenProject;
+import static org.openrewrite.java.Assertions.*;
 import static org.openrewrite.maven.Assertions.pomXml;
 
 class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
@@ -33,7 +36,8 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
 
     @Override
     public void defaults(RecipeSpec spec) {
-        spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion");
+        spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion")
+          .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2"));
     }
 
     @DocumentExample
@@ -478,5 +482,96 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
               .actual())
           )
         );
+    }
+
+    @Test
+    void upgradeLog4j2UpgradesThenInlines() {
+        rewriteRun(
+          spec -> spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4j2")
+            // The inlines see the upgraded Log4j in the next cycle
+            .expectedCyclesThatMakeChanges(2),
+          mavenProject("app",
+            srcMainJava(
+              //language=java
+              java(
+                """
+                  import org.apache.logging.log4j.message.StructuredDataId;
+
+                  class Test {
+                      StructuredDataId id(StructuredDataId parent) {
+                          return parent.makeId("child", 32473);
+                      }
+                  }
+                  """,
+                """
+                  import org.apache.logging.log4j.message.StructuredDataId;
+
+                  class Test {
+                      StructuredDataId id(StructuredDataId parent) {
+                          return parent.makeId("child", String.valueOf(32473));
+                      }
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.example</groupId>
+                    <artifactId>app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.apache.logging.log4j</groupId>
+                            <artifactId>log4j-api</artifactId>
+                            <version>2.17.1</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(after -> assertThat(after)
+                .containsPattern("<artifactId>log4j-api</artifactId>\\s*<version>" + LATEST_2X + "</version>")
+                .actual())
+            )
+          )
+        );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void upgradeLog4j2LeavesDeprecatedCallsAloneWithoutLog4j218() {
+            rewriteRun(
+              spec -> spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4j2"),
+              mavenProject("app",
+                srcMainJava(
+                  //language=java
+                  java(
+                    """
+                      import org.apache.logging.log4j.message.StructuredDataId;
+
+                      class Test {
+                          StructuredDataId id(StructuredDataId parent) {
+                              return parent.makeId("child", 32473);
+                          }
+                      }
+                      """
+                  )
+                ),
+                //language=xml
+                pomXml(
+                  """
+                    <project>
+                        <groupId>com.example</groupId>
+                        <artifactId>app</artifactId>
+                        <version>1</version>
+                    </project>
+                    """
+                )
+              )
+            );
+        }
     }
 }
