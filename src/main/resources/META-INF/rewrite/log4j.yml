@@ -176,9 +176,9 @@ description: |-
   Upgrades the Log4j 2.x dependencies to the latest 2.x version.
   Mitigates the [Log4Shell and other Log4j2-related vulnerabilities](https://www.cisa.gov/news-events/cybersecurity-advisories/aa21-356a).
   Modules that are no longer released keep their last release: `log4j-slf4j18-impl` is replaced with `log4j-slf4j2-impl`,
-  and `log4j-flume-ng`, `log4j-jmx-gui`, `log4j-kubernetes`, `log4j-liquibase`, `log4j-mongodb2`, `log4j-mongodb3`,
-  `log4j-nosql` and `log4j-osgi` are pinned to their last release. Replace those by hand: `log4j-mongodb2`, `log4j-mongodb3`
-  and `log4j-nosql` by `log4j-mongodb`, and `log4j-kubernetes` by `io.fabric8:kubernetes-log4j`.
+  and in Maven poms `log4j-flume-ng`, `log4j-jmx-gui`, `log4j-kubernetes`, `log4j-liquibase`, `log4j-mongodb2`,
+  `log4j-mongodb3`, `log4j-nosql` and `log4j-osgi` are pinned to their last release. Replace those by hand: `log4j-mongodb2`,
+  `log4j-mongodb3` and `log4j-nosql` by `log4j-mongodb`, and `log4j-kubernetes` by `io.fabric8:kubernetes-log4j`.
 preconditions:
   - org.openrewrite.Singleton
 tags:
@@ -235,57 +235,61 @@ description: |-
   Sets the version of `log4j-flume-ng`, `log4j-jmx-gui`, `log4j-kubernetes`, `log4j-liquibase`, `log4j-mongodb2`,
   `log4j-mongodb3`, `log4j-nosql` and `log4j-osgi` to their last release in Maven poms, where it comes from a property.
   A version property they share with the rest of Log4j could otherwise not be raised past that release.
-  `${project.version}`, as in Log4j's own build, is left alone, and so are modules on Log4j 3.x: those that resolve
-  `log4j-plugins`, and poms with a property named for Log4j whose value starts with 3.
+  A version that refers to the project's own, as in Log4j's own build, is left alone, and so are modules on Log4j 3.x:
+  those that resolve `log4j-plugins`, and poms with a property named for Log4j whose value starts with `3.`.
+  Meant to run inside `UpgradeLog4J2DependencyVersion`, which raises the rest of Log4j: on its own it leaves the pinned
+  modules ahead of the version property they shared.
 tags:
   - logging
   - log4j
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.logging.log4j
-      # Only published for Log4j 3.x, whose releases so far are all pre-releases that no version range matches.
-      # A pom that only manages the modules resolves none, so the element names below also skip a Log4j 3.x property
+      # Only published for Log4j 3.x, whose releases so far are all pre-releases that no version range matches
       artifactIdPattern: log4j-plugins
       invertMarking: true
+  # A pom that only manages the modules resolves none of them, so also skip one with a Log4j 3.x property
+  - org.openrewrite.xml.search.FindTags:
+      xPath: /project[not(properties/*[(contains(local-name(), 'log4j') or contains(local-name(), 'Log4j') or contains(local-name(), 'LOG4J')) and starts-with(text(), '3.')])]
 recipeList:
   - org.openrewrite.xml.ChangeTagValue:
-      elementName: /project[not(properties/*[contains(local-name(), 'log4j') and starts-with(text(), '3')])]//dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-flume-ng']/version
-      oldValue: '\$\{(?!project\.version\}).+\}'
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-flume-ng']/version
+      oldValue: '\$\{(?!(project\.|pom\.|project\.parent\.)?version\}|revision\}).+\}'
       newValue: 2.23.1
       regex: true
   - org.openrewrite.xml.ChangeTagValue:
-      elementName: /project[not(properties/*[contains(local-name(), 'log4j') and starts-with(text(), '3')])]//dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-jmx-gui']/version
-      oldValue: '\$\{(?!project\.version\}).+\}'
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-jmx-gui']/version
+      oldValue: '\$\{(?!(project\.|pom\.|project\.parent\.)?version\}|revision\}).+\}'
       newValue: 2.22.0
       regex: true
   - org.openrewrite.xml.ChangeTagValue:
-      elementName: /project[not(properties/*[contains(local-name(), 'log4j') and starts-with(text(), '3')])]//dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-kubernetes']/version
-      oldValue: '\$\{(?!project\.version\}).+\}'
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-kubernetes']/version
+      oldValue: '\$\{(?!(project\.|pom\.|project\.parent\.)?version\}|revision\}).+\}'
       newValue: 2.23.1
       regex: true
   - org.openrewrite.xml.ChangeTagValue:
-      elementName: /project[not(properties/*[contains(local-name(), 'log4j') and starts-with(text(), '3')])]//dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-liquibase']/version
-      oldValue: '\$\{(?!project\.version\}).+\}'
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-liquibase']/version
+      oldValue: '\$\{(?!(project\.|pom\.|project\.parent\.)?version\}|revision\}).+\}'
       newValue: 2.19.0
       regex: true
   - org.openrewrite.xml.ChangeTagValue:
-      elementName: /project[not(properties/*[contains(local-name(), 'log4j') and starts-with(text(), '3')])]//dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-mongodb2']/version
-      oldValue: '\$\{(?!project\.version\}).+\}'
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-mongodb2']/version
+      oldValue: '\$\{(?!(project\.|pom\.|project\.parent\.)?version\}|revision\}).+\}'
       newValue: 2.13.3
       regex: true
   - org.openrewrite.xml.ChangeTagValue:
-      elementName: /project[not(properties/*[contains(local-name(), 'log4j') and starts-with(text(), '3')])]//dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-mongodb3']/version
-      oldValue: '\$\{(?!project\.version\}).+\}'
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-mongodb3']/version
+      oldValue: '\$\{(?!(project\.|pom\.|project\.parent\.)?version\}|revision\}).+\}'
       newValue: 2.23.1
       regex: true
   - org.openrewrite.xml.ChangeTagValue:
-      elementName: /project[not(properties/*[contains(local-name(), 'log4j') and starts-with(text(), '3')])]//dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-nosql']/version
-      oldValue: '\$\{(?!project\.version\}).+\}'
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-nosql']/version
+      oldValue: '\$\{(?!(project\.|pom\.|project\.parent\.)?version\}|revision\}).+\}'
       newValue: 2.9.1
       regex: true
   - org.openrewrite.xml.ChangeTagValue:
-      elementName: /project[not(properties/*[contains(local-name(), 'log4j') and starts-with(text(), '3')])]//dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-osgi']/version
-      oldValue: '\$\{(?!project\.version\}).+\}'
+      elementName: //dependency[groupId='org.apache.logging.log4j' and artifactId='log4j-osgi']/version
+      oldValue: '\$\{(?!(project\.|pom\.|project\.parent\.)?version\}|revision\}).+\}'
       newValue: 2.20.0
       regex: true
 
