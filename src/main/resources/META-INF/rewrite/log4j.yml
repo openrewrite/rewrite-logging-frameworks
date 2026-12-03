@@ -238,6 +238,8 @@ description: >-
 tags:
   - logging
   - log4j
+# Wraps the generated recipe only to add this precondition: on InlineLog4jApiMethods itself it would turn that recipe
+# into a no-op wherever no build tool resolves `log4j-api`, such as in its own tests
 preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.logging.log4j
