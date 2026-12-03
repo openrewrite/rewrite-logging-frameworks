@@ -221,8 +221,6 @@ preconditions:
 tags:
   - logging
   - log4j
-# The inlines run only in modules on Log4j 2.18 or later, which the upgrade makes visible in the next cycle
-causesAnotherCycle: true
 recipeList:
   - org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion
   - org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsWhereAvailable
