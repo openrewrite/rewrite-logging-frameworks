@@ -81,12 +81,32 @@ recipeList:
 type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.logging.log4j.Log4j1ToLog4j2
 displayName: Migrate Log4j 1.x to Log4j 2.x
-description: Migrates Log4j 1.x to Log4j 2.x.
+description: |-
+  Deprecated: use `org.openrewrite.java.logging.log4j.UpgradeLog4j2`, which this runs. It migrates Log4j 1.x to the
+  latest Log4j 2.x as well as upgrading projects already on Log4j 2.x.
 preconditions:
   - org.openrewrite.Singleton
 tags:
   - logging
   - log4j
+recipeList:
+  - org.openrewrite.java.logging.log4j.UpgradeLog4j2
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.MigrateLog4j1ToLog4j2Api
+displayName: Migrate Log4j 1.x code and dependencies to Log4j 2.x
+description: |-
+  Migrates the code that uses the Log4j 1.x API to the Log4j 2.x API, and replaces the Log4j 1.x, reload4j and their
+  SLF4J binding dependencies with Log4j 2.x ones. Also replaces Lombok log annotations with `@Log4j2` and parameterizes
+  Log4j logging statements. Only runs in repositories in which a Maven or Gradle module declares `log4j:log4j`,
+  `ch.qos.reload4j:reload4j`, `org.slf4j:slf4j-log4j12` or `org.slf4j:slf4j-reload4j` directly, so it leaves a project
+  already on Log4j 2.x alone even where Log4j 1.x comes in transitively.
+tags:
+  - logging
+  - log4j
+preconditions:
+  - org.openrewrite.java.logging.log4j.RepositoryDeclaresLog4j1
 recipeList:
   - org.openrewrite.java.logging.ChangeLombokLogAnnotation:
       loggingFramework: Log4J2
@@ -165,8 +185,6 @@ recipeList:
       newGroupId: org.apache.logging.log4j
       newArtifactId: log4j-slf4j-impl
       newVersion: 2.x
-  - org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion
-  - org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsWhereAvailable
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
@@ -214,14 +232,17 @@ type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.logging.log4j.UpgradeLog4j2
 displayName: Upgrade to the latest Log4j 2.x
 description: |-
-  Upgrades the Log4j 2.x dependencies to the latest 2.x version, replacing or pinning the modules that are no longer
-  released, and then inlines the Log4j API methods deprecated in favor of others, in the modules that use Log4j 2.18 or later.
+  Brings a project on Log4j 1.x or 2.x to the latest Log4j 2.x. A repository that declares a Log4j 1.x dependency is
+  migrated to the Log4j 2.x API first. Then the Log4j 2.x dependencies are upgraded, replacing or pinning the modules
+  that are no longer released, and the Log4j API methods deprecated in favor of others are inlined in the modules that
+  use Log4j 2.18 or later.
 preconditions:
   - org.openrewrite.Singleton
 tags:
   - logging
   - log4j
 recipeList:
+  - org.openrewrite.java.logging.log4j.MigrateLog4j1ToLog4j2Api
   - org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion
   - org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsWhereAvailable
 
