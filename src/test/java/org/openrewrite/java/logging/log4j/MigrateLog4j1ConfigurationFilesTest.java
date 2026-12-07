@@ -1,0 +1,537 @@
+/*
+ * Copyright 2026 the original author or authors.
+ * <p>
+ * Licensed under the Moderne Source Available License (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * <p>
+ * https://docs.moderne.io/licensing/moderne-source-available-license
+ * <p>
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.openrewrite.java.logging.log4j;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.openrewrite.DocumentExample;
+import org.openrewrite.java.logging.log4j.table.UnmigratedLog4j1Configuration;
+import org.openrewrite.test.RecipeSpec;
+import org.openrewrite.test.RewriteTest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.openrewrite.java.logging.log4j.Log4j2ConfigAssertions.loadsInLog4j2;
+import static org.openrewrite.properties.Assertions.properties;
+import static org.openrewrite.xml.Assertions.xml;
+
+class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
+
+    @Override
+    public void defaults(RecipeSpec spec) {
+        spec.recipe(new MigrateLog4j1ConfigurationFiles());
+    }
+
+    @DocumentExample
+    @Test
+    void consoleAndRollingFile() {
+        rewriteRun(
+          properties(
+            """
+              # Licensed to the Apache Software Foundation
+
+              # Root logger option
+              log4j.rootLogger=INFO, stdout, file
+
+              # Direct log messages to stdout
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              log4j.appender.stdout.Target=System.out
+              log4j.appender.stdout.layout=org.apache.log4j.PatternLayout
+              log4j.appender.stdout.layout.ConversionPattern=%d{yyyy-MM-dd HH:mm:ss} %-5p %c{1}:%L - %m%n
+
+              # Direct log messages to a log file
+              log4j.appender.file=org.apache.log4j.RollingFileAppender
+              log4j.appender.file.File=${java.io.tmpdir}/app.log
+              log4j.appender.file.MaxFileSize=10MB
+              log4j.appender.file.MaxBackupIndex=10
+              log4j.appender.file.Threshold=WARN
+              log4j.appender.file.layout=org.apache.log4j.PatternLayout
+              log4j.appender.file.layout.ConversionPattern=%d %-5p [%t] %c - %m%n
+
+              log4j.logger.org.hibernate=WARN
+              log4j.logger.com.example.audit=DEBUG, file
+              log4j.additivity.com.example.audit=false
+              """,
+            """
+              # Licensed to the Apache Software Foundation
+
+              # Direct log messages to stdout
+              appender.stdout.type = Console
+              appender.stdout.name = stdout
+              appender.stdout.layout.type = PatternLayout
+              appender.stdout.layout.pattern = %d{yyyy-MM-dd HH:mm:ss} %-5p %c{1}:%L - %m%n
+
+              # Direct log messages to a log file
+              appender.file.type = RollingFile
+              appender.file.name = file
+              appender.file.fileName = ${sys:java.io.tmpdir}/app.log
+              appender.file.filePattern = ${sys:java.io.tmpdir}/app.log.%i
+              appender.file.policies.type = Policies
+              appender.file.policies.size.type = SizeBasedTriggeringPolicy
+              appender.file.policies.size.size = 10MB
+              appender.file.strategy.type = DefaultRolloverStrategy
+              appender.file.strategy.max = 10
+              appender.file.strategy.fileIndex = min
+              appender.file.layout.type = PatternLayout
+              appender.file.layout.pattern = %d %-5p [%t] %c - %m%n
+              appender.file.filter.threshold.type = ThresholdFilter
+              appender.file.filter.threshold.level = WARN
+
+              # Root logger option
+              rootLogger.level = INFO
+              rootLogger.appenderRef.stdout.ref = stdout
+              rootLogger.appenderRef.file.ref = file
+
+              logger.org_hibernate.name = org.hibernate
+              logger.org_hibernate.level = WARN
+
+              logger.com_example_audit.name = com.example.audit
+              logger.com_example_audit.level = DEBUG
+              logger.com_example_audit.additivity = false
+              logger.com_example_audit.appenderRef.file.ref = file
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void xmlConfiguration() {
+        rewriteRun(
+          xml(
+            """
+              <?xml version="1.0" encoding="UTF-8" ?>
+              <!DOCTYPE log4j:configuration SYSTEM "log4j.dtd">
+              <log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/" threshold="debug">
+                  <appender name="console" class="org.apache.log4j.ConsoleAppender">
+                      <param name="Target" value="System.err"/>
+                      <layout class="org.apache.log4j.PatternLayout">
+                          <param name="ConversionPattern" value="%d{ISO8601} %-5p [%c] %m%n"/>
+                      </layout>
+                      <filter class="org.apache.log4j.varia.LevelRangeFilter">
+                          <param name="LevelMin" value="INFO"/>
+                          <param name="LevelMax" value="ERROR"/>
+                          <param name="AcceptOnMatch" value="true"/>
+                      </filter>
+                  </appender>
+                  <appender name="daily" class="org.apache.log4j.DailyRollingFileAppender">
+                      <param name="File" value="${java.io.tmpdir}/daily.log"/>
+                      <param name="DatePattern" value="'.'yyyy-MM-dd"/>
+                      <param name="Threshold" value="INFO"/>
+                      <layout class="org.apache.log4j.SimpleLayout"/>
+                      <filter class="org.apache.log4j.varia.StringMatchFilter">
+                          <param name="StringToMatch" value="secret"/>
+                          <param name="AcceptOnMatch" value="false"/>
+                      </filter>
+                  </appender>
+                  <appender name="async" class="org.apache.log4j.AsyncAppender">
+                      <param name="BufferSize" value="512"/>
+                      <appender-ref ref="daily"/>
+                  </appender>
+                  <appender name="custom" class="com.example.CustomAppender">
+                      <param name="Url" value="http://example.com"/>
+                  </appender>
+                  <!-- Spring -->
+                  <logger name="org.springframework" additivity="false">
+                      <level value="warn"/>
+                      <appender-ref ref="console"/>
+                      <appender-ref ref="custom"/>
+                  </logger>
+                  <root>
+                      <priority value="info"/>
+                      <appender-ref ref="console"/>
+                      <appender-ref ref="async"/>
+                  </root>
+              </log4j:configuration>
+              """,
+            """
+              <?xml version="1.0" encoding="UTF-8" ?>
+              <Configuration>
+                  <ThresholdFilter level="DEBUG"/>
+                  <Appenders>
+                      <Console name="console" target="SYSTEM_ERR">
+                          <PatternLayout pattern="%d{ISO8601} %-5p [%c] %m%n"/>
+                          <LevelRangeFilter minLevel="ERROR" maxLevel="INFO" onMatch="ACCEPT" onMismatch="DENY"/>
+                      </Console>
+                      <RollingFile name="daily" fileName="${sys:java.io.tmpdir}/daily.log" filePattern="${sys:java.io.tmpdir}/daily.log.%d{yyyy-MM-dd}">
+                          <Policies>
+                              <TimeBasedTriggeringPolicy modulate="true"/>
+                          </Policies>
+                          <PatternLayout pattern="%p - %m%n"/>
+                          <Filters>
+                              <ThresholdFilter level="INFO"/>
+                              <StringMatchFilter text="secret" onMatch="DENY" onMismatch="NEUTRAL"/>
+                          </Filters>
+                      </RollingFile>
+                      <Async name="async" bufferSize="512">
+                          <AppenderRef ref="daily"/>
+                      </Async>
+                      <!-- TODO Migrate to Log4j 2: The appender class com.example.CustomAppender is not a Log4j 2 plugin; port it to Log4j 2 by hand
+                      <appender name="custom" class="com.example.CustomAppender">
+                          <param name="Url" value="http://example.com"/>
+                      </appender>
+                      -->
+                  </Appenders>
+                  <Loggers>
+                      <!-- Spring -->
+                      <Logger name="org.springframework" level="WARN" additivity="false">
+                          <AppenderRef ref="console"/>
+                      </Logger>
+                      <Root level="INFO">
+                          <AppenderRef ref="console"/>
+                          <AppenderRef ref="async"/>
+                      </Root>
+                  </Loggers>
+              </Configuration>
+              """,
+            spec -> spec.path("src/main/resources/log4j.xml").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void dailyRollingFileWithVariablesAndThreshold() {
+        rewriteRun(
+          properties(
+            """
+              log.dir=${java.io.tmpdir}/logs
+              log4j.debug=true
+              log4j.threshold=DEBUG
+              log4j.rootCategory=, daily, plain
+
+              log4j.appender.daily=org.apache.log4j.DailyRollingFileAppender
+              log4j.appender.daily.File=${log.dir}/daily.log
+              log4j.appender.daily.DatePattern='.'yyyy-MM-dd-HH'.log'
+              log4j.appender.daily.Encoding=UTF-8
+              log4j.appender.daily.Threshold=INFO
+              log4j.appender.daily.layout=org.apache.log4j.TTCCLayout
+              log4j.appender.daily.filter.1=org.apache.log4j.varia.LevelMatchFilter
+              log4j.appender.daily.filter.1.LevelToMatch=WARN
+              log4j.appender.daily.filter.1.AcceptOnMatch=false
+
+              log4j.appender.plain=org.apache.log4j.FileAppender
+              log4j.appender.plain.File=${log.dir}/plain.log
+              log4j.appender.plain.Append=false
+              log4j.appender.plain.BufferedIO=true
+              log4j.appender.plain.layout=org.apache.log4j.HTMLLayout
+              log4j.appender.plain.layout.Title=Application log
+              log4j.appender.plain.filter.a=org.apache.log4j.varia.LevelMatchFilter
+              log4j.appender.plain.filter.a.LevelToMatch=ERROR
+              log4j.appender.plain.filter.b=org.apache.log4j.varia.DenyAllFilter
+              """,
+            """
+              status = debug
+              property.log.dir = ${sys:java.io.tmpdir}/logs
+              filter.threshold.type = ThresholdFilter
+              filter.threshold.level = DEBUG
+
+              appender.daily.type = RollingFile
+              appender.daily.name = daily
+              appender.daily.fileName = ${sys:log.dir}/daily.log
+              appender.daily.filePattern = ${sys:log.dir}/daily.log.%d{yyyy-MM-dd-HH}.log
+              appender.daily.policies.type = Policies
+              appender.daily.policies.time.type = TimeBasedTriggeringPolicy
+              appender.daily.policies.time.modulate = true
+              appender.daily.layout.type = PatternLayout
+              appender.daily.layout.pattern = %r [%t] %p %c %notEmpty{%x }- %m%n
+              appender.daily.layout.charset = UTF-8
+              appender.daily.filter.1.type = LevelMatchFilter
+              appender.daily.filter.1.level = WARN
+              appender.daily.filter.1.onMatch = DENY
+              appender.daily.filter.1.onMismatch = NEUTRAL
+
+              appender.plain.type = File
+              appender.plain.name = plain
+              appender.plain.fileName = ${sys:log.dir}/plain.log
+              appender.plain.append = false
+              appender.plain.bufferedIo = true
+              appender.plain.immediateFlush = false
+              appender.plain.layout.type = HtmlLayout
+              appender.plain.layout.title = Application log
+              appender.plain.filter.a.type = LevelMatchFilter
+              appender.plain.filter.a.level = ERROR
+              appender.plain.filter.a.onMatch = ACCEPT
+              appender.plain.filter.a.onMismatch = DENY
+
+              rootLogger.level = DEBUG
+              rootLogger.appenderRef.daily.ref = daily
+              rootLogger.appenderRef.daily.level = INFO
+              rootLogger.appenderRef.plain.ref = plain
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void unsupportedSettingsBecomeTodoComments() {
+        rewriteRun(
+          spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactlyInAnyOrder(
+            new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j2.properties", "log4j.renderer.com.example.Order",
+              "Log4j 2 has no renderers; format the object in a Message or layout instead"),
+            new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j2.properties", "appender socket",
+              "The Log4j 1 appender org.apache.log4j.net.SocketAppender is not converted; configure its Log4j 2 counterpart by hand"),
+            new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j2.properties", "appender stdout layout",
+              "Log4j 2 Core has no equivalent of Log4j 1's XMLLayout; the appender uses Log4j 2's default layout until one is chosen"),
+            new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j2.properties", "appender stdout errorhandler",
+              "Log4j 2 has no counterpart of the errorhandler of org.apache.log4j.ConsoleAppender"),
+            new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j2.properties", "appender missing",
+              "A logger refers to the appender missing, which is not declared")
+          )),
+          properties(
+            """
+              log4j.rootLogger=WARN, stdout, socket, missing
+              log4j.renderer.com.example.Order=com.example.OrderRenderer
+
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              log4j.appender.stdout.layout=org.apache.log4j.xml.XMLLayout
+              log4j.appender.stdout.layout.LocationInfo=true
+              log4j.appender.stdout.errorhandler=org.apache.log4j.varia.FallbackErrorHandler
+
+              # Sends events to a Log4j 1 SocketServer
+              log4j.appender.socket=org.apache.log4j.net.SocketAppender
+              log4j.appender.socket.RemoteHost=localhost
+              log4j.appender.socket.Port=4560
+              """,
+            """
+              # TODO Migrate to Log4j 2: Log4j 2 has no renderers; format the object in a Message or layout instead
+              # log4j.renderer.com.example.Order=com.example.OrderRenderer
+
+              # TODO Migrate to Log4j 2: Log4j 2 Core has no equivalent of Log4j 1's XMLLayout; the appender uses Log4j 2's default layout until one is chosen
+              # log4j.appender.stdout.layout=org.apache.log4j.xml.XMLLayout
+              # log4j.appender.stdout.layout.LocationInfo=true
+              # TODO Migrate to Log4j 2: Log4j 2 has no counterpart of the errorhandler of org.apache.log4j.ConsoleAppender
+              # log4j.appender.stdout.errorhandler=org.apache.log4j.varia.FallbackErrorHandler
+              appender.stdout.type = Console
+              appender.stdout.name = stdout
+
+              # Sends events to a Log4j 1 SocketServer
+              # TODO Migrate to Log4j 2: The Log4j 1 appender org.apache.log4j.net.SocketAppender is not converted; configure its Log4j 2 counterpart by hand
+              # log4j.appender.socket=org.apache.log4j.net.SocketAppender
+              # log4j.appender.socket.RemoteHost=localhost
+              # log4j.appender.socket.Port=4560
+
+              rootLogger.level = WARN
+              rootLogger.appenderRef.stdout.ref = stdout
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void appenderNoLoggerRefersToIsCommented() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, stdout
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              log4j.appender.stdout.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.R=org.apache.log4j.RollingFileAppender
+              log4j.appender.R.File=example.log
+              log4j.appender.R.layout=org.apache.log4j.PatternLayout
+              log4j.appender.R.layout.ConversionPattern=%p %t %c - %m%n
+              """,
+            """
+              appender.stdout.type = Console
+              appender.stdout.name = stdout
+              appender.stdout.layout.type = PatternLayout
+              appender.stdout.layout.pattern = %p - %m%n
+
+              # No logger refers to this appender, so Log4j 1 never created it. Remove the comments to use it.
+              # appender.R.type = RollingFile
+              # appender.R.name = R
+              # appender.R.fileName = example.log
+              # appender.R.filePattern = example.log.%i
+              # appender.R.policies.type = Policies
+              # appender.R.policies.size.type = SizeBasedTriggeringPolicy
+              # appender.R.policies.size.size = 10 MB
+              # appender.R.strategy.type = DefaultRolloverStrategy
+              # appender.R.strategy.max = 1
+              # appender.R.strategy.fileIndex = min
+              # appender.R.layout.type = PatternLayout
+              # appender.R.layout.pattern = %p %t %c - %m%n
+
+              rootLogger.level = INFO
+              rootLogger.appenderRef.stdout.ref = stdout
+              """,
+            spec -> spec.path("src/test/resources/log4j-test.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void xmlCommentsCategoriesAndUnsupportedElements() {
+        rewriteRun(
+          xml(
+            """
+              <?xml version="1.0" encoding="UTF-8"?>
+              <!--
+                Logging for the application
+              -->
+              <!DOCTYPE log4j:configuration SYSTEM "log4j.dtd">
+              <log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/" debug="true">
+                  <appender name="CONSOLE" class="org.apache.log4j.ConsoleAppender">
+                      <layout class="org.apache.log4j.PatternLayout">
+                          <param name="ConversionPattern" value="%d &lt;%t&gt; %-5p %c{2} %x - %m%n"/>
+                      </layout>
+                  </appender>
+                  <category name="com.example" additivity="true">
+                      <priority value="debug"/>
+                  </category>
+                  <logger name="com.example.custom">
+                      <level value="trace" class="com.example.MyLevel"/>
+                  </logger>
+                  <renderer renderedClass="com.example.Order" renderingClass="com.example.OrderRenderer"/>
+                  <root>
+                      <appender-ref ref="CONSOLE"/>
+                  </root>
+              </log4j:configuration>
+              """,
+            """
+              <?xml version="1.0" encoding="UTF-8"?>
+              <!-- Logging for the application -->
+              <Configuration status="debug">
+                  <!-- TODO Migrate to Log4j 2: Log4j 2 has no renderers; format the object in a Message or layout instead
+                  <renderer renderedClass="com.example.Order" renderingClass="com.example.OrderRenderer"/>
+                  -->
+                  <Appenders>
+                      <Console name="CONSOLE">
+                          <PatternLayout pattern="%d &lt;%t&gt; %-5p %c{2} %x - %m%n"/>
+                      </Console>
+                  </Appenders>
+                  <Loggers>
+                      <Logger name="com.example" level="DEBUG"/>
+                      <!-- TODO Migrate to Log4j 2: Log4j 2 has no counterpart of the custom level class com.example.MyLevel
+                      <level value="trace" class="com.example.MyLevel"/>
+                      -->
+                      <Logger name="com.example.custom"/>
+                      <Root level="DEBUG">
+                          <AppenderRef ref="CONSOLE"/>
+                      </Root>
+                  </Loggers>
+              </Configuration>
+              """,
+            spec -> spec.path("src/main/resources/log4j.xml").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Nested
+    class LeftAlone {
+
+        @Test
+        void notALog4j1Configuration() {
+            rewriteRun(
+              properties(
+                """
+                  server.port=8080
+                  logging.level.root=INFO
+                  """,
+                spec -> spec.path("src/main/resources/application.properties")
+              ),
+              xml(
+                """
+                  <configuration>
+                      <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender"/>
+                      <root level="info">
+                          <appender-ref ref="STDOUT"/>
+                      </root>
+                  </configuration>
+                  """,
+                spec -> spec.path("src/main/resources/logback.xml")
+              )
+            );
+        }
+
+        @Test
+        void fileWithOtherSettings() {
+            rewriteRun(
+              spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
+                new UnmigratedLog4j1Configuration.Row("conf/app.properties", "app.properties",
+                  "The file holds other settings besides Log4j 1's, so it is not replaced"))),
+              properties(
+                """
+                  app.name=demo
+                  log4j.rootLogger=INFO, stdout
+                  log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+                  """,
+                spec -> spec.path("conf/app.properties")
+              )
+            );
+        }
+
+        @Test
+        void log4j2ConfigurationExists() {
+            rewriteRun(
+              spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
+                new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j.properties", "log4j.properties",
+                  "The directory already has the Log4j 2 configuration log4j2.xml"))),
+              properties(
+                """
+                  log4j.rootLogger=INFO, stdout
+                  log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+                  """,
+                spec -> spec.path("src/main/resources/log4j.properties")
+              ),
+              xml(
+                """
+                  <Configuration>
+                      <Loggers>
+                          <Root level="info"/>
+                      </Loggers>
+                  </Configuration>
+                  """,
+                spec -> spec.path("src/main/resources/log4j2.xml")
+              )
+            );
+        }
+
+        @Test
+        void propertiesBesideXml() {
+            rewriteRun(
+              spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
+                new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j.properties", "log4j.properties",
+                  "Log4j 1 reads log4j.xml in its place, which is converted instead"))),
+              properties(
+                """
+                  log4j.rootLogger=INFO
+                  """,
+                spec -> spec.path("src/main/resources/log4j.properties")
+              ),
+              xml(
+                """
+                  <log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/">
+                      <root>
+                          <level value="info"/>
+                      </root>
+                  </log4j:configuration>
+                  """,
+                """
+                  <?xml version="1.0" encoding="UTF-8"?>
+                  <Configuration>
+                      <Appenders>
+                      </Appenders>
+                      <Loggers>
+                          <Root level="INFO"/>
+                      </Loggers>
+                  </Configuration>
+                  """,
+                spec -> spec.path("src/main/resources/log4j.xml").afterRecipe(loadsInLog4j2())
+              )
+            );
+        }
+    }
+}

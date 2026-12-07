@@ -1,0 +1,328 @@
+/*
+ * Copyright 2026 the original author or authors.
+ * <p>
+ * Licensed under the Moderne Source Available License (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * <p>
+ * https://docs.moderne.io/licensing/moderne-source-available-license
+ * <p>
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.openrewrite.java.logging.log4j;
+
+import org.jspecify.annotations.Nullable;
+import org.openrewrite.java.logging.log4j.Log4j2Config.Component;
+import org.openrewrite.java.logging.log4j.Log4j2Config.LoggerConfig;
+import org.openrewrite.java.logging.log4j.Log4j2Config.Note;
+import org.openrewrite.properties.tree.Properties;
+
+import java.io.IOException;
+import java.io.StringReader;
+import java.io.UncheckedIOException;
+import java.util.*;
+import java.util.function.BiConsumer;
+
+import static java.util.Collections.singletonList;
+
+/**
+ * Reads a Log4j 1.x {@code log4j.properties} the way Log4j 1's {@code PropertyConfigurator} does.
+ */
+final class Log4j1PropertiesReader {
+
+    private static final String APPENDER_PREFIX = "log4j.appender.";
+    private static final String LOGGER_PREFIX = "log4j.logger.";
+    private static final String CATEGORY_PREFIX = "log4j.category.";
+    private static final String ADDITIVITY_PREFIX = "log4j.additivity.";
+    private static final String ROOT_LOGGER = "log4j.rootLogger";
+    private static final String ROOT_CATEGORY = "log4j.rootCategory";
+
+    private Log4j1PropertiesReader() {
+    }
+
+    /**
+     * Whether the file is a Log4j 1 configuration, which declares its root logger.
+     */
+    static boolean isLog4j1(Properties.File file) {
+        for (Properties.Content content : file.getContent()) {
+            if (content instanceof Properties.Entry) {
+                String key = ((Properties.Entry) content).getKey().trim();
+                if (ROOT_LOGGER.equals(key) || ROOT_CATEGORY.equals(key)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether every key of the file belongs to Log4j 1, so the whole file can be replaced.
+     */
+    static boolean onlyLog4jKeys(Properties.File file) {
+        for (Properties.Content content : file.getContent()) {
+            if (content instanceof Properties.Entry && !((Properties.Entry) content).getKey().trim().startsWith("log4j.")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static Log4j2Config read(Properties.File file, BiConsumer<String, String> issues) {
+        java.util.Properties values = new java.util.Properties();
+        try {
+            values.load(new StringReader(file.printAll()));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        Log4j1ToLog4j2Mapper mapper = new Log4j1ToLog4j2Mapper(issues);
+        Log4j2Config config = new Log4j2Config();
+
+        Map<String, Log4j1Element> appenders = new LinkedHashMap<>();
+        Map<String, List<String>> loggerComments = new HashMap<>();
+        List<String> rootComments = new ArrayList<>();
+        List<String> pending = new ArrayList<>();
+        boolean seenEntry = false;
+        List<Properties.Content> contents = file.getContent();
+        for (int i = 0; i < contents.size(); i++) {
+            Properties.Content content = contents.get(i);
+            if (content instanceof Properties.Comment) {
+                String message = comment(((Properties.Comment) content).getMessage());
+                if (!seenEntry && content.getPrefix().contains("\n\n") || !seenEntry && i == 0) {
+                    // A comment block that is separated from what follows it is the file's header
+                    config.header.addAll(pending);
+                    pending.clear();
+                }
+                pending.add(message);
+                continue;
+            }
+            if (!(content instanceof Properties.Entry)) {
+                continue;
+            }
+            Properties.Entry entry = (Properties.Entry) content;
+            if (!seenEntry && !pending.isEmpty() && entry.getPrefix().contains("\n\n")) {
+                config.header.addAll(pending);
+                pending.clear();
+            }
+            seenEntry = true;
+            String key = entry.getKey().trim();
+            String value = values.getProperty(key, "").trim();
+            String original = key + "=" + value;
+
+            if (key.equals(ROOT_LOGGER) || key.equals(ROOT_CATEGORY)) {
+                rootComments.addAll(pending);
+            } else if (key.startsWith(LOGGER_PREFIX) || key.startsWith(CATEGORY_PREFIX) || key.startsWith(ADDITIVITY_PREFIX)) {
+                loggerComments.computeIfAbsent(key.substring(key.indexOf('.', "log4j.".length()) + 1), k -> new ArrayList<>())
+                        .addAll(pending);
+            } else if (key.startsWith(APPENDER_PREFIX)) {
+                appender(appenders, key, value, original).comments.addAll(pending);
+            } else if (key.equals("log4j.debug") || key.equals("log4j.configDebug")) {
+                config.header.addAll(pending);
+                if (Boolean.parseBoolean(value)) {
+                    config.status = "debug";
+                }
+            } else if (key.equals("log4j.threshold")) {
+                config.header.addAll(pending);
+                String level = mapper.level(value, key);
+                if (level != null) {
+                    config.filters.add(new Component("ThresholdFilter", "threshold").attribute("level", level));
+                }
+            } else if (key.startsWith("log4j.")) {
+                String reason = key.startsWith("log4j.renderer.") || key.startsWith("log4j.throwableRenderer") ?
+                        "Log4j 2 has no renderers; format the object in a Message or layout instead" :
+                        "Log4j 2 has no counterpart of " + key;
+                issues.accept(key, reason);
+                config.header.addAll(pending);
+                config.notes.add(new Note(reason, singletonList(original)));
+            } else {
+                config.properties.put(key, Log4j1ToLog4j2Mapper.variables(value));
+                if (!pending.isEmpty()) {
+                    config.propertyComments.put(key, new ArrayList<>(pending));
+                }
+            }
+            pending.clear();
+        }
+        config.trailer.addAll(pending);
+
+        // Root logger: log4j.rootLogger wins over log4j.rootCategory
+        String rootKey = values.containsKey(ROOT_LOGGER) ? ROOT_LOGGER : ROOT_CATEGORY;
+        Set<String> referenced = new LinkedHashSet<>();
+        config.root.comments.addAll(rootComments);
+        loggerValue(config.root, values.getProperty(rootKey, "").trim(), rootKey, mapper, referenced);
+        if (config.root.level == null) {
+            // Log4j 1's root logger is at DEBUG unless set otherwise, Log4j 2's at ERROR
+            config.root.level = "DEBUG";
+        }
+
+        // Loggers, in the order the file declares them
+        for (String key : orderedKeys(file)) {
+            String name;
+            if (key.startsWith(LOGGER_PREFIX)) {
+                name = key.substring(LOGGER_PREFIX.length());
+            } else if (key.startsWith(CATEGORY_PREFIX)) {
+                name = key.substring(CATEGORY_PREFIX.length());
+            } else {
+                continue;
+            }
+            LoggerConfig logger = config.logger(name);
+            List<String> comments = loggerComments.remove(name);
+            if (comments != null) {
+                logger.comments.addAll(comments);
+            }
+            loggerValue(logger, values.getProperty(key, "").trim(), key, mapper, referenced);
+            String additivity = values.getProperty(ADDITIVITY_PREFIX + name);
+            if (additivity != null && "false".equalsIgnoreCase(additivity.trim())) {
+                logger.additivity = "false";
+            }
+        }
+
+        convertAppenders(config, appenders, referenced, mapper, issues);
+        return config;
+    }
+
+    /**
+     * Converts the appenders. Log4j 1 only creates the appenders a logger refers to, while Log4j 2 creates every
+     * appender it declares, so the others are written out commented.
+     */
+    static void convertAppenders(Log4j2Config config, Map<String, Log4j1Element> appenders, Set<String> referenced,
+                                 Log4j1ToLog4j2Mapper mapper, BiConsumer<String, String> issues) {
+        // An AsyncAppender refers to the appenders it wraps
+        Deque<String> work = new ArrayDeque<>(referenced);
+        Set<String> used = new LinkedHashSet<>();
+        while (!work.isEmpty()) {
+            String name = work.pop();
+            if (used.add(name) && appenders.containsKey(name)) {
+                work.addAll(appenders.get(name).appenderRefs);
+            }
+        }
+        Set<String> dropped = new HashSet<>();
+        for (String name : used) {
+            if (!appenders.containsKey(name)) {
+                issues.accept("appender " + name, "A logger refers to the appender " + name + ", which is not declared");
+                dropped.add(name);
+            }
+        }
+        for (Log4j1Element appender : appenders.values()) {
+            Component c = mapper.appender(appender);
+            if (c.type == null) {
+                dropped.add(Objects.requireNonNull(appender.name));
+            } else if (!used.contains(appender.name)) {
+                c.disabled = "No logger refers to this appender, so Log4j 1 never created it. Remove the comments to use it.";
+            }
+            config.appenders.add(c);
+        }
+        config.removeAppenderRefs(dropped);
+    }
+
+    private static void loggerValue(LoggerConfig logger, String value, String key, Log4j1ToLog4j2Mapper mapper,
+                                    Set<String> referenced) {
+        // PropertyConfigurator#parseCategory
+        StringTokenizer st = new StringTokenizer(value, ",");
+        if (!(value.startsWith(",") || value.isEmpty()) && st.hasMoreTokens()) {
+            logger.level = mapper.level(st.nextToken(), key);
+        }
+        while (st.hasMoreTokens()) {
+            String appender = st.nextToken().trim();
+            if (!appender.isEmpty() && !logger.appenderRefs.contains(appender)) {
+                logger.appenderRefs.add(appender);
+                referenced.add(appender);
+            }
+        }
+    }
+
+    private static List<String> orderedKeys(Properties.File file) {
+        Set<String> keys = new LinkedHashSet<>();
+        for (Properties.Content content : file.getContent()) {
+            if (content instanceof Properties.Entry) {
+                keys.add(((Properties.Entry) content).getKey().trim());
+            }
+        }
+        return new ArrayList<>(keys);
+    }
+
+    private static Log4j1Element appender(Map<String, Log4j1Element> appenders, String key, String value, String original) {
+        String rest = key.substring(APPENDER_PREFIX.length());
+        int dot = rest.indexOf('.');
+        String name = dot < 0 ? rest : rest.substring(0, dot);
+        Log4j1Element appender = appenders.get(name);
+        if (appender == null || dot < 0 && appender.className == null) {
+            Log4j1Element declared = new Log4j1Element(dot < 0 ? value : null, original);
+            if (appender != null) {
+                // Options listed before the class
+                declared.params.putAll(appender.params);
+                declared.layout = appender.layout;
+                declared.filters.addAll(appender.filters);
+                declared.comments.addAll(appender.comments);
+                declared.unsupportedChildren.putAll(appender.unsupportedChildren);
+                declared.originalLines.addAll(appender.originalLines);
+            }
+            declared.name = name;
+            appenders.put(name, declared);
+            appender = declared;
+        }
+        appender.originalLines.add(original);
+        if (dot < 0) {
+            return appender;
+        }
+        String option = rest.substring(dot + 1);
+        int optionDot = option.indexOf('.');
+        String head = optionDot < 0 ? option : option.substring(0, optionDot);
+        if ("layout".equalsIgnoreCase(head)) {
+            if (optionDot < 0) {
+                Log4j1Element layout = new Log4j1Element(value, original);
+                if (appender.layout != null) {
+                    layout.params.putAll(appender.layout.params);
+                }
+                appender.layout = layout;
+            } else {
+                if (appender.layout == null) {
+                    appender.layout = new Log4j1Element(null, original);
+                }
+                appender.layout.param(option.substring(optionDot + 1), value, original);
+            }
+        } else if ("filter".equals(head) && optionDot > 0) {
+            String filterOption = option.substring(optionDot + 1);
+            int filterDot = filterOption.indexOf('.');
+            String id = filterDot < 0 ? filterOption : filterOption.substring(0, filterDot);
+            Log4j1Element filter = filter(appender, id, filterDot < 0 ? value : null, original);
+            if (filterDot > 0) {
+                filter.param(filterOption.substring(filterDot + 1), value, original);
+            }
+        } else if (optionDot < 0 && !"errorhandler".equalsIgnoreCase(head)) {
+            appender.param(option, value, original);
+        } else {
+            appender.unsupportedChildren.computeIfAbsent(head, k -> new ArrayList<>()).add(original);
+        }
+        return appender;
+    }
+
+    private static Log4j1Element filter(Log4j1Element appender, String id, @Nullable String className, String original) {
+        for (int i = 0; i < appender.filters.size(); i++) {
+            Log4j1Element filter = appender.filters.get(i);
+            if (id.equals(filter.name)) {
+                if (className != null) {
+                    Log4j1Element declared = new Log4j1Element(className, original);
+                    declared.name = id;
+                    declared.params.putAll(filter.params);
+                    appender.filters.set(i, declared);
+                    return declared;
+                }
+                return filter;
+            }
+        }
+        Log4j1Element filter = new Log4j1Element(className, original);
+        filter.name = id;
+        appender.filters.add(filter);
+        // Log4j 1 applies the filters in the order of their identifiers
+        appender.filters.sort(Comparator.comparing(f -> Objects.requireNonNull(f.name)));
+        return filter;
+    }
+
+    private static String comment(String message) {
+        String text = message.startsWith(" ") ? message.substring(1) : message;
+        return text.replaceAll("\\s+$", "");
+    }
+}

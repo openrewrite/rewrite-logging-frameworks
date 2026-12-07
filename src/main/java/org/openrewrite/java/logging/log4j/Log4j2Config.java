@@ -1,0 +1,588 @@
+/*
+ * Copyright 2026 the original author or authors.
+ * <p>
+ * Licensed under the Moderne Source Available License (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * <p>
+ * https://docs.moderne.io/licensing/moderne-source-available-license
+ * <p>
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.openrewrite.java.logging.log4j;
+
+import org.jspecify.annotations.Nullable;
+
+import java.util.*;
+
+/**
+ * A Log4j 2.x configuration converted from a Log4j 1.x one, written either in the Log4j 2 properties format or in
+ * the Log4j 2 XML format.
+ */
+final class Log4j2Config {
+
+    static final String TODO = "TODO Migrate to Log4j 2: ";
+
+    /**
+     * A Log4j 2 plugin element, such as an appender, a layout or a filter.
+     */
+    static final class Component {
+        /**
+         * The plugin name, or {@code null} for a Log4j 1 element that has no Log4j 2 counterpart and is kept as a
+         * comment only.
+         */
+        final @Nullable String type;
+
+        /**
+         * The identifier of this component under its parent in the properties format.
+         */
+        String key;
+
+        final Map<String, String> attributes = new LinkedHashMap<>();
+        final List<Component> children = new ArrayList<>();
+        final List<String> comments = new ArrayList<>();
+        final List<Note> notes = new ArrayList<>();
+
+        /**
+         * Why this appender is written out commented, or {@code null} when it is active.
+         */
+        @Nullable
+        String disabled;
+
+        Component(@Nullable String type, String key) {
+            this.type = type;
+            this.key = key;
+        }
+
+        Component attribute(String name, @Nullable String value) {
+            if (value != null) {
+                attributes.put(name, value);
+            }
+            return this;
+        }
+
+        Component withKey(String key) {
+            this.key = key;
+            return this;
+        }
+
+        Component child(Component child) {
+            children.add(child);
+            return this;
+        }
+    }
+
+    /**
+     * A Log4j 1 setting that has no Log4j 2 equivalent, kept as a comment next to where it was.
+     */
+    static final class Note {
+        final String reason;
+        final List<String> original;
+
+        Note(String reason, List<String> original) {
+            this.reason = reason;
+            this.original = original;
+        }
+    }
+
+    static final class LoggerConfig {
+        /**
+         * {@code null} for the root logger.
+         */
+        final @Nullable String name;
+        @Nullable
+        String level;
+        @Nullable
+        String additivity;
+        final List<String> appenderRefs = new ArrayList<>();
+        final List<String> comments = new ArrayList<>();
+        final List<Note> notes = new ArrayList<>();
+
+        LoggerConfig(@Nullable String name) {
+            this.name = name;
+        }
+    }
+
+    final List<String> header = new ArrayList<>();
+    final List<String> trailer = new ArrayList<>();
+    @Nullable
+    String status;
+    @Nullable
+    String monitorInterval;
+    final Map<String, String> properties = new LinkedHashMap<>();
+    final Map<String, List<String>> propertyComments = new HashMap<>();
+    final List<Component> filters = new ArrayList<>();
+    final List<Note> notes = new ArrayList<>();
+    final List<Component> appenders = new ArrayList<>();
+    final LoggerConfig root = new LoggerConfig(null);
+    final Map<String, LoggerConfig> loggers = new LinkedHashMap<>();
+
+    /**
+     * The level of every reference to an appender, by the appender's name.
+     */
+    final Map<String, String> appenderRefLevels = new HashMap<>();
+
+    LoggerConfig logger(String name) {
+        return loggers.computeIfAbsent(name, LoggerConfig::new);
+    }
+
+    /**
+     * Drops the references to appenders that were not converted, so Log4j 2 doesn't report them as missing.
+     */
+    void removeAppenderRefs(Set<String> appenderNames) {
+        root.appenderRefs.removeAll(appenderNames);
+        for (LoggerConfig logger : loggers.values()) {
+            logger.appenderRefs.removeAll(appenderNames);
+        }
+        for (Component appender : appenders) {
+            appender.children.removeIf(c -> "AppenderRef".equals(c.type) && appenderNames.contains(c.attributes.get("ref")));
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Properties format
+    // ------------------------------------------------------------------------------------------------------------
+
+    /**
+     * The properties format allows one filter per appender, without the {@code Filters} composite of the XML format.
+     * An appender threshold moves to the level of the references to the appender, and further filters are left out.
+     */
+    void fitPropertiesFormat(java.util.function.BiConsumer<String, String> issues) {
+        for (Component appender : appenders) {
+            for (int i = 0; i < appender.children.size(); i++) {
+                Component composite = appender.children.get(i);
+                if (!"Filters".equals(composite.type)) {
+                    continue;
+                }
+                List<Component> filters = new ArrayList<>(composite.children);
+                Component first = filters.get(0);
+                if ("ThresholdFilter".equals(first.type)) {
+                    appenderRefLevels.put(appender.key, first.attributes.get("level"));
+                    filters.remove(0);
+                }
+                Component kept = filters.get(0);
+                appender.children.set(i, kept.withKey("filter." + kept.key));
+                for (Component dropped : filters.subList(1, filters.size())) {
+                    String reason = "The Log4j 2 properties format allows one filter per appender, so the " + dropped.type +
+                                    " is left out; move the configuration to XML to keep it";
+                    issues.accept("appender " + appender.key + " filter", reason);
+                    PropertiesWriter w = new PropertiesWriter(Collections.emptyMap());
+                    w.component("appender." + appender.key + ".filter." + dropped.key, dropped);
+                    appender.notes.add(new Note(reason, Arrays.asList(w.toString().split("\n"))));
+                }
+            }
+        }
+    }
+
+    String toProperties() {
+        PropertiesWriter w = new PropertiesWriter(appenderRefLevels);
+        for (String line : header) {
+            w.comment(line);
+        }
+        if (!header.isEmpty()) {
+            w.blank();
+        }
+        boolean global = false;
+        if (status != null) {
+            w.entry("status", status);
+            global = true;
+        }
+        if (monitorInterval != null) {
+            w.entry("monitorInterval", monitorInterval);
+            global = true;
+        }
+        for (Map.Entry<String, String> property : properties.entrySet()) {
+            for (String comment : propertyComments.getOrDefault(property.getKey(), Collections.emptyList())) {
+                w.comment(comment);
+            }
+            w.entry("property." + property.getKey(), property.getValue());
+            global = true;
+        }
+        for (Component filter : filters) {
+            w.component("filter." + filter.key, filter);
+            global = true;
+        }
+        if (!notes.isEmpty()) {
+            if (global) {
+                w.blank();
+            }
+            w.notes(notes);
+            global = true;
+        }
+
+        for (Component appender : appenders) {
+            if (global) {
+                w.blank();
+            }
+            global = true;
+            for (String comment : appender.comments) {
+                w.comment(comment);
+            }
+            w.notes(appender.notes);
+            if (appender.type != null && appender.disabled != null) {
+                w.comment(appender.disabled);
+                PropertiesWriter disabled = new PropertiesWriter(appenderRefLevels);
+                disabled.component("appender." + appender.key, appender);
+                for (String line : disabled.toString().split("\n")) {
+                    w.comment(line);
+                }
+            } else if (appender.type != null) {
+                w.component("appender." + appender.key, appender);
+            }
+        }
+
+        if (global) {
+            w.blank();
+        }
+        w.logger("rootLogger", root);
+        Set<String> ids = new HashSet<>();
+        for (LoggerConfig logger : loggers.values()) {
+            w.blank();
+            w.logger("logger." + loggerId(Objects.requireNonNull(logger.name), ids), logger);
+        }
+        if (!trailer.isEmpty()) {
+            w.blank();
+            for (String line : trailer) {
+                w.comment(line);
+            }
+        }
+        return w.toString();
+    }
+
+    private static String loggerId(String name, Set<String> ids) {
+        String id = name.replaceAll("[^A-Za-z0-9_-]", "_");
+        if (id.isEmpty()) {
+            id = "logger";
+        }
+        String unique = id;
+        for (int i = 2; !ids.add(unique); i++) {
+            unique = id + "_" + i;
+        }
+        return unique;
+    }
+
+    private static final class PropertiesWriter {
+        private final StringBuilder out = new StringBuilder();
+        private final Map<String, String> levels;
+
+        PropertiesWriter(Map<String, String> levels) {
+            this.levels = levels;
+        }
+
+        void blank() {
+            if (out.length() > 0 && !out.toString().endsWith("\n\n")) {
+                out.append('\n');
+            }
+        }
+
+        void comment(String text) {
+            out.append(text.isEmpty() ? "#" : "# " + text).append('\n');
+        }
+
+        void notes(List<Note> notes) {
+            for (Note note : notes) {
+                comment(TODO + note.reason);
+                for (String original : note.original) {
+                    for (String line : original.split("\r?\n")) {
+                        comment(line);
+                    }
+                }
+            }
+        }
+
+        void entry(String key, String value) {
+            out.append(key).append(" = ").append(escapeValue(value)).append('\n');
+        }
+
+        void component(String prefix, Component component) {
+            entry(prefix + ".type", Objects.requireNonNull(component.type));
+            for (Map.Entry<String, String> attribute : component.attributes.entrySet()) {
+                entry(prefix + "." + attribute.getKey(), attribute.getValue());
+            }
+            for (Component child : component.children) {
+                component(prefix + "." + child.key, child);
+            }
+        }
+
+        void logger(String prefix, LoggerConfig logger) {
+            for (String comment : logger.comments) {
+                comment(comment);
+            }
+            notes(logger.notes);
+            if (logger.name != null) {
+                entry(prefix + ".name", logger.name);
+            }
+            if (logger.level != null) {
+                entry(prefix + ".level", logger.level);
+            }
+            if (logger.additivity != null) {
+                entry(prefix + ".additivity", logger.additivity);
+            }
+            for (String ref : logger.appenderRefs) {
+                entry(prefix + ".appenderRef." + ref + ".ref", ref);
+                if (levels.containsKey(ref)) {
+                    entry(prefix + ".appenderRef." + ref + ".level", levels.get(ref));
+                }
+            }
+        }
+
+        /**
+         * Escapes a value the way {@link java.util.Properties#store} does, keeping it on one line.
+         */
+        private static String escapeValue(String value) {
+            StringBuilder s = new StringBuilder(value.length());
+            for (int i = 0; i < value.length(); i++) {
+                char c = value.charAt(i);
+                switch (c) {
+                    case '\\':
+                        s.append("\\\\");
+                        break;
+                    case '\n':
+                        s.append("\\n");
+                        break;
+                    case '\r':
+                        s.append("\\r");
+                        break;
+                    case '\t':
+                        s.append("\\t");
+                        break;
+                    case '\f':
+                        s.append("\\f");
+                        break;
+                    case ' ':
+                        s.append(i == 0 ? "\\ " : " ");
+                        break;
+                    default:
+                        s.append(c);
+                }
+            }
+            return s.toString();
+        }
+
+        @Override
+        public String toString() {
+            return out.toString();
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // XML format
+    // ------------------------------------------------------------------------------------------------------------
+
+    String toXml(String prolog, String indent) {
+        XmlWriter w = new XmlWriter(indent);
+        w.raw(prolog);
+        for (String line : header) {
+            w.comment(0, line);
+        }
+        StringBuilder configuration = new StringBuilder("<Configuration");
+        if (status != null) {
+            configuration.append(" status=\"").append(escapeXml(status)).append('"');
+        }
+        if (monitorInterval != null) {
+            configuration.append(" monitorInterval=\"").append(escapeXml(monitorInterval)).append('"');
+        }
+        w.line(0, configuration.append('>').toString());
+        if (!properties.isEmpty()) {
+            w.line(1, "<Properties>");
+            for (Map.Entry<String, String> property : properties.entrySet()) {
+                for (String comment : propertyComments.getOrDefault(property.getKey(), Collections.emptyList())) {
+                    w.comment(2, comment);
+                }
+                w.line(2, "<Property name=\"" + escapeXml(property.getKey()) + "\">" +
+                          escapeXml(property.getValue()) + "</Property>");
+            }
+            w.line(1, "</Properties>");
+        }
+        w.notes(1, notes);
+        for (Component filter : filters) {
+            w.component(1, filter);
+        }
+        w.line(1, "<Appenders>");
+        for (Component appender : appenders) {
+            for (String comment : appender.comments) {
+                w.comment(2, comment);
+            }
+            w.notes(2, appender.notes);
+            if (appender.type != null && appender.disabled != null) {
+                XmlWriter disabled = new XmlWriter(w.indent);
+                disabled.component(0, appender);
+                w.line(2, "<!-- " + sanitizeComment(appender.disabled));
+                for (String line : disabled.toString().split("\n")) {
+                    w.line(2, sanitizeComment(line));
+                }
+                w.line(2, "-->");
+            } else if (appender.type != null) {
+                w.component(2, appender);
+            }
+        }
+        w.line(1, "</Appenders>");
+        w.line(1, "<Loggers>");
+        for (LoggerConfig logger : loggers.values()) {
+            w.logger(2, logger);
+        }
+        w.logger(2, root);
+        w.line(1, "</Loggers>");
+        w.line(0, "</Configuration>");
+        for (String line : trailer) {
+            w.comment(0, line);
+        }
+        return w.toString();
+    }
+
+    static String escapeXml(String value) {
+        StringBuilder s = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '&':
+                    s.append("&amp;");
+                    break;
+                case '<':
+                    s.append("&lt;");
+                    break;
+                case '>':
+                    s.append("&gt;");
+                    break;
+                case '"':
+                    s.append("&quot;");
+                    break;
+                case '\n':
+                    s.append("&#10;");
+                    break;
+                case '\r':
+                    s.append("&#13;");
+                    break;
+                case '\t':
+                    s.append("&#9;");
+                    break;
+                default:
+                    s.append(c);
+            }
+        }
+        return s.toString();
+    }
+
+    /**
+     * Keeps text valid inside an XML comment, which may not contain {@code --} nor end with {@code -}.
+     */
+    static String sanitizeComment(String text) {
+        String s = text;
+        while (s.contains("--")) {
+            s = s.replace("--", "- -");
+        }
+        return s.endsWith("-") ? s + " " : s;
+    }
+
+    /**
+     * The text of a one-line XML comment.
+     */
+    static String xmlComment(String text) {
+        return text.isEmpty() ? "" : " " + sanitizeComment(text) + " ";
+    }
+
+    private static final class XmlWriter {
+        private final StringBuilder out = new StringBuilder();
+        private final String indent;
+
+        XmlWriter(String indent) {
+            this.indent = indent;
+        }
+
+        void raw(String text) {
+            out.append(text);
+        }
+
+        void line(int depth, String text) {
+            for (int i = 0; i < depth && !text.isEmpty(); i++) {
+                out.append(indent);
+            }
+            out.append(text).append('\n');
+        }
+
+        /**
+         * Writes a comment, keeping a comment of several lines in one block.
+         */
+        void comment(int depth, String text) {
+            if (!text.contains("\n")) {
+                line(depth, "<!--" + xmlComment(text) + "-->");
+                return;
+            }
+            line(depth, "<!--");
+            for (String l : text.split("\n", -1)) {
+                line(depth, sanitizeComment(l));
+            }
+            line(depth, "-->");
+        }
+
+        void notes(int depth, List<Note> notes) {
+            for (Note note : notes) {
+                line(depth, "<!-- " + sanitizeComment(TODO + note.reason));
+                for (String original : note.original) {
+                    for (String l : original.trim().split("\r?\n")) {
+                        line(depth, sanitizeComment(l).replaceAll("\\s+$", ""));
+                    }
+                }
+                line(depth, "-->");
+            }
+        }
+
+        void component(int depth, Component component) {
+            StringBuilder start = new StringBuilder("<").append(component.type);
+            for (Map.Entry<String, String> attribute : component.attributes.entrySet()) {
+                start.append(' ').append(attribute.getKey()).append("=\"").append(escapeXml(attribute.getValue())).append('"');
+            }
+            if (component.children.isEmpty()) {
+                line(depth, start.append("/>").toString());
+                return;
+            }
+            line(depth, start.append('>').toString());
+            for (Component child : component.children) {
+                for (String comment : child.comments) {
+                    comment(depth + 1, comment);
+                }
+                notes(depth + 1, child.notes);
+                if (child.type != null) {
+                    component(depth + 1, child);
+                }
+            }
+            line(depth, "</" + component.type + ">");
+        }
+
+        void logger(int depth, LoggerConfig logger) {
+            for (String comment : logger.comments) {
+                comment(depth, comment);
+            }
+            notes(depth, logger.notes);
+            String tag = logger.name == null ? "Root" : "Logger";
+            StringBuilder start = new StringBuilder("<").append(tag);
+            if (logger.name != null) {
+                start.append(" name=\"").append(escapeXml(logger.name)).append('"');
+            }
+            if (logger.level != null) {
+                start.append(" level=\"").append(escapeXml(logger.level)).append('"');
+            }
+            if (logger.additivity != null) {
+                start.append(" additivity=\"").append(escapeXml(logger.additivity)).append('"');
+            }
+            if (logger.appenderRefs.isEmpty()) {
+                line(depth, start.append("/>").toString());
+                return;
+            }
+            line(depth, start.append('>').toString());
+            for (String ref : logger.appenderRefs) {
+                line(depth + 1, "<AppenderRef ref=\"" + escapeXml(ref) + "\"/>");
+            }
+            line(depth, "</" + tag + ">");
+        }
+
+        @Override
+        public String toString() {
+            return out.toString();
+        }
+    }
+}
