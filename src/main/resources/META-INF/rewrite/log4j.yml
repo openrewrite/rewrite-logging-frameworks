@@ -594,3 +594,20 @@ recipeList:
   - org.openrewrite.java.logging.ChangeLombokLogAnnotation:
       loggingFramework: Log4j2
   - org.openrewrite.java.ShortenFullyQualifiedTypeReferences
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.MigrateLog4j1Configuration
+displayName: Migrate Log4j 1.x configuration to Log4j 2.x
+description: |-
+  Log4j 2.x ignores Log4j 1.x configuration, so a project migrated to Log4j 2.x silently loses its logging configuration.
+  Converts `log4j.properties` and `log4j.xml` to `log4j2.properties` and `log4j2.xml`, and replaces the
+  `PropertyConfigurator`, `DOMConfigurator` and `BasicConfigurator` calls that load them with Log4j 2.x's `Configurator`,
+  pointing them at the converted files. Run it with the migration of the code to Log4j 2.x, which adds `log4j-core`.
+  What has no Log4j 2.x equivalent is listed in a data table.
+tags:
+  - logging
+  - log4j
+recipeList:
+  - org.openrewrite.java.logging.log4j.MigrateLog4j1ConfigurationFiles
+  - org.openrewrite.java.logging.log4j.MigrateLog4j1Configurators

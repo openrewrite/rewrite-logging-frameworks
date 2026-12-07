@@ -402,25 +402,27 @@ final class Log4j2Config {
         for (Component filter : filters) {
             w.component(1, filter);
         }
-        w.line(1, "<Appenders>");
-        for (Component appender : appenders) {
-            for (String comment : appender.comments) {
-                w.comment(2, comment);
-            }
-            w.notes(2, appender.notes);
-            if (appender.type != null && appender.disabled != null) {
-                XmlWriter disabled = new XmlWriter(w.indent);
-                disabled.component(0, appender);
-                w.line(2, "<!-- " + sanitizeComment(appender.disabled));
-                for (String line : disabled.toString().split("\n")) {
-                    w.line(2, sanitizeComment(line));
+        if (!appenders.isEmpty()) {
+            w.line(1, "<Appenders>");
+            for (Component appender : appenders) {
+                for (String comment : appender.comments) {
+                    w.comment(2, comment);
                 }
-                w.line(2, "-->");
-            } else if (appender.type != null) {
-                w.component(2, appender);
+                w.notes(2, appender.notes);
+                if (appender.type != null && appender.disabled != null) {
+                    XmlWriter disabled = new XmlWriter(w.indent);
+                    disabled.component(0, appender);
+                    w.line(2, "<!-- " + sanitizeComment(appender.disabled));
+                    for (String line : disabled.toString().split("\n")) {
+                        w.line(2, sanitizeComment(line));
+                    }
+                    w.line(2, "-->");
+                } else if (appender.type != null) {
+                    w.component(2, appender);
+                }
             }
+            w.line(1, "</Appenders>");
         }
-        w.line(1, "</Appenders>");
         w.line(1, "<Loggers>");
         for (LoggerConfig logger : loggers.values()) {
             w.logger(2, logger);

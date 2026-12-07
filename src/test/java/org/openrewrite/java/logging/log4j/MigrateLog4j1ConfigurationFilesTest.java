@@ -522,8 +522,6 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
                 """
                   <?xml version="1.0" encoding="UTF-8"?>
                   <Configuration>
-                      <Appenders>
-                      </Appenders>
                       <Loggers>
                           <Root level="INFO"/>
                       </Loggers>
