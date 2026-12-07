@@ -61,7 +61,7 @@ final class Log4j1ConfigurationFiles {
         paths.add(path);
         if (sourceFile instanceof Properties.File) {
             Properties.File file = (Properties.File) sourceFile;
-            if (Log4j1PropertiesReader.isLog4j1(file)) {
+            if (Log4j1PropertiesReader.isLog4j1(file, isLog4jName(path))) {
                 log4j1Files.put(path, !isLog4jName(path) && !Log4j1PropertiesReader.onlyLog4jKeys(file) ?
                         Optional.of("The file holds other settings besides Log4j 1's, so it is not replaced") :
                         Optional.empty());

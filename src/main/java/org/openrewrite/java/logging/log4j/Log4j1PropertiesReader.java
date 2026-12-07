@@ -47,13 +47,15 @@ final class Log4j1PropertiesReader {
     }
 
     /**
-     * Whether the file is a Log4j 1 configuration, which declares its root logger.
+     * Whether the file is a Log4j 1 configuration, which declares its root logger. A file named for Log4j 1, such as
+     * {@code log4j.properties}, may also declare only loggers and appenders, which Log4j 1 configures all the same.
      */
-    static boolean isLog4j1(Properties.File file) {
+    static boolean isLog4j1(Properties.File file, boolean log4jName) {
         for (Properties.Content content : file.getContent()) {
             if (content instanceof Properties.Entry) {
                 String key = ((Properties.Entry) content).getKey().trim();
-                if (ROOT_LOGGER.equals(key) || ROOT_CATEGORY.equals(key)) {
+                if (ROOT_LOGGER.equals(key) || ROOT_CATEGORY.equals(key) ||
+                    log4jName && (key.startsWith(LOGGER_PREFIX) || key.startsWith(CATEGORY_PREFIX) || key.startsWith(APPENDER_PREFIX))) {
                     return true;
                 }
             }

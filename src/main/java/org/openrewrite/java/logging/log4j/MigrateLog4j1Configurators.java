@@ -85,7 +85,8 @@ public class MigrateLog4j1Configurators extends ScanningRecipe<Log4j1Configurati
                          "configuration file with `Configurator.reconfigure` of Log4j 2.x Core, and points them at the file " +
                          "that `MigrateLog4j1ConfigurationFiles` converts, such as `log4j2.properties` for `log4j.properties`. " +
                          "A call is only changed when its path names a Log4j 1.x configuration file of the repository that is " +
-                         "converted, so code and file change together. `configureAndWatch` becomes a `monitorInterval` in the " +
+                         "converted. It changes no file itself, so run it with `MigrateLog4j1ConfigurationFiles`, as " +
+                         "`MigrateLog4j1Configuration` does, or the calls point at files that don't exist. `configureAndWatch` becomes a `monitorInterval` in the " +
                          "converted file. `BasicConfigurator.configure()` becomes Log4j 2.x's default console configuration " +
                          "with the root logger at `DEBUG`, as in Log4j 1.x. Calls that configure Log4j 1.x from `Properties`, " +
                          "streams, DOM elements or appenders built in code are left unchanged and listed in a data table.";

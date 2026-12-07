@@ -527,6 +527,79 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
         );
     }
 
+    @Test
+    void namedLoggerFromVariable() {
+        rewriteRun(
+          properties(
+            """
+              audit.logger=INFO, AUDIT
+              log4j.rootLogger=WARN, CONSOLE
+              log4j.logger.com.example.audit=${audit.logger}
+              log4j.additivity.com.example.audit=false
+
+              log4j.appender.CONSOLE=org.apache.log4j.ConsoleAppender
+              log4j.appender.CONSOLE.layout=org.apache.log4j.SimpleLayout
+
+              log4j.appender.AUDIT=org.apache.log4j.FileAppender
+              log4j.appender.AUDIT.File=${java.io.tmpdir}/audit.log
+              log4j.appender.AUDIT.layout=org.apache.log4j.SimpleLayout
+              """,
+            """
+              property.audit.logger = INFO, AUDIT
+
+              appender.CONSOLE.type = Console
+              appender.CONSOLE.name = CONSOLE
+              appender.CONSOLE.layout.type = PatternLayout
+              appender.CONSOLE.layout.pattern = %p - %m%n
+
+              appender.AUDIT.type = File
+              appender.AUDIT.name = AUDIT
+              appender.AUDIT.fileName = ${sys:java.io.tmpdir}/audit.log
+              appender.AUDIT.layout.type = PatternLayout
+              appender.AUDIT.layout.pattern = %p - %m%n
+
+              rootLogger.level = WARN
+              rootLogger.appenderRef.CONSOLE.ref = CONSOLE
+
+              logger.com_example_audit = ${sys:audit.logger}
+              logger.com_example_audit.name = com.example.audit
+              logger.com_example_audit.additivity = false
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void loggersWithoutRootLogger() {
+        rewriteRun(
+          properties(
+            """
+              #log4j.rootLogger=INFO, CONSOLE
+              log4j.logger.com.example=WARN, CONSOLE
+
+              log4j.appender.CONSOLE=org.apache.log4j.ConsoleAppender
+              log4j.appender.CONSOLE.layout=org.apache.log4j.PatternLayout
+              log4j.appender.CONSOLE.layout.ConversionPattern=%d [%-5p] [%t] %c - %m%n
+              """,
+            """
+              appender.CONSOLE.type = Console
+              appender.CONSOLE.name = CONSOLE
+              appender.CONSOLE.layout.type = PatternLayout
+              appender.CONSOLE.layout.pattern = %d [%-5p] [%t] %c - %m%n
+
+              rootLogger.level = DEBUG
+
+              # log4j.rootLogger=INFO, CONSOLE
+              logger.com_example.name = com.example
+              logger.com_example.level = WARN
+              logger.com_example.appenderRef.CONSOLE.ref = CONSOLE
+              """,
+            spec -> spec.path("src/test/resources/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
     @Nested
     class LeftAlone {
 
