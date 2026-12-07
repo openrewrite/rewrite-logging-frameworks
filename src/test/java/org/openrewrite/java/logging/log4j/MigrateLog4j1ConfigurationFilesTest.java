@@ -780,6 +780,38 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
     }
 
     @Test
+    void xLevelTraceAndFilterClassFollowedBySpace() {
+        rewriteRun(
+          properties(
+            """
+              log4j.threshold=TRACE#org.apache.log4j.xml.XLevel
+              log4j.rootLogger=ALL, stdout
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              log4j.appender.stdout.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.stdout.filter.1=org.apache.log4j.varia.DenyAllFilter\s
+              """,
+            """
+              filter.threshold.type = ThresholdFilter
+              filter.threshold.level = TRACE
+
+              # TODO Migrate to Log4j 2: The level TRACE#org.apache.log4j.xml.XLevel of log4j.threshold lies just below DEBUG; TRACE is used in its place, which also lets events at TRACE through
+
+              # TODO Migrate to Log4j 2: Log4j 1 couldn't load the filter org.apache.log4j.varia.DenyAllFilter, whose class name is followed by a space, so it is left out here too
+              # log4j.appender.stdout.filter.1=org.apache.log4j.varia.DenyAllFilter
+              appender.stdout.type = Console
+              appender.stdout.name = stdout
+              appender.stdout.layout.type = PatternLayout
+              appender.stdout.layout.pattern = %p - %m%n
+
+              rootLogger.level = ALL
+              rootLogger.appenderRef.stdout.ref = stdout
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
     void loggerDeclaredAgainAndLevelParam() {
         rewriteRun(
           xml(

@@ -103,6 +103,11 @@ final class Log4j1ToLog4j2Mapper {
         if (level.contains("${")) {
             return variables(level);
         }
+        if (level.replace(" ", "").equalsIgnoreCase("TRACE#org.apache.log4j.xml.XLevel")) {
+            notes.add(new Note("The level " + level + " of " + setting + " lies just below DEBUG; TRACE is used in its " +
+                               "place, which also lets events at TRACE through", emptyList()));
+            return "TRACE";
+        }
         if (level.contains("#")) {
             notes.add(new Note("The custom level " + level + " of " + setting + " has no Log4j 2 equivalent; DEBUG is used in its place",
                     emptyList()));
@@ -582,6 +587,12 @@ final class Log4j1ToLog4j2Mapper {
 
     private @Nullable Component filter(Log4j1Element appender, Log4j1Element filter, Component appenderComponent) {
         String className = filter.className == null ? "" : filter.className.trim();
+        if (filter.className != null && !className.equals(filter.className)) {
+            // PropertyConfigurator loads a filter's class by the name as written, which fails with a space after it
+            appenderComponent.notes.add(new Note("Log4j 1 couldn't load the filter " + className + ", whose class name is " +
+                                                 "followed by a space, so it is left out here too", originals(filter)));
+            return null;
+        }
         String key = filter.name == null ? "filter" : filter.name.replaceAll("[^A-Za-z0-9_-]", "_");
         Component c;
         switch (className) {
