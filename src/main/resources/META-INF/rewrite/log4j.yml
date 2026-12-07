@@ -98,7 +98,7 @@ name: org.openrewrite.java.logging.log4j.MigrateLog4j1ToLog4j2Api
 displayName: Migrate Log4j 1.x code and dependencies to Log4j 2.x
 description: |-
   Migrates the code that uses the Log4j 1.x API to the Log4j 2.x API, and replaces the Log4j 1.x, reload4j and their
-  SLF4J binding dependencies with Log4j 2.x ones. Also replaces Lombok log annotations with `@Log4j2` and parameterizes
+  SLF4J binding dependencies with Log4j 2.x ones. Also replaces Lombok's `@Log4j` with `@Log4j2` and parameterizes
   Log4j logging statements. Only runs in repositories on Log4j 1.x: where a Maven or Gradle module declares a Log4j 1.x
   dependency, or where Java code uses the Log4j 1.x API and Log4j 1.x comes in transitively. A project already on
   Log4j 2.x that only gets Log4j 1.x transitively is left alone.
@@ -108,8 +108,10 @@ tags:
 preconditions:
   - org.openrewrite.java.logging.log4j.RepositoryOnLog4j1
 recipeList:
-  - org.openrewrite.java.logging.ChangeLombokLogAnnotation:
-      loggingFramework: Log4J2
+  # Only Log4j 1.x's own annotation, so that `@Slf4j` and the others are left alone
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: lombok.extern.log4j.Log4j
+      newFullyQualifiedTypeName: lombok.extern.log4j.Log4j2
   - org.openrewrite.java.ChangeMethodTargetToStatic:
       methodPattern: org.apache.log4j.Logger getLogger(..)
       fullyQualifiedTargetTypeName: org.apache.logging.log4j.LogManager

@@ -586,4 +586,45 @@ class Log4j1ToLog4j2Test implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void lombokLog4jToLog4j2() {
+        rewriteRun(
+          spec -> spec
+            .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+              "log4j-1", "lombok-1.18.+", "slf4j-api-2"))
+            .afterParser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
+              "log4j-api-2.+", "log4j-core-2.+", "lombok-1.18.+", "slf4j-api-2")),
+          log4j1Module(
+            //language=java
+            java(
+              """
+                import lombok.extern.log4j.Log4j;
+
+                @Log4j
+                class Test {
+                }
+                """,
+              """
+                import lombok.extern.log4j.Log4j2;
+
+                @Log4j2
+                class Test {
+                }
+                """
+            ),
+            // Only Log4j 1.x's own annotation changes
+            //language=java
+            java(
+              """
+                import lombok.extern.slf4j.Slf4j;
+
+                @Slf4j
+                class Other {
+                }
+                """
+            )
+          )
+        );
+    }
 }
