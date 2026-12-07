@@ -600,6 +600,44 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
         );
     }
 
+    @Test
+    void syslogHostWithPort() {
+        rewriteRun(
+          properties(
+            """
+              syslog.port=5514
+              log4j.rootLogger=INFO, SYSLOG, SYSLOG6
+              log4j.appender.SYSLOG=org.apache.log4j.net.SyslogAppender
+              log4j.appender.SYSLOG.SyslogHost=localhost:${syslog.port}
+              log4j.appender.SYSLOG.Facility=LOCAL1
+              log4j.appender.SYSLOG6=org.apache.log4j.net.SyslogAppender
+              log4j.appender.SYSLOG6.SyslogHost=[::1]:1514
+              """,
+            """
+              property.syslog.port = 5514
+
+              appender.SYSLOG.type = Syslog
+              appender.SYSLOG.name = SYSLOG
+              appender.SYSLOG.host = localhost
+              appender.SYSLOG.port = ${sys:syslog.port}
+              appender.SYSLOG.protocol = UDP
+              appender.SYSLOG.facility = LOCAL1
+
+              appender.SYSLOG6.type = Syslog
+              appender.SYSLOG6.name = SYSLOG6
+              appender.SYSLOG6.host = ::1
+              appender.SYSLOG6.port = 1514
+              appender.SYSLOG6.protocol = UDP
+
+              rootLogger.level = INFO
+              rootLogger.appenderRef.SYSLOG.ref = SYSLOG
+              rootLogger.appenderRef.SYSLOG6.ref = SYSLOG6
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
     @Nested
     class LeftAlone {
 

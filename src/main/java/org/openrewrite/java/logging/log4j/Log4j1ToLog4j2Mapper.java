@@ -180,18 +180,21 @@ final class Log4j1ToLog4j2Mapper {
             case "org.apache.log4j.net.SyslogAppender": {
                 c = new Component("Syslog", name).attribute("name", name);
                 String host = appender.get("SyslogHost");
+                String port = "514";
                 if (host != null) {
-                    host = variables(host);
-                    int colon = host.lastIndexOf(':');
-                    if (colon > 0 && host.indexOf(':') == colon && !host.contains("${")) {
-                        c.attribute("host", host.substring(0, colon));
-                        c.attribute("port", host.substring(colon + 1));
-                    } else {
-                        c.attribute("host", host).attribute("port", "514");
+                    // As SyslogWriter, which reads host:port, unless the host is an IPv6 address without brackets
+                    String masked = maskVariables(host);
+                    int colon = masked.lastIndexOf(':');
+                    if (colon > 0 && (masked.contains("[") ? colon > masked.lastIndexOf(']') : masked.indexOf(':') == colon)) {
+                        port = host.substring(colon + 1);
+                        host = host.substring(0, colon);
                     }
-                } else {
-                    c.attribute("port", "514");
+                    if (host.startsWith("[") && host.endsWith("]")) {
+                        host = host.substring(1, host.length() - 1);
+                    }
+                    c.attribute("host", variables(host));
                 }
+                c.attribute("port", variables(port));
                 c.attribute("protocol", "UDP");
                 String facility = appender.get("Facility");
                 if (facility != null) {
@@ -275,6 +278,20 @@ final class Log4j1ToLog4j2Mapper {
                     "Log4j 2's " + c.type + " appender has no counterpart of the " + param.name + " option");
         }
         return c;
+    }
+
+    /**
+     * The text with the inside of each {@code ${...}} replaced, so that the colons left are outside of variables.
+     */
+    private static String maskVariables(String text) {
+        StringBuilder s = new StringBuilder(text);
+        Matcher m = VARIABLE.matcher(text);
+        while (m.find()) {
+            for (int i = m.start(); i < m.end(); i++) {
+                s.setCharAt(i, 'x');
+            }
+        }
+        return s.toString();
     }
 
     /**
