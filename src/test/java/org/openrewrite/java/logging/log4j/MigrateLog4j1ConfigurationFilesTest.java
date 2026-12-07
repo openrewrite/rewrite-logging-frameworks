@@ -470,6 +470,78 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
     }
 
     @Test
+    void variablesOfAFileNamedForItsProduct() {
+        rewriteRun(
+          properties(
+            """
+              hive.log.threshold=ALL
+              hive.root.logger=INFO,DRFA
+              hive.log.dir=${java.io.tmpdir}/${user.name}
+              hive.log.file=hive.log
+
+              log4j.rootLogger=${hive.root.logger}
+              log4j.threshold=${hive.log.threshold}
+
+              log4j.appender.DRFA=org.apache.log4j.DailyRollingFileAppender
+              log4j.appender.DRFA.File=${hive.log.dir}/${hive.log.file}
+              log4j.appender.DRFA.DatePattern=.yyyy-MM-dd
+              log4j.appender.DRFA.layout=org.apache.log4j.PatternLayout
+              log4j.appender.DRFA.layout.ConversionPattern=%d{ISO8601} %-5p [%t]: %c{2} (%F:%M(%L)) - %m%n
+              """,
+            """
+              property.hive.log.threshold = ALL
+              property.hive.root.logger = INFO,DRFA
+              property.hive.log.dir = ${sys:java.io.tmpdir}/${sys:user.name}
+              property.hive.log.file = hive.log
+              filter.threshold.type = ThresholdFilter
+              filter.threshold.level = ${sys:hive.log.threshold}
+
+              appender.DRFA.type = RollingFile
+              appender.DRFA.name = DRFA
+              appender.DRFA.fileName = ${sys:hive.log.dir}/${sys:hive.log.file}
+              appender.DRFA.filePattern = ${sys:hive.log.dir}/${sys:hive.log.file}.%d{yyyy-MM-dd}
+              appender.DRFA.policies.type = Policies
+              appender.DRFA.policies.time.type = TimeBasedTriggeringPolicy
+              appender.DRFA.policies.time.modulate = true
+              appender.DRFA.layout.type = PatternLayout
+              appender.DRFA.layout.pattern = %d{DEFAULT} %-5p [%t]: %c{2} (%F:%M(%L)) - %m%n
+
+              rootLogger = ${sys:hive.root.logger}
+              """,
+            spec -> spec.path("conf/hive-log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void loggersOnlyInAFileOfAnotherName() {
+        rewriteRun(
+          properties(
+            """
+              # Loggers for the dev tools; the root logger keeps Log4j 1's default
+              log4j.logger.org.apache.poi=DEBUG, console
+              log4j.appender.console=org.apache.log4j.ConsoleAppender
+              log4j.appender.console.layout=org.apache.log4j.SimpleLayout
+              """,
+            """
+              appender.console.type = Console
+              appender.console.name = console
+              appender.console.layout.type = PatternLayout
+              appender.console.layout.pattern = %p - %m%n
+
+              rootLogger.level = DEBUG
+
+              # Loggers for the dev tools; the root logger keeps Log4j 1's default
+              logger.org_apache_poi.name = org.apache.poi
+              logger.org_apache_poi.level = DEBUG
+              logger.org_apache_poi.appenderRef.console.ref = console
+              """,
+            spec -> spec.path("src/resources/devtools/complete-log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
     void settingsLog4j2Rejects() {
         rewriteRun(
           properties(

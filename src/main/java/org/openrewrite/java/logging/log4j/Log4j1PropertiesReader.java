@@ -48,15 +48,14 @@ final class Log4j1PropertiesReader {
     }
 
     /**
-     * Whether the file is a Log4j 1 configuration, which declares its root logger. A file named for Log4j 1, such as
-     * {@code log4j.properties}, may also declare only loggers and appenders, which Log4j 1 configures all the same.
+     * Whether the file declares a Log4j 1 root logger, logger or appender.
      */
-    static boolean isLog4j1(Properties.File file, boolean log4jName) {
+    static boolean isLog4j1(Properties.File file) {
         for (Properties.Content content : file.getContent()) {
             if (content instanceof Properties.Entry) {
                 String key = ((Properties.Entry) content).getKey().trim();
                 if (ROOT_LOGGER.equals(key) || ROOT_CATEGORY.equals(key) ||
-                    log4jName && (key.startsWith(LOGGER_PREFIX) || key.startsWith(CATEGORY_PREFIX) || key.startsWith(APPENDER_PREFIX))) {
+                    key.startsWith(LOGGER_PREFIX) || key.startsWith(CATEGORY_PREFIX) || key.startsWith(APPENDER_PREFIX)) {
                     return true;
                 }
             }
@@ -65,12 +64,22 @@ final class Log4j1PropertiesReader {
     }
 
     /**
-     * Whether every key of the file belongs to Log4j 1, so the whole file can be replaced.
+     * Whether the file holds nothing but Log4j 1 settings and the variables they use, as Hive's
+     * {@code hive-log4j.properties} does, so the whole file can be replaced.
      */
-    static boolean onlyLog4jKeys(Properties.File file) {
+    static boolean onlyLog4jSettings(Properties.File file) {
+        StringBuilder values = new StringBuilder();
         for (Properties.Content content : file.getContent()) {
-            if (content instanceof Properties.Entry && !((Properties.Entry) content).getKey().trim().startsWith("log4j.")) {
-                return false;
+            if (content instanceof Properties.Entry) {
+                values.append(((Properties.Entry) content).getValue().getText()).append('\n');
+            }
+        }
+        for (Properties.Content content : file.getContent()) {
+            if (content instanceof Properties.Entry) {
+                String key = ((Properties.Entry) content).getKey().trim();
+                if (!key.startsWith("log4j.") && !values.toString().contains("${" + key + "}")) {
+                    return false;
+                }
             }
         }
         return true;

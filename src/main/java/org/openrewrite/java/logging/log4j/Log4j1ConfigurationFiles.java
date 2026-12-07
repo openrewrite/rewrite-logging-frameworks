@@ -75,8 +75,7 @@ final class Log4j1ConfigurationFiles {
         paths.add(path);
         if (sourceFile instanceof Properties.File) {
             Properties.File file = (Properties.File) sourceFile;
-            boolean log4jName = isLog4jName(path);
-            if (Log4j1PropertiesReader.isLog4j1(file, log4jName) && (log4jName || Log4j1PropertiesReader.onlyLog4jKeys(file))) {
+            if (Log4j1PropertiesReader.isLog4j1(file) && (isLog4jName(path) || Log4j1PropertiesReader.onlyLog4jSettings(file))) {
                 log4j1Files.add(path);
             }
         } else if (sourceFile instanceof Xml.Document) {
