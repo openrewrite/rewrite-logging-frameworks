@@ -588,6 +588,33 @@ class Log4j1ToLog4j2Test implements RewriteTest {
     }
 
     @Test
+    void removeUnusedImport() {
+        //language=java
+        rewriteRun(
+          log4j1Module(
+            java(
+              """
+                import org.apache.log4j.ConsoleAppender;
+                import org.apache.log4j.Logger;
+
+                class Test {
+                    Logger logger = Logger.getLogger(Test.class);
+                }
+                """,
+              """
+                import org.apache.logging.log4j.Logger;
+                import org.apache.logging.log4j.LogManager;
+
+                class Test {
+                    Logger logger = LogManager.getLogger(Test.class);
+                }
+                """
+            )
+          )
+        );
+    }
+
+    @Test
     void lombokLog4jToLog4j2() {
         rewriteRun(
           spec -> spec
