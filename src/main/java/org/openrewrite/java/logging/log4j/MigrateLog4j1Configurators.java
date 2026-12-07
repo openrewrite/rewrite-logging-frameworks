@@ -164,8 +164,7 @@ public class MigrateLog4j1Configurators extends ScanningRecipe<Log4j1Configurati
 
                     private J loadFile(J.MethodInvocation m, Expression path, ExecutionContext ctx) {
                         // The call changes only together with the path, which has to name a converted file
-                        List<J.Literal> literals = new ArrayList<>();
-                        new JavaIsoVisitor<List<J.Literal>>() {
+                        List<J.Literal> literals = new JavaIsoVisitor<List<J.Literal>>() {
                             @Override
                             public J.Literal visitLiteral(J.Literal literal, List<J.Literal> found) {
                                 if (literal.getValue() instanceof String) {
@@ -173,7 +172,7 @@ public class MigrateLog4j1Configurators extends ScanningRecipe<Log4j1Configurati
                                 }
                                 return literal;
                             }
-                        }.visit(path, literals, getCursor());
+                        }.reduce(path, new ArrayList<>(), getCursor());
                         List<J.Literal> renamed = new ArrayList<>();
                         for (J.Literal literal : literals) {
                             Log4j1ConfigurationFiles.Reference reference = acc.reference((String) literal.getValue());

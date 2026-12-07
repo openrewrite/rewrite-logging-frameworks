@@ -29,6 +29,7 @@ import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
 
 /**
@@ -116,19 +117,19 @@ final class Log4j1PropertiesReader {
             String value = values.getProperty(key, "").trim();
             String original = key + "=" + value;
 
-            if (key.equals(ROOT_LOGGER) || key.equals(ROOT_CATEGORY)) {
+            if (ROOT_LOGGER.equals(key) || ROOT_CATEGORY.equals(key)) {
                 rootComments.addAll(pending);
             } else if (key.startsWith(LOGGER_PREFIX) || key.startsWith(CATEGORY_PREFIX) || key.startsWith(ADDITIVITY_PREFIX)) {
                 loggerComments.computeIfAbsent(key.substring(key.indexOf('.', "log4j.".length()) + 1), k -> new ArrayList<>())
                         .addAll(pending);
             } else if (key.startsWith(APPENDER_PREFIX)) {
                 appender(appenders, key, value, original).comments.addAll(pending);
-            } else if (key.equals("log4j.debug") || key.equals("log4j.configDebug")) {
+            } else if ("log4j.debug".equals(key) || "log4j.configDebug".equals(key)) {
                 config.header.addAll(pending);
                 if (Boolean.parseBoolean(value)) {
                     config.status = "debug";
                 }
-            } else if (key.equals("log4j.threshold")) {
+            } else if ("log4j.threshold".equals(key)) {
                 config.header.addAll(pending);
                 String level = mapper.level(value, key);
                 if (level != null) {
@@ -254,7 +255,7 @@ final class Log4j1PropertiesReader {
                     unsupported.comments.addAll(c.comments);
                     unsupported.notes.add(new Note(reason, appenders.get(c.key).originalLines));
                     config.appenders.set(i, unsupported);
-                    config.removeAppenderRefs(Collections.singleton(c.key));
+                    config.removeAppenderRefs(singleton(c.key));
                     changed = true;
                 }
             }

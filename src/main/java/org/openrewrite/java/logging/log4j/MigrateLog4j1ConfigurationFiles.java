@@ -19,6 +19,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
+import org.openrewrite.internal.StringUtils;
 import org.openrewrite.java.logging.log4j.table.UnmigratedLog4j1Configuration;
 import org.openrewrite.properties.PropertiesParser;
 import org.openrewrite.properties.tree.Properties;
@@ -143,7 +144,7 @@ public class MigrateLog4j1ConfigurationFiles extends ScanningRecipe<Log4j1Config
                 if (content instanceof Xml.Tag) {
                     String prefix = ((Xml.Tag) content).getPrefix();
                     String indent = prefix.substring(prefix.lastIndexOf('\n') + 1);
-                    if (!indent.isEmpty() && indent.trim().isEmpty()) {
+                    if (!indent.isEmpty() && StringUtils.isBlank(indent)) {
                         return indent;
                     }
                 }

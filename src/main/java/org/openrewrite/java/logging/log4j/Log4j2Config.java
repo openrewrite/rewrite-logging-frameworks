@@ -19,6 +19,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
+import static java.util.Collections.emptyList;
+import static java.util.Collections.emptyMap;
+
 /**
  * A Log4j 2.x configuration converted from a Log4j 1.x one, written either in the Log4j 2 properties format or in
  * the Log4j 2 XML format.
@@ -201,7 +204,7 @@ final class Log4j2Config {
                     String reason = "The Log4j 2 properties format allows one filter per appender, so the " + dropped.type +
                                     " is left out; move the configuration to XML to keep it";
                     issues.accept("appender " + appender.key + " filter", reason);
-                    PropertiesWriter w = new PropertiesWriter(Collections.emptyMap());
+                    PropertiesWriter w = new PropertiesWriter(emptyMap());
                     w.component("appender." + appender.key + ".filter." + dropped.key, dropped);
                     appender.notes.add(new Note(reason, Arrays.asList(w.toString().split("\n"))));
                 }
@@ -227,7 +230,7 @@ final class Log4j2Config {
             global = true;
         }
         for (Map.Entry<String, String> property : properties.entrySet()) {
-            for (String comment : propertyComments.getOrDefault(property.getKey(), Collections.emptyList())) {
+            for (String comment : propertyComments.getOrDefault(property.getKey(), emptyList())) {
                 w.comment(comment);
             }
             w.entry("property." + property.getKey(), property.getValue());
@@ -430,7 +433,7 @@ final class Log4j2Config {
         if (!properties.isEmpty()) {
             w.line(1, "<Properties>");
             for (Map.Entry<String, String> property : properties.entrySet()) {
-                for (String comment : propertyComments.getOrDefault(property.getKey(), Collections.emptyList())) {
+                for (String comment : propertyComments.getOrDefault(property.getKey(), emptyList())) {
                     w.comment(2, comment);
                 }
                 w.line(2, "<Property name=\"" + escapeXml(property.getKey()) + "\">" +

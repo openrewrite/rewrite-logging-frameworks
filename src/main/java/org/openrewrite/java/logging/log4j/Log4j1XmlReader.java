@@ -62,7 +62,7 @@ final class Log4j1XmlReader {
             }
         }
         for (Misc misc : document.getProlog().getMisc()) {
-            if (misc instanceof Xml.DocTypeDecl && print((Xml) misc).contains("log4j.dtd")) {
+            if (misc instanceof Xml.DocTypeDecl && print(misc).contains("log4j.dtd")) {
                 return true;
             }
         }

@@ -37,7 +37,9 @@ class MigrateLog4j1ConfigurationTest implements RewriteTest {
         spec.recipeFromResources("org.openrewrite.java.logging.log4j.MigrateLog4j1Configuration")
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-1"))
           .afterParser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "log4j-1", "log4j-api-2.+", "log4j-core-2.+"));
+            "log4j-1",
+            "log4j-api-2.+",
+            "log4j-core-2.+"));
     }
 
     @DocumentExample
