@@ -158,7 +158,7 @@ tags:
   - log4j
 recipeList:
   - org.openrewrite.java.logging.slf4j.Log4j1ToSlf4jMdc
-  - org.openrewrite.java.logging.log4j.Log4j1ToLog4j2
+  - org.openrewrite.java.logging.log4j.UpgradeLog4j2
   - org.openrewrite.java.logging.slf4j.Log4j2ToSlf4j1
   - org.openrewrite.java.logging.slf4j.ParameterizedLogging
   # `onlyIfUsing` is matched against the sources as they were before this recipe ran, hence the Log4j 1 package

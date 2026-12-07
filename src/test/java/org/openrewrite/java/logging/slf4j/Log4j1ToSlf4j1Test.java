@@ -25,6 +25,7 @@ import org.openrewrite.test.RecipeQualityValidation;
 import org.openrewrite.test.RecipeQualityValidation.ParserTypes;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
+import org.openrewrite.test.SourceSpecs;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
@@ -48,27 +49,56 @@ class Log4j1ToSlf4j1Test implements RewriteTest {
           .recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build());
     }
 
+    /**
+     * The Log4j 1.x migration only runs in repositories that declare a Log4j 1.x dependency.
+     */
+    private static SourceSpecs log4j1Module(SourceSpecs... sources) {
+        return mavenProject("project",
+          //language=xml
+          pomXml(
+            """
+              <project>
+                  <groupId>com.mycompany.app</groupId>
+                  <artifactId>my-app</artifactId>
+                  <version>1</version>
+                  <dependencies>
+                      <dependency>
+                          <groupId>log4j</groupId>
+                          <artifactId>log4j</artifactId>
+                          <version>1.2.17</version>
+                      </dependency>
+                  </dependencies>
+              </project>
+              """,
+            spec -> spec.after(pom -> assertThat(pom).doesNotContain("<groupId>log4j</groupId>").actual())
+          ),
+          srcMainJava(sources)
+        );
+    }
+
     @DocumentExample
     @Test
     void useLoggerFactory() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.apache.log4j.Logger;
-
-              class Test {
-                  Logger logger0 = Logger.getLogger(Test.class);
-              }
-              """,
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              class Test {
-                  Logger logger0 = LoggerFactory.getLogger(Test.class);
-              }
+          log4j1Module(
+            java(
               """
+                import org.apache.log4j.Logger;
+
+                class Test {
+                    Logger logger0 = Logger.getLogger(Test.class);
+                }
+                """,
+              """
+                import org.slf4j.Logger;
+                import org.slf4j.LoggerFactory;
+
+                class Test {
+                    Logger logger0 = LoggerFactory.getLogger(Test.class);
+                }
+                """
+            )
           )
         );
     }
@@ -77,58 +107,60 @@ class Log4j1ToSlf4j1Test implements RewriteTest {
     void staticFinalLoggerIsStaticFinal() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.apache.log4j.Logger;
-
-              class A {
-                  private static final Logger logger = Logger.getLogger(A.class);
-              }
-              """,
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              class A {
-                  private static final Logger logger = LoggerFactory.getLogger(A.class);
-              }
+          log4j1Module(
+            java(
               """
-          ),
-          java(
-            """
-              import org.apache.log4j.Logger;
-              import org.apache.log4j.LogManager;
+                import org.apache.log4j.Logger;
 
-              class B {
-                  private static final Logger logger = LogManager.getLogger(B.class);
-              }
-              """,
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              class B {
-                  private static final Logger logger = LoggerFactory.getLogger(B.class);
-              }
+                class A {
+                    private static final Logger logger = Logger.getLogger(A.class);
+                }
+                """,
               """
-          ),
-          java(
-            """
-              import org.apache.log4j.Logger;
-              import org.apache.log4j.LogManager;
+                import org.slf4j.Logger;
+                import org.slf4j.LoggerFactory;
 
-              class C {
-                  private static final Logger logger = LogManager.getLogger("C");
-              }
-              """,
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              class C {
-                  private static final Logger logger = LoggerFactory.getLogger("C");
-              }
+                class A {
+                    private static final Logger logger = LoggerFactory.getLogger(A.class);
+                }
+                """
+            ),
+            java(
               """
+                import org.apache.log4j.Logger;
+                import org.apache.log4j.LogManager;
+
+                class B {
+                    private static final Logger logger = LogManager.getLogger(B.class);
+                }
+                """,
+              """
+                import org.slf4j.Logger;
+                import org.slf4j.LoggerFactory;
+
+                class B {
+                    private static final Logger logger = LoggerFactory.getLogger(B.class);
+                }
+                """
+            ),
+            java(
+              """
+                import org.apache.log4j.Logger;
+                import org.apache.log4j.LogManager;
+
+                class C {
+                    private static final Logger logger = LogManager.getLogger("C");
+                }
+                """,
+              """
+                import org.slf4j.Logger;
+                import org.slf4j.LoggerFactory;
+
+                class C {
+                    private static final Logger logger = LoggerFactory.getLogger("C");
+                }
+                """
+            )
           )
         );
     }
@@ -137,25 +169,27 @@ class Log4j1ToSlf4j1Test implements RewriteTest {
     void logLevelFatalToError() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.apache.log4j.Logger;
-
-              class Test {
-                  static void method(Logger logger) {
-                      logger.fatal("uh oh");
-                  }
-              }
-              """,
-            """
-              import org.slf4j.Logger;
-
-              class Test {
-                  static void method(Logger logger) {
-                      logger.error("uh oh");
-                  }
-              }
+          log4j1Module(
+            java(
               """
+                import org.apache.log4j.Logger;
+
+                class Test {
+                    static void method(Logger logger) {
+                        logger.fatal("uh oh");
+                    }
+                }
+                """,
+              """
+                import org.slf4j.Logger;
+
+                class Test {
+                    static void method(Logger logger) {
+                        logger.error("uh oh");
+                    }
+                }
+                """
+            )
           )
         );
     }
@@ -164,42 +198,44 @@ class Log4j1ToSlf4j1Test implements RewriteTest {
     void logLevelIsEnabledFor() {
         //language=java
         rewriteRun(
-          java(
-            """
-              import org.apache.log4j.Logger;
-              import org.apache.log4j.Priority;
-
-              class Test {
-                  static void method(Logger logger) {
-                      if (logger.isEnabledFor(Priority.INFO)) {
-                          logger.info("info");
-                      }
-                      if (logger.isEnabledFor(Priority.WARN)) {
-                          logger.warn("warn");
-                      }
-                      if (logger.isEnabledFor(Priority.ERROR)) {
-                          logger.error("error");
-                      }
-                  }
-              }
-              """,
-            """
-              import org.slf4j.Logger;
-
-              class Test {
-                  static void method(Logger logger) {
-                      if (logger.isInfoEnabled()) {
-                          logger.info("info");
-                      }
-                      if (logger.isWarnEnabled()) {
-                          logger.warn("warn");
-                      }
-                      if (logger.isErrorEnabled()) {
-                          logger.error("error");
-                      }
-                  }
-              }
+          log4j1Module(
+            java(
               """
+                import org.apache.log4j.Logger;
+                import org.apache.log4j.Priority;
+
+                class Test {
+                    static void method(Logger logger) {
+                        if (logger.isEnabledFor(Priority.INFO)) {
+                            logger.info("info");
+                        }
+                        if (logger.isEnabledFor(Priority.WARN)) {
+                            logger.warn("warn");
+                        }
+                        if (logger.isEnabledFor(Priority.ERROR)) {
+                            logger.error("error");
+                        }
+                    }
+                }
+                """,
+              """
+                import org.slf4j.Logger;
+
+                class Test {
+                    static void method(Logger logger) {
+                        if (logger.isInfoEnabled()) {
+                            logger.info("info");
+                        }
+                        if (logger.isWarnEnabled()) {
+                            logger.warn("warn");
+                        }
+                        if (logger.isErrorEnabled()) {
+                            logger.error("error");
+                        }
+                    }
+                }
+                """
+            )
           )
         );
     }

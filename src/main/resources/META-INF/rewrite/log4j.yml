@@ -81,15 +81,37 @@ recipeList:
 type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.logging.log4j.Log4j1ToLog4j2
 displayName: Migrate Log4j 1.x to Log4j 2.x
-description: Migrates Log4j 1.x to Log4j 2.x.
+description: |-
+  Deprecated: use `org.openrewrite.java.logging.log4j.UpgradeLog4j2`, which this runs. It migrates Log4j 1.x to the
+  latest Log4j 2.x as well as upgrading projects already on Log4j 2.x.
 preconditions:
   - org.openrewrite.Singleton
 tags:
   - logging
   - log4j
 recipeList:
-  - org.openrewrite.java.logging.ChangeLombokLogAnnotation:
-      loggingFramework: Log4J2
+  - org.openrewrite.java.logging.log4j.UpgradeLog4j2
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.MigrateLog4j1ToLog4j2Api
+displayName: Migrate Log4j 1.x code and dependencies to Log4j 2.x
+description: |-
+  Migrates the code that uses the Log4j 1.x API to the Log4j 2.x API, and replaces the Log4j 1.x, reload4j and their
+  SLF4J binding dependencies with Log4j 2.x ones. Also replaces Lombok's `@Log4j` with `@Log4j2` and parameterizes
+  Log4j logging statements. Only runs in repositories on Log4j 1.x: where a Maven or Gradle module declares a Log4j 1.x
+  dependency, or where Java code uses the Log4j 1.x API and Log4j 1.x comes in transitively. A project already on
+  Log4j 2.x that only gets Log4j 1.x transitively is left alone.
+tags:
+  - logging
+  - log4j
+preconditions:
+  - org.openrewrite.java.logging.log4j.RepositoryOnLog4j1
+recipeList:
+  # Only Log4j 1.x's own annotation, so that `@Slf4j` and the others are left alone
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: lombok.extern.log4j.Log4j
+      newFullyQualifiedTypeName: lombok.extern.log4j.Log4j2
   - org.openrewrite.java.ChangeMethodTargetToStatic:
       methodPattern: org.apache.log4j.Logger getLogger(..)
       fullyQualifiedTargetTypeName: org.apache.logging.log4j.LogManager
@@ -122,6 +144,34 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.apache.log4j.Category
       newFullyQualifiedTypeName: org.apache.logging.log4j.Logger
+
+  # Log4j 2.x merges MDC and NDC into ThreadContext. Names are changed while the calls are still on MDC and NDC, so that
+  # MDC.clear() and NDC.clear() end up on different ThreadContext methods.
+  - org.openrewrite.java.logging.slf4j.WrapLog4j1MdcPutValueInStringValueOf
+  - org.openrewrite.java.logging.slf4j.Log4j1MdcGetContextToCopyOfContextMap
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.log4j.MDC getCopyOfContextMap()
+      newMethodName: getContext
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.log4j.MDC clear()
+      newMethodName: clearMap
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.log4j.NDC clear()
+      newMethodName: clearStack
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.log4j.NDC remove()
+      newMethodName: clearStack
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.log4j.NDC setMaxDepth(int)
+      newMethodName: trim
+  # By method rather than ChangeType, since Log4j1ToSlf4j1 changes the MDC type to SLF4J's before it runs this
+  - org.openrewrite.java.ChangeMethodTargetToStatic:
+      methodPattern: org.apache.log4j.MDC *(..)
+      fullyQualifiedTargetTypeName: org.apache.logging.log4j.ThreadContext
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.apache.log4j.NDC
+      newFullyQualifiedTypeName: org.apache.logging.log4j.ThreadContext
+  - org.openrewrite.java.logging.log4j.MigrateLog4j1LogLogToStatusLogger
 
   - org.openrewrite.java.ChangePackage:
       oldPackageName: org.apache.log4j
@@ -165,8 +215,6 @@ recipeList:
       newGroupId: org.apache.logging.log4j
       newArtifactId: log4j-slf4j-impl
       newVersion: 2.x
-  - org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion
-  - org.apache.logging.log4j.InlineLog4jApiMethods
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
@@ -208,6 +256,45 @@ recipeList:
         - org.apache.logging.log4j:log4j-mongodb3:2.23.1
         - org.apache.logging.log4j:log4j-nosql:2.9.1
         - org.apache.logging.log4j:log4j-osgi:2.20.0
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.UpgradeLog4j2
+displayName: Upgrade to the latest Log4j 2.x
+description: |-
+  Brings a project on Log4j 1.x or 2.x to the latest Log4j 2.x. A repository on Log4j 1.x is migrated to the Log4j 2.x
+  API first. Then the Log4j 2.x dependencies are upgraded, replacing or pinning the modules that are no longer released,
+  and the Log4j API methods deprecated in favor of others are inlined in the modules that use Log4j 2.18 or later.
+preconditions:
+  - org.openrewrite.Singleton
+tags:
+  - logging
+  - log4j
+recipeList:
+  - org.openrewrite.java.logging.log4j.MigrateLog4j1ToLog4j2Api
+  - org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion
+  - org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsWhereAvailable
+
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsWhereAvailable
+displayName: Inline deprecated Log4j API methods where their replacements exist
+description: >-
+  Inlines the Log4j API methods deprecated in favor of others, in the modules that use `log4j-api` 2.18 or later.
+  Some replacements, such as the `StructuredDataId` constructors that take a `String` enterprise number, only exist from
+  Log4j 2.18 on, so a module whose Log4j was not raised, for example because it comes in transitively, is left alone.
+tags:
+  - logging
+  - log4j
+# Wraps the generated recipe only to add this precondition: on InlineLog4jApiMethods itself it would turn that recipe
+# into a no-op wherever no build tool resolves `log4j-api`, such as in its own tests
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.logging.log4j
+      artifactIdPattern: log4j-api
+      version: '[2.18.0,)'
+recipeList:
+  - org.apache.logging.log4j.InlineLog4jApiMethods
 
 ---
 type: specs.openrewrite.org/v1beta/recipe
