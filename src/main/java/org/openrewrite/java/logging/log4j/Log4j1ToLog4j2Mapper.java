@@ -90,7 +90,7 @@ final class Log4j1ToLog4j2Mapper {
     /**
      * The Log4j 2 level for a Log4j 1 level, or {@code null} where the logger inherits its level.
      *
-     * @param setting where the level is configured, for the data table
+     * @param setting where the level is configured, named in the TODO comment
      */
     @Nullable
     String level(String value, String setting) {

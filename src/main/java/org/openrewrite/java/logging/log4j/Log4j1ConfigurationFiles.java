@@ -41,10 +41,10 @@ final class Log4j1ConfigurationFiles {
 
     private static final Pattern LOG4J_NAME = Pattern.compile("(?i)(log4j)([._-][^/]*)?\\.(properties|xml)");
     private static final Pattern LOG4J2_CONFIG = Pattern.compile("(?i)log4j2(-test)?(-spring)?\\.(properties|xml|ya?ml|json|jsn)");
-    private static final MethodMatcher CONFIGURE_AND_WATCH_PROPERTIES =
-            new MethodMatcher("org.apache.log4j.PropertyConfigurator configureAndWatch(String, ..)");
-    private static final MethodMatcher CONFIGURE_AND_WATCH_XML =
-            new MethodMatcher("org.apache.log4j.xml.DOMConfigurator configureAndWatch(String, ..)");
+    /**
+     * {@code PropertyConfigurator} and {@code DOMConfigurator}, the only Log4j 1 types with this method.
+     */
+    private static final MethodMatcher CONFIGURE_AND_WATCH = new MethodMatcher("org.apache.log4j..* configureAndWatch(String, ..)");
 
     private final Set<Path> paths = new HashSet<>();
 
@@ -83,13 +83,11 @@ final class Log4j1ConfigurationFiles {
             if (Log4j1XmlReader.isLog4j1((Xml.Document) sourceFile)) {
                 log4j1Files.add(path);
             }
-        } else if (sourceFile instanceof J.CompilationUnit &&
-                   (new UsesMethod<>(CONFIGURE_AND_WATCH_PROPERTIES).visit(sourceFile, ctx) != sourceFile ||
-                    new UsesMethod<>(CONFIGURE_AND_WATCH_XML).visit(sourceFile, ctx) != sourceFile)) {
+        } else if (sourceFile instanceof J.CompilationUnit && new UsesMethod<>(CONFIGURE_AND_WATCH).visit(sourceFile, ctx) != sourceFile) {
             new JavaIsoVisitor<ExecutionContext>() {
                 @Override
                 public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
-                    if (CONFIGURE_AND_WATCH_PROPERTIES.matches(method) || CONFIGURE_AND_WATCH_XML.matches(method)) {
+                    if (CONFIGURE_AND_WATCH.matches(method)) {
                         long delay = 60_000; // FileWatchdog.DEFAULT_DELAY
                         if (method.getArguments().size() > 1) {
                             Expression arg = method.getArguments().get(1);

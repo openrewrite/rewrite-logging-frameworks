@@ -69,11 +69,7 @@ public class MigrateLog4j1Configurators extends Recipe {
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
-        return Preconditions.check(
-                Preconditions.or(
-                        new UsesType<>(PROPERTY_CONFIGURATOR, false),
-                        new UsesType<>(DOM_CONFIGURATOR, false),
-                        new UsesType<>(BASIC_CONFIGURATOR, false)),
+        return Preconditions.check(new UsesType<>("org.apache.log4j..*", false),
                 new JavaVisitor<ExecutionContext>() {
                     @Override
                     public boolean isAcceptable(SourceFile sourceFile, ExecutionContext ctx) {
