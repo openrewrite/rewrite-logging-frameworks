@@ -143,7 +143,7 @@ final class Log4j1PropertiesReader {
                 if (level != null) {
                     config.filters.add(new Component("ThresholdFilter", "threshold").attribute("level", level));
                 }
-            } else if (key.startsWith("log4j.")) {
+            } else if (key.startsWith("log4j.") && !usedAsVariable(key, values)) {
                 String reason = key.startsWith("log4j.renderer.") || key.startsWith("log4j.throwableRenderer") ?
                         NO_RENDERERS :
                         "Log4j 2 has no counterpart of " + key;
@@ -197,7 +197,20 @@ final class Log4j1PropertiesReader {
      */
     private static String resolve(String value, java.util.Properties values) {
         return new PropertyPlaceholderHelper("${", "}", null).replacePlaceholders(value,
-                name -> name.startsWith("log4j.") ? "" : values.getProperty(name, ""));
+                name -> values.getProperty(name, ""));
+    }
+
+    /**
+     * Whether a value of the file uses the key as a variable, as {@code ${log4j.ConversionPattern}}, which Log4j 1
+     * resolves from the file's properties whatever their names.
+     */
+    private static boolean usedAsVariable(String key, java.util.Properties values) {
+        for (String name : values.stringPropertyNames()) {
+            if (values.getProperty(name).contains("${" + key + "}")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

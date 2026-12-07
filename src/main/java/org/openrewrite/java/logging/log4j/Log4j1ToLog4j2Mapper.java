@@ -368,8 +368,11 @@ final class Log4j1ToLog4j2Mapper {
             m.appendReplacement(s, Matcher.quoteReplacement(m.group(1) + dateFormat(m.group(2)) + m.group(3)));
         }
         m.appendTail(s);
-        return s.toString();
+        // Log4j 1 prints nothing for an empty NDC, where Log4j 2's %x prints []
+        return NDC_CONVERTER.matcher(s).replaceAll("%notEmpty{%x}");
     }
+
+    private static final Pattern NDC_CONVERTER = Pattern.compile("(?<!%)%x(?![{\\w])");
 
     /**
      * A date format of Log4j 1's {@code %d} converter or {@code DateLayout} for Log4j 2's {@code %d}. Log4j 1 takes
@@ -412,6 +415,15 @@ final class Log4j1ToLog4j2Mapper {
                 run++;
             }
             Integer max = quoted ? null : MAX_LETTERS.get(c);
+            if (max != null && run > max && c != 'a' && c != 'E') {
+                // SimpleDateFormat pads a number to the length of the run, as with seconds in "sss"
+                String zeros = String.join("", Collections.nCopies(run - max, "0"));
+                if (s.length() > 0 && s.charAt(s.length() - 1) == '\'') {
+                    s.insert(s.length() - 1, zeros);
+                } else {
+                    s.append('\'').append(zeros).append('\'');
+                }
+            }
             for (int k = 0; k < (max == null ? run : Math.min(run, max)); k++) {
                 s.append(c);
             }
@@ -500,7 +512,8 @@ final class Log4j1ToLog4j2Mapper {
                 break;
             case "org.apache.log4j.TTCCLayout": {
                 StringBuilder pattern = new StringBuilder();
-                String dateFormat = layout.get("DateFormat", "RELATIVE");
+                // Configured without a DateFormat, DateLayout.activateOptions() leaves TTCCLayout printing no time
+                String dateFormat = layout.get("DateFormat", "NULL");
                 String timeZone = layout.get("TimeZone");
                 if ("RELATIVE".equalsIgnoreCase(dateFormat)) {
                     pattern.append("%r ");

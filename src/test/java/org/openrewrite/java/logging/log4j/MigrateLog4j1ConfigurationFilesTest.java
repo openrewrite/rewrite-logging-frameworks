@@ -243,7 +243,7 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
               appender.daily.policies.time.type = TimeBasedTriggeringPolicy
               appender.daily.policies.time.modulate = true
               appender.daily.layout.type = PatternLayout
-              appender.daily.layout.pattern = %r [%t] %p %c %notEmpty{%x }- %m%n
+              appender.daily.layout.pattern = [%t] %p %c %notEmpty{%x }- %m%n
               appender.daily.layout.charset = UTF-8
               appender.daily.filter.1.type = LevelMatchFilter
               appender.daily.filter.1.level = WARN
@@ -396,7 +396,7 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
                   -->
                   <Appenders>
                       <Console name="CONSOLE">
-                          <PatternLayout pattern="%d &lt;%t&gt; %-5p %c{2} %x - %m%n"/>
+                          <PatternLayout pattern="%d &lt;%t&gt; %-5p %c{2} %notEmpty{%x} - %m%n"/>
                       </Console>
                   </Appenders>
                   <Loggers>
@@ -665,6 +665,33 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
     }
 
     @Test
+    void log4jKeyUsedAsVariable() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, stdout
+              log4j.ConversionPattern=%p %c - %m%n
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              log4j.appender.stdout.layout=org.apache.log4j.PatternLayout
+              log4j.appender.stdout.layout.ConversionPattern=${log4j.ConversionPattern}
+              """,
+            """
+              property.log4j.ConversionPattern = %p %c - %m%n
+
+              appender.stdout.type = Console
+              appender.stdout.name = stdout
+              appender.stdout.layout.type = PatternLayout
+              appender.stdout.layout.pattern = ${sys:log4j.ConversionPattern}
+
+              rootLogger.level = INFO
+              rootLogger.appenderRef.stdout.ref = stdout
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
     void settingsLog4j2Rejects() {
         rewriteRun(
           properties(
@@ -688,7 +715,7 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
               appender.file.name = file
               appender.file.fileName = ${sys:java.io.tmpdir}/app.log
               appender.file.layout.type = PatternLayout
-              appender.file.layout.pattern = %d{dd/MM/yy hh:mm:ss:ss a z} %p %m%n
+              appender.file.layout.pattern = %d{dd/MM/yy hh:mm:ss:'0'ss a z} %p %m%n
 
               appender.discard.type = Null
               appender.discard.name = discard
