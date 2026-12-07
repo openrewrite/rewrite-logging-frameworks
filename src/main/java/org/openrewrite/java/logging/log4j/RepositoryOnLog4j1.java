@@ -22,7 +22,6 @@ import org.openrewrite.*;
 import org.openrewrite.gradle.marker.GradleDependencyConfiguration;
 import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.java.search.UsesType;
-import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.marker.SearchResult;
 import org.openrewrite.maven.tree.Dependency;
@@ -46,19 +45,16 @@ public class RepositoryOnLog4j1 extends ScanningRecipe<RepositoryOnLog4j1.Accumu
                          "dependency, including through a parent pom, or in which Java code uses the Log4j 1.x API and " +
                          "a module gets `log4j:log4j` or `ch.qos.reload4j:reload4j` transitively. A transitive Log4j 1.x " +
                          "alone doesn't count, so a project already on Log4j 2.x is left alone, and neither does one " +
-                         "alongside `org.slf4j:log4j-over-slf4j`, whose Log4j 1.x API calls go to SLF4J. A repository " +
-                         "that declares classes in `org.apache.log4j` itself, such as a Log4j 1.x implementation or " +
-                         "bridge, is never marked.";
+                         "alongside `org.slf4j:log4j-over-slf4j`, whose Log4j 1.x API calls go to SLF4J.";
 
     public static class Accumulator {
         boolean declared;
         boolean resolved;
         boolean resolvesLog4jOverSlf4j;
         boolean usesLog4j1Api;
-        boolean declaresLog4j1Package;
 
         boolean isOnLog4j1() {
-            return !declaresLog4j1Package && (declared || resolved && usesLog4j1Api && !resolvesLog4jOverSlf4j);
+            return declared || resolved && usesLog4j1Api && !resolvesLog4jOverSlf4j;
         }
     }
 
@@ -76,13 +72,8 @@ public class RepositoryOnLog4j1 extends ScanningRecipe<RepositoryOnLog4j1.Accumu
                 if (!(tree instanceof SourceFile)) {
                     return tree;
                 }
-                if (tree instanceof JavaSourceFile) {
-                    J.Package pkg = ((JavaSourceFile) tree).getPackageDeclaration();
-                    if (pkg != null && isLog4j1Package(pkg.getPackageName())) {
-                        acc.declaresLog4j1Package = true;
-                    } else if (!acc.usesLog4j1Api && usesLog4j1Api.visit(tree, ctx) != tree) {
-                        acc.usesLog4j1Api = true;
-                    }
+                if (!acc.usesLog4j1Api && tree instanceof JavaSourceFile && usesLog4j1Api.visit(tree, ctx) != tree) {
+                    acc.usesLog4j1Api = true;
                 }
                 tree.getMarkers().findFirst(MavenResolutionResult.class).ifPresent(mrr -> {
                     acc.declared |= anyDeclared(mrr.getPom().getRequestedDependencies());
@@ -114,10 +105,6 @@ public class RepositoryOnLog4j1 extends ScanningRecipe<RepositoryOnLog4j1.Accumu
                 return tree;
             }
         };
-    }
-
-    private static boolean isLog4j1Package(String packageName) {
-        return "org.apache.log4j".equals(packageName) || packageName.startsWith("org.apache.log4j.");
     }
 
     private static void recordResolved(Accumulator acc, ResolvedDependency dependency) {

@@ -321,54 +321,6 @@ class UpgradeLog4j2Test implements RewriteTest {
         );
     }
 
-    @Test
-    void repositoryDeclaringLog4j1ApiClasses() {
-        rewriteRun(
-          spec -> log4j1Parser(spec),
-          mavenProject("project",
-            srcMainJava(
-              // A Log4j 1.x implementation or bridge, such as Log4j 2.x's own `log4j-1.2-api`
-              //language=java
-              java(
-                """
-                  package org.apache.log4j;
-
-                  public class Bridge {
-                  }
-                  """
-              ),
-              //language=java
-              java(
-                """
-                  import org.apache.log4j.Logger;
-
-                  class Library {
-                      Logger logger = Logger.getLogger(Library.class);
-                  }
-                  """
-              )
-            ),
-            //language=xml
-            pomXml(
-              """
-                <project>
-                    <groupId>com.mycompany.app</groupId>
-                    <artifactId>my-app</artifactId>
-                    <version>1</version>
-                    <dependencies>
-                        <dependency>
-                            <groupId>log4j</groupId>
-                            <artifactId>log4j</artifactId>
-                            <version>1.2.17</version>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """
-            )
-          )
-        );
-    }
-
     private static RecipeSpec log4j1Parser(RecipeSpec spec) {
         return spec
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-1"))
