@@ -222,7 +222,7 @@ final class Log4j2Config {
                     String reason = "The Log4j 2 properties format allows one filter per appender, so the " + dropped.type +
                                     " is left out; move the configuration to XML to keep it";
                     PropertiesWriter w = new PropertiesWriter(emptyMap());
-                    w.component("appender." + appender.key + ".filter." + dropped.key, dropped);
+                    w.component("appender." + propertiesId(appender.key) + ".filter." + dropped.key, dropped);
                     appender.notes.add(new Note(reason, Arrays.asList(w.toString().split("\n"))));
                 }
             }
@@ -259,6 +259,26 @@ final class Log4j2Config {
             defaultComponentValues(appender, "DEBUG");
         }
         appenderRefLevels.replaceAll((appender, level) -> defaults(level, "DEBUG"));
+    }
+
+    /**
+     * Log4j 1 lets appenders of any kind write the same file, while Log4j 2 shares one manager per file name and fails
+     * to create an appender of another kind than the first.
+     */
+    private void noteSharedFiles() {
+        Map<String, String> typeByFile = new HashMap<>();
+        for (Component appender : appenders) {
+            String fileName = appender.attributes.get("fileName");
+            if (appender.type == null || appender.disabled != null || fileName == null) {
+                continue;
+            }
+            String first = typeByFile.putIfAbsent(fileName, appender.type);
+            if (first != null && !first.equals(appender.type)) {
+                appender.notes.add(new Note("Log4j 2 can't write " + fileName + " from both a " + first + " and a " +
+                                            appender.type + " appender, so it fails to create " + appender.attributes.get("name") +
+                                            "; give it a file of its own", emptyList()));
+            }
+        }
     }
 
     /**
@@ -352,6 +372,7 @@ final class Log4j2Config {
 
     String toProperties() {
         defaultVariables();
+        noteSharedFiles();
         return defaults(propertiesText(), "");
     }
 
@@ -403,12 +424,12 @@ final class Log4j2Config {
             if (appender.type != null && appender.disabled != null) {
                 w.comment(appender.disabled);
                 PropertiesWriter disabled = new PropertiesWriter(appenderRefLevels);
-                disabled.component("appender." + appender.key, appender);
+                disabled.component("appender." + propertiesId(appender.key), appender);
                 for (String line : disabled.toString().split("\n")) {
                     w.comment(line);
                 }
             } else if (appender.type != null) {
-                w.component("appender." + appender.key, appender);
+                w.component("appender." + propertiesId(appender.key), appender);
             }
         }
 
@@ -428,6 +449,14 @@ final class Log4j2Config {
             }
         }
         return w.toString();
+    }
+
+    /**
+     * The identifier of an appender in the keys of the properties format, which splits keys at dots, where Log4j 1
+     * allows any name, such as {@code system.out}.
+     */
+    private static String propertiesId(String name) {
+        return name.replaceAll("[^A-Za-z0-9_-]", "_");
     }
 
     private static String loggerId(String name, Set<String> ids) {
@@ -505,9 +534,9 @@ final class Log4j2Config {
             }
             if (logger.levelAndRefs == null) {
                 for (String ref : logger.appenderRefs) {
-                    entry(prefix + ".appenderRef." + ref + ".ref", ref);
+                    entry(prefix + ".appenderRef." + propertiesId(ref) + ".ref", ref);
                     if (levels.containsKey(ref)) {
-                        entry(prefix + ".appenderRef." + ref + ".level", levels.get(ref));
+                        entry(prefix + ".appenderRef." + propertiesId(ref) + ".level", levels.get(ref));
                     }
                 }
             }
@@ -558,6 +587,7 @@ final class Log4j2Config {
 
     String toXml(String prolog, String indent) {
         defaultVariables();
+        noteSharedFiles();
         return defaults(xmlText(prolog, indent), "");
     }
 

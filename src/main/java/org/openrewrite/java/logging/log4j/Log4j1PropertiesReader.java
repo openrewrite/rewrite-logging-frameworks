@@ -96,6 +96,7 @@ final class Log4j1PropertiesReader {
         Log4j1ToLog4j2Mapper mapper = new Log4j1ToLog4j2Mapper(config.notes);
 
         Map<String, Log4j1Element> appenders = new LinkedHashMap<>();
+        List<String> dottedNames = dottedAppenderNames(values);
         Map<String, List<String>> loggerComments = new HashMap<>();
         List<String> rootComments = new ArrayList<>();
         List<String> pending = new ArrayList<>();
@@ -131,7 +132,7 @@ final class Log4j1PropertiesReader {
                 loggerComments.computeIfAbsent(key.substring(key.indexOf('.', "log4j.".length()) + 1), k -> new ArrayList<>())
                         .addAll(pending);
             } else if (key.startsWith(APPENDER_PREFIX)) {
-                appender(appenders, key, value, original).comments.addAll(pending);
+                appender(appenders, key, value, original, dottedNames).comments.addAll(pending);
             } else if ("log4j.debug".equals(key) || "log4j.configDebug".equals(key)) {
                 config.header.addAll(pending);
                 // As OptionConverter.toBoolean(value, true)
@@ -153,7 +154,7 @@ final class Log4j1PropertiesReader {
             } else {
                 String property = Log4j1ToLog4j2Mapper.variables(value);
                 config.properties.put(key, usedInConversionPattern(key, values) ?
-                        Log4j1ToLog4j2Mapper.conversionPattern(property) : property);
+                        Log4j1ToLog4j2Mapper.conversionPattern(Log4j1ToLog4j2Mapper.literalBraces(property)) : property);
                 if (!pending.isEmpty()) {
                     config.propertyComments.put(key, new ArrayList<>(pending));
                 }
@@ -326,9 +327,38 @@ final class Log4j1PropertiesReader {
         return new ArrayList<>(keys);
     }
 
-    private static Log4j1Element appender(Map<String, Log4j1Element> appenders, String key, String value, String original) {
+    /**
+     * The names with dots of the appenders the loggers refer to, longest first. PropertyConfigurator reads the options
+     * of an appender under the name a logger refers to it by, so {@code log4j.appender.system.out} declares the
+     * appender {@code system.out}.
+     */
+    private static List<String> dottedAppenderNames(java.util.Properties values) {
+        Set<String> names = new HashSet<>();
+        for (String key : values.stringPropertyNames()) {
+            if (ROOT_LOGGER.equals(key) || ROOT_CATEGORY.equals(key) || key.startsWith(LOGGER_PREFIX) || key.startsWith(CATEGORY_PREFIX)) {
+                String[] tokens = resolve(values.getProperty(key), values).split(",");
+                for (int i = 1; i < tokens.length; i++) {
+                    if (tokens[i].trim().contains(".")) {
+                        names.add(tokens[i].trim());
+                    }
+                }
+            }
+        }
+        List<String> longestFirst = new ArrayList<>(names);
+        longestFirst.sort(Comparator.comparingInt(String::length).reversed());
+        return longestFirst;
+    }
+
+    private static Log4j1Element appender(Map<String, Log4j1Element> appenders, String key, String value, String original,
+                                          List<String> dottedNames) {
         String rest = key.substring(APPENDER_PREFIX.length());
         int dot = rest.indexOf('.');
+        for (String dotted : dottedNames) {
+            if (rest.equals(dotted) || rest.startsWith(dotted + ".")) {
+                dot = rest.equals(dotted) ? -1 : dotted.length();
+                break;
+            }
+        }
         String name = dot < 0 ? rest : rest.substring(0, dot);
         Log4j1Element appender = appenders.get(name);
         if (appender == null || dot < 0 && appender.className == null) {

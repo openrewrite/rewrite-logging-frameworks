@@ -374,6 +374,17 @@ final class Log4j1ToLog4j2Mapper {
         return NDC_CONVERTER.matcher(s).replaceAll("%$1notEmpty{%x}");
     }
 
+    /**
+     * Escapes a brace after a converter that takes no options from PatternLayout, which prints the brace, where Log4j 2
+     * would read options from it, as in {@code %p{%F:%L}}. Only {@code %c}, {@code %C}, {@code %d} and {@code %X} take
+     * options in PatternLayout, while EnhancedPatternLayout reads them after any converter.
+     */
+    static String literalBraces(String pattern) {
+        return BRACE_AFTER_CONVERTER.matcher(pattern).replaceAll("$1\\\\{");
+    }
+
+    private static final Pattern BRACE_AFTER_CONVERTER = Pattern.compile("(?<!%)(%-?\\d*(?:\\.\\d+)?[FlLmMnprtx])\\{");
+
     private static final Pattern NDC_CONVERTER = Pattern.compile("(?<!%)%(-?\\d*(?:\\.\\d+)?)x(?![{\\w])");
 
     /**
@@ -510,10 +521,14 @@ final class Log4j1ToLog4j2Mapper {
         Component c;
         switch (className) {
             case "org.apache.log4j.PatternLayout":
-            case "org.apache.log4j.EnhancedPatternLayout":
-                c = new Component("PatternLayout", "layout")
-                        .attribute("pattern", conversionPattern(variables(layout.text("ConversionPattern") == null ? "%m%n" : layout.text("ConversionPattern"))));
+            case "org.apache.log4j.EnhancedPatternLayout": {
+                String pattern = layout.text("ConversionPattern") == null ? "%m%n" : layout.text("ConversionPattern");
+                if ("org.apache.log4j.PatternLayout".equals(className)) {
+                    pattern = literalBraces(pattern);
+                }
+                c = new Component("PatternLayout", "layout").attribute("pattern", conversionPattern(variables(pattern)));
                 break;
+            }
             case "org.apache.log4j.SimpleLayout":
                 c = new Component("PatternLayout", "layout").attribute("pattern", "%p - %m%n");
                 break;
