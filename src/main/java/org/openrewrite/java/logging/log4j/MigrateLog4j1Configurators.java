@@ -25,13 +25,14 @@ import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaSourceFile;
+import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.Statement;
 import org.openrewrite.java.tree.TypeUtils;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Objects;
+import java.util.StringJoiner;
 
 @EqualsAndHashCode(callSuper = false)
 @Value
@@ -62,8 +63,6 @@ public class MigrateLog4j1Configurators extends ScanningRecipe<Log4j1Configurati
 
     private static final MethodMatcher GET_LOGGER_REPOSITORY =
             new MethodMatcher("org.apache.log4j.LogManager getLoggerRepository()");
-
-    private static final MethodMatcher SYSTEM_PROPERTY = new MethodMatcher("java.lang.System getProperty(String, String)");
 
     private static final MethodMatcher BASIC_CONFIGURE = new MethodMatcher(BASIC_CONFIGURATOR + " configure()");
 
@@ -101,15 +100,7 @@ public class MigrateLog4j1Configurators extends ScanningRecipe<Log4j1Configurati
 
     @Override
     public TreeVisitor<?, ExecutionContext> getScanner(Log4j1ConfigurationFiles acc) {
-        return new TreeVisitor<Tree, ExecutionContext>() {
-            @Override
-            public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
-                if (tree instanceof SourceFile) {
-                    acc.scan((SourceFile) tree, ctx);
-                }
-                return tree;
-            }
-        };
+        return Log4j1ConfigurationFiles.scanner(acc, false);
     }
 
     @Override
@@ -124,13 +115,13 @@ public class MigrateLog4j1Configurators extends ScanningRecipe<Log4j1Configurati
                     public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                         J.MethodInvocation m = (J.MethodInvocation) super.visitMethodInvocation(method, ctx);
                         if (matchesAny(LOAD_FILE, m)) {
-                            return loadFile(m, m.getArguments().get(0), ctx);
+                            return loadFile(m, ctx);
                         }
                         if (matchesAny(DO_CONFIGURE, m)) {
                             if (m.getSelect() instanceof J.NewClass &&
                                 GET_LOGGER_REPOSITORY.matches(m.getArguments().get(1))) {
                                 maybeRemoveImport("org.apache.log4j.LogManager");
-                                return loadFile(m, m.getArguments().get(0), ctx);
+                                return loadFile(m, ctx);
                             }
                             report(m, "Only `new " + simpleName(m) + "().doConfigure(path, LogManager.getLoggerRepository())` " +
                                       "is converted; replace this call with Configurator.reconfigure by hand", ctx);
@@ -165,43 +156,26 @@ public class MigrateLog4j1Configurators extends ScanningRecipe<Log4j1Configurati
                         return b;
                     }
 
-                    private J loadFile(J.MethodInvocation m, Expression path, ExecutionContext ctx) {
-                        // A literal in System.getProperty("log4j.configuration", "log4j.properties") is only the
-                        // default, while the property names a Log4j 1 file at run time
-                        boolean fromProperty = new JavaIsoVisitor<AtomicBoolean>() {
-                            @Override
-                            public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, AtomicBoolean found) {
-                                if (SYSTEM_PROPERTY.matches(method)) {
-                                    found.set(true);
-                                }
-                                return super.visitMethodInvocation(method, found);
-                            }
-                        }.reduce(path, new AtomicBoolean(), getCursor()).get();
-                        if (fromProperty) {
+                    private J loadFile(J.MethodInvocation m, ExecutionContext ctx) {
+                        Expression path = m.getArguments().get(0);
+                        List<J.Literal> literals = Log4j1ConfigurationFiles.pathLiterals(path);
+                        if (literals == null) {
                             report(m, "The path comes from a system property, which may name a Log4j 1 configuration file " +
                                       "at run time; point it at a converted file and replace the call with " +
                                       "Configurator.reconfigure by hand", ctx);
                             return m;
                         }
                         // The call changes only together with the path, which has to name a converted file
-                        List<J.Literal> literals = new JavaIsoVisitor<List<J.Literal>>() {
-                            @Override
-                            public J.Literal visitLiteral(J.Literal literal, List<J.Literal> found) {
-                                if (literal.getValue() instanceof String) {
-                                    found.add(literal);
-                                }
-                                return literal;
-                            }
-                        }.reduce(path, new ArrayList<>(), getCursor());
                         List<J.Literal> renamed = new ArrayList<>();
                         for (J.Literal literal : literals) {
-                            Log4j1ConfigurationFiles.Reference reference = acc.reference((String) literal.getValue());
-                            if (reference == null) {
+                            String value = (String) Objects.requireNonNull(literal.getValue());
+                            if (!acc.namesLog4j1File(value)) {
                                 continue;
                             }
-                            if (reference.skipReason != null) {
+                            String skipReason = acc.skipReasonOfReference(value);
+                            if (skipReason != null) {
                                 report(m, "The configuration file is not converted, so the call is left unchanged. " +
-                                          reference.skipReason, ctx);
+                                          skipReason, ctx);
                                 return m;
                             }
                             renamed.add(literal);
@@ -269,15 +243,14 @@ public class MigrateLog4j1Configurators extends ScanningRecipe<Log4j1Configurati
     }
 
     private static String signature(J.MethodInvocation m) {
-        StringBuilder s = new StringBuilder(simpleName(m)).append('.').append(m.getSimpleName()).append('(');
+        StringJoiner parameters = new StringJoiner(", ", simpleName(m) + "." + m.getSimpleName() + "(", ")");
         if (m.getMethodType() != null) {
-            AtomicReference<String> separator = new AtomicReference<>("");
-            m.getMethodType().getParameterTypes().forEach(type -> {
+            for (JavaType type : m.getMethodType().getParameterTypes()) {
                 String name = type.toString();
-                s.append(separator.getAndSet(", ")).append(name.substring(name.lastIndexOf('.') + 1));
-            });
+                parameters.add(name.substring(name.lastIndexOf('.') + 1));
+            }
         }
-        return s.append(')').toString();
+        return parameters.toString();
     }
 
     private static String unsupportedReason(J.MethodInvocation m) {

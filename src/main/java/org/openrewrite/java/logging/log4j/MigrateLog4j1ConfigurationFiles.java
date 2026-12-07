@@ -55,15 +55,7 @@ public class MigrateLog4j1ConfigurationFiles extends ScanningRecipe<Log4j1Config
 
     @Override
     public TreeVisitor<?, ExecutionContext> getScanner(Log4j1ConfigurationFiles acc) {
-        return new TreeVisitor<Tree, ExecutionContext>() {
-            @Override
-            public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
-                if (tree instanceof SourceFile) {
-                    acc.scan((SourceFile) tree, ctx);
-                }
-                return tree;
-            }
-        };
+        return Log4j1ConfigurationFiles.scanner(acc, true);
     }
 
     @Override
