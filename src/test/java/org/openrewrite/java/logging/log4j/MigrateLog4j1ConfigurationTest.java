@@ -20,11 +20,9 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
-import org.openrewrite.java.logging.log4j.table.UnmigratedLog4j1Configuration;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.java.logging.log4j.Log4j2ConfigAssertions.loadsInLog4j2;
 import static org.openrewrite.properties.Assertions.properties;
@@ -287,95 +285,40 @@ class MigrateLog4j1ConfigurationTest implements RewriteTest {
         );
     }
 
+    @Test
+    void pathKnownOnlyAtRunTime() {
+        rewriteRun(
+          java(
+            """
+              import org.apache.log4j.PropertyConfigurator;
+
+              class Main {
+                  static void init(String path) {
+                      PropertyConfigurator.configure(path);
+                  }
+              }
+              """,
+            """
+              import org.apache.logging.log4j.core.config.Configurator;
+
+              import java.io.File;
+
+              class Main {
+                  static void init(String path) {
+                      Configurator.reconfigure(new File(path).toURI());
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
         @Test
-        void pathKnownOnlyAtRunTime() {
-            rewriteRun(
-              spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
-                new UnmigratedLog4j1Configuration.Row("Main.java", "PropertyConfigurator.configure(String)",
-                  "The path doesn't name a Log4j 1 configuration file of the repository; convert the file it loads and " +
-                  "replace the call with Configurator.reconfigure by hand"))),
-              java(
-                """
-                  import org.apache.log4j.PropertyConfigurator;
-
-                  class Main {
-                      static void init(String path) {
-                          PropertyConfigurator.configure(path);
-                      }
-                  }
-                  """
-              )
-            );
-        }
-
-        @Test
-        void pathFromSystemProperty() {
-            rewriteRun(
-              spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
-                new UnmigratedLog4j1Configuration.Row("Main.java", "PropertyConfigurator.configure(String)",
-                  "The path comes from a system property, which may name a Log4j 1 configuration file at run time; " +
-                  "point it at a converted file and replace the call with Configurator.reconfigure by hand"))),
-              java(
-                """
-                  import org.apache.log4j.PropertyConfigurator;
-
-                  class Main {
-                      static void init() {
-                          PropertyConfigurator.configure(System.getProperty("log4j.configuration", "log4j.properties"));
-                      }
-                  }
-                  """
-              ),
-              properties(
-                """
-                  log4j.rootLogger=INFO
-                  """,
-                """
-                  rootLogger.level = INFO
-                  """,
-                spec -> spec.path("log4j.properties")
-              )
-            );
-        }
-
-        @Test
-        void fileNotConverted() {
-            rewriteRun(
-              spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).contains(
-                new UnmigratedLog4j1Configuration.Row("Main.java", "PropertyConfigurator.configure(String)",
-                  "The configuration file is not converted, so the call is left unchanged. " +
-                  "conf/app.properties: The file holds other settings besides Log4j 1's, so it is not replaced"))),
-              java(
-                """
-                  import org.apache.log4j.PropertyConfigurator;
-
-                  class Main {
-                      static void init() {
-                          PropertyConfigurator.configure("conf/app.properties");
-                      }
-                  }
-                  """
-              ),
-              properties(
-                """
-                  app.name=demo
-                  log4j.rootLogger=INFO
-                  """,
-                spec -> spec.path("conf/app.properties")
-              )
-            );
-        }
-
-        @Test
         void configurationBuiltInCode() {
             rewriteRun(
-              spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
-                new UnmigratedLog4j1Configuration.Row("Main.java", "PropertyConfigurator.configure(Properties)",
-                  "Log4j 1 configuration built in code has no Log4j 2 equivalent; move it to a configuration file or " +
-                  "build a Log4j 2 configuration with ConfigurationBuilder"))),
               java(
                 """
                   import java.util.Properties;

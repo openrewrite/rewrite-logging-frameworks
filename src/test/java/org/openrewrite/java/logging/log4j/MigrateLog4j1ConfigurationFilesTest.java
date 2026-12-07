@@ -18,11 +18,9 @@ package org.openrewrite.java.logging.log4j;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
-import org.openrewrite.java.logging.log4j.table.UnmigratedLog4j1Configuration;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.openrewrite.java.logging.log4j.Log4j2ConfigAssertions.loadsInLog4j2;
 import static org.openrewrite.properties.Assertions.properties;
 import static org.openrewrite.xml.Assertions.xml;
@@ -278,18 +276,6 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
     @Test
     void unsupportedSettingsBecomeTodoComments() {
         rewriteRun(
-          spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactlyInAnyOrder(
-            new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j2.properties", "log4j.renderer.com.example.Order",
-              "Log4j 2 has no renderers; format the object in a Message or layout instead"),
-            new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j2.properties", "appender socket",
-              "The Log4j 1 appender org.apache.log4j.net.SocketAppender is not converted; configure its Log4j 2 counterpart by hand"),
-            new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j2.properties", "appender stdout layout",
-              "Log4j 2 Core has no equivalent of Log4j 1's XMLLayout; the appender uses Log4j 2's default layout until one is chosen"),
-            new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j2.properties", "appender stdout errorhandler",
-              "Log4j 2 has no counterpart of the errorhandler of org.apache.log4j.ConsoleAppender"),
-            new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j2.properties", "appender missing",
-              "A logger refers to the appender missing, which is not declared")
-          )),
           properties(
             """
               log4j.rootLogger=WARN, stdout, socket, missing
@@ -308,6 +294,7 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
             """
               # TODO Migrate to Log4j 2: Log4j 2 has no renderers; format the object in a Message or layout instead
               # log4j.renderer.com.example.Order=com.example.OrderRenderer
+              # TODO Migrate to Log4j 2: A logger refers to the appender missing, which is not declared
 
               # TODO Migrate to Log4j 2: Log4j 2 Core has no equivalent of Log4j 1's XMLLayout; the appender uses Log4j 2's default layout until one is chosen
               # log4j.appender.stdout.layout=org.apache.log4j.xml.XMLLayout
@@ -485,9 +472,6 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
     @Test
     void settingsLog4j2Rejects() {
         rewriteRun(
-          spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
-            new UnmigratedLog4j1Configuration.Row("log4j2.properties", "appender nofile",
-              "Log4j 1 never opens the appender nofile, which names no File"))),
           properties(
             """
               log4j.rootLogger=INFO, file, discard, nofile
@@ -743,9 +727,6 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
         @Test
         void fileWithOtherSettings() {
             rewriteRun(
-              spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
-                new UnmigratedLog4j1Configuration.Row("conf/app.properties", "app.properties",
-                  "The file holds other settings besides Log4j 1's, so it is not replaced"))),
               properties(
                 """
                   app.name=demo
@@ -760,9 +741,6 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
         @Test
         void log4j2ConfigurationExists() {
             rewriteRun(
-              spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
-                new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j.properties", "log4j.properties",
-                  "The directory already has the Log4j 2 configuration log4j2.xml"))),
               properties(
                 """
                   log4j.rootLogger=INFO, stdout
@@ -786,9 +764,6 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
         @Test
         void propertiesBesideXml() {
             rewriteRun(
-              spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
-                new UnmigratedLog4j1Configuration.Row("src/main/resources/log4j.properties", "log4j.properties",
-                  "Log4j 1 reads log4j.xml in its place, which is converted instead"))),
               properties(
                 """
                   log4j.rootLogger=INFO

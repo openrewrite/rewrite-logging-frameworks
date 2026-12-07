@@ -20,10 +20,10 @@ import org.openrewrite.java.logging.log4j.Log4j2Config.Component;
 import org.openrewrite.java.logging.log4j.Log4j2Config.Note;
 
 import java.util.*;
-import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 
 /**
@@ -63,10 +63,13 @@ final class Log4j1ToLog4j2Mapper {
     /**
      * Receives the setting and the reason for everything that is not converted.
      */
-    private final BiConsumer<String, String> issues;
+    /**
+     * The notes of the configuration as a whole, for what has no element of its own to carry a note.
+     */
+    private final List<Note> notes;
 
-    Log4j1ToLog4j2Mapper(BiConsumer<String, String> issues) {
-        this.issues = issues;
+    Log4j1ToLog4j2Mapper(List<Note> notes) {
+        this.notes = notes;
     }
 
     /**
@@ -99,13 +102,14 @@ final class Log4j1ToLog4j2Mapper {
             return variables(level);
         }
         if (level.contains("#")) {
-            issues.accept(setting, "The custom level " + level + " has no Log4j 2 equivalent; DEBUG is used in its place");
+            notes.add(new Note("The custom level " + level + " of " + setting + " has no Log4j 2 equivalent; DEBUG is used in its place",
+                    emptyList()));
             return "DEBUG";
         }
         String upper = level.toUpperCase(Locale.ROOT);
         if (!LEVELS.contains(upper)) {
             // Log4j 1 falls back to DEBUG for an unknown level
-            issues.accept(setting, "Log4j 1 read the unknown level " + level + " as DEBUG");
+            notes.add(new Note("Log4j 1 read the unknown level " + level + " of " + setting + " as DEBUG", emptyList()));
             return "DEBUG";
         }
         return upper;
@@ -149,7 +153,7 @@ final class Log4j1ToLog4j2Mapper {
                         .child(new Component("SizeBasedTriggeringPolicy", "size").attribute("size", variables(size))));
                 String maxBackupIndex = appender.get("MaxBackupIndex", "1");
                 if ("0".equals(maxBackupIndex)) {
-                    issues.accept(setting(appender, "MaxBackupIndex"),
+                    unsupported(appender, c, "MaxBackupIndex",
                             "Log4j 1 truncates the file without a backup, while Log4j 2 keeps at least one backup");
                     maxBackupIndex = "1";
                 }
@@ -208,8 +212,6 @@ final class Log4j1ToLog4j2Mapper {
                 String facility = appender.get("Facility", "USER");
                 c.attribute("facility", facility.contains("${") ? variables(facility) : facility.toUpperCase(Locale.ROOT));
                 if (appender.layout != null) {
-                    issues.accept("appender " + name + " layout",
-                            "Log4j 2's Syslog appender formats messages with its own syslog layout, so the Log4j 1 layout is left out");
                     c.notes.add(new Note("Log4j 2's Syslog appender formats messages with its own syslog layout, so this Log4j 1 layout is left out",
                             singletonList(appender.layout.original)));
                     appender.layout = null;
@@ -274,11 +276,10 @@ final class Log4j1ToLog4j2Mapper {
 
         for (Map.Entry<String, List<String>> child : appender.unsupportedChildren.entrySet()) {
             String reason = "Log4j 2 has no counterpart of the " + child.getKey() + " of " + className;
-            issues.accept("appender " + name + " " + child.getKey(), reason);
             c.notes.add(new Note(reason, child.getValue()));
         }
         for (Log4j1Element.Param param : appender.unusedParams()) {
-            unsupported(c, setting(appender, param.name), param.original,
+            unsupported(c, param.original,
                     "Log4j 2's " + c.type + " appender has no counterpart of the " + param.name + " option");
         }
         return c;
@@ -323,7 +324,6 @@ final class Log4j1ToLog4j2Mapper {
     }
 
     private Component unsupportedAppender(Log4j1Element appender, String reason) {
-        issues.accept("appender " + appender.name, reason);
         Component unsupported = new Component(null, Objects.requireNonNull(appender.name));
         unsupported.comments.addAll(appender.comments);
         unsupported.notes.add(new Note(reason, appender.originalLines));
@@ -526,13 +526,12 @@ final class Log4j1ToLog4j2Mapper {
                 String reason = "org.apache.log4j.xml.XMLLayout".equals(className) ?
                         "Log4j 2 Core has no equivalent of Log4j 1's XMLLayout; the appender uses Log4j 2's default layout until one is chosen" :
                         "The layout " + className + " is not converted; the appender uses Log4j 2's default layout until one is chosen";
-                issues.accept("appender " + appender.name + " layout", reason);
                 appenderComponent.notes.add(new Note(reason, originals(layout)));
                 return null;
             }
         }
         for (Log4j1Element.Param param : layout.unusedParams()) {
-            unsupported(appenderComponent, "appender " + appender.name + " layout." + param.name, param.original,
+            unsupported(appenderComponent, param.original,
                     "Log4j 2's " + c.type + " has no counterpart of the " + param.name + " option");
         }
         return c;
@@ -590,24 +589,22 @@ final class Log4j1ToLog4j2Mapper {
                 break;
             default: {
                 String reason = "The filter " + className + " is not converted; port it to Log4j 2 by hand";
-                issues.accept("appender " + appender.name + " filter", reason);
                 appenderComponent.notes.add(new Note(reason, originals(filter)));
                 return null;
             }
         }
         for (Log4j1Element.Param param : filter.unusedParams()) {
-            unsupported(appenderComponent, "appender " + appender.name + " filter." + param.name, param.original,
+            unsupported(appenderComponent, param.original,
                     "Log4j 2's " + c.type + " has no counterpart of the " + param.name + " option");
         }
         return c;
     }
 
     private void unsupported(Log4j1Element appender, Component c, String option, String reason) {
-        unsupported(c, setting(appender, option), Objects.requireNonNull(appender.param(option)).original, reason);
+        unsupported(c, Objects.requireNonNull(appender.param(option)).original, reason);
     }
 
-    private void unsupported(Component c, String setting, String original, String reason) {
-        issues.accept(setting, reason);
+    private static void unsupported(Component c, String original, String reason) {
         c.notes.add(new Note(reason, singletonList(original)));
     }
 

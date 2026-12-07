@@ -18,7 +18,6 @@ package org.openrewrite.java.logging.log4j;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
-import java.util.function.BiConsumer;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
@@ -186,7 +185,7 @@ final class Log4j2Config {
      * The properties format allows one filter per appender, without the {@code Filters} composite of the XML format.
      * An appender threshold moves to the level of the references to the appender, and further filters are left out.
      */
-    void fitPropertiesFormat(BiConsumer<String, String> issues) {
+    void fitPropertiesFormat() {
         for (Component appender : appenders) {
             for (int i = 0; i < appender.children.size(); i++) {
                 Component composite = appender.children.get(i);
@@ -213,7 +212,6 @@ final class Log4j2Config {
                 for (Component dropped : filters.subList(1, filters.size())) {
                     String reason = "The Log4j 2 properties format allows one filter per appender, so the " + dropped.type +
                                     " is left out; move the configuration to XML to keep it";
-                    issues.accept("appender " + appender.key + " filter", reason);
                     PropertiesWriter w = new PropertiesWriter(emptyMap());
                     w.component("appender." + appender.key + ".filter." + dropped.key, dropped);
                     appender.notes.add(new Note(reason, Arrays.asList(w.toString().split("\n"))));
@@ -573,6 +571,10 @@ final class Log4j2Config {
 
         void notes(int depth, List<Note> notes) {
             for (Note note : notes) {
+                if (note.original.isEmpty()) {
+                    line(depth, "<!-- " + sanitizeComment(TODO + note.reason) + " -->");
+                    continue;
+                }
                 line(depth, "<!-- " + sanitizeComment(TODO + note.reason));
                 for (String original : note.original) {
                     for (String l : original.trim().split("\r?\n")) {

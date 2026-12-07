@@ -30,14 +30,12 @@ import org.openrewrite.xml.tree.Xml;
 
 import java.nio.file.Path;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The Log4j 1.x configuration files of a repository, which of them are converted to Log4j 2.x, and the names they get.
- * Both {@link MigrateLog4j1ConfigurationFiles} and {@link MigrateLog4j1Configurators} scan for it, so a path in
- * code is rewritten exactly when the file it names is converted.
+ * The Log4j 1.x configuration files of a repository, which of them are converted to Log4j 2.x, the names they get,
+ * and how often code watches them with {@code configureAndWatch}.
  */
 final class Log4j1ConfigurationFiles {
 
@@ -47,51 +45,45 @@ final class Log4j1ConfigurationFiles {
             new MethodMatcher("org.apache.log4j.PropertyConfigurator configureAndWatch(String, ..)");
     private static final MethodMatcher CONFIGURE_AND_WATCH_XML =
             new MethodMatcher("org.apache.log4j.xml.DOMConfigurator configureAndWatch(String, ..)");
-    private static final MethodMatcher SYSTEM_PROPERTY = new MethodMatcher("java.lang.System getProperty(String, String)");
 
     private final Set<Path> paths = new HashSet<>();
 
     /**
-     * The Log4j 1 configuration files, and for each the reason it is not converted, if any.
+     * The Log4j 1 configuration files, other than files that hold other settings too.
      */
-    private final Map<Path, @Nullable String> log4j1Files = new LinkedHashMap<>();
+    private final Set<Path> log4j1Files = new HashSet<>();
 
     /**
      * The paths that {@code configureAndWatch} watches, with the delay in milliseconds.
      */
     private final Map<String, Long> watched = new HashMap<>();
 
-    /**
-     * Records the Log4j 1 configuration files, and with {@code watches} also the files that code watches with
-     * {@code configureAndWatch}.
-     */
-    static TreeVisitor<?, ExecutionContext> scanner(Log4j1ConfigurationFiles acc, boolean watches) {
+    static TreeVisitor<?, ExecutionContext> scanner(Log4j1ConfigurationFiles acc) {
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
                 if (tree instanceof SourceFile) {
-                    acc.scan((SourceFile) tree, watches, ctx);
+                    acc.scan((SourceFile) tree, ctx);
                 }
                 return tree;
             }
         };
     }
 
-    private void scan(SourceFile sourceFile, boolean watches, ExecutionContext ctx) {
+    private void scan(SourceFile sourceFile, ExecutionContext ctx) {
         Path path = sourceFile.getSourcePath();
         paths.add(path);
         if (sourceFile instanceof Properties.File) {
             Properties.File file = (Properties.File) sourceFile;
             boolean log4jName = isLog4jName(path);
-            if (Log4j1PropertiesReader.isLog4j1(file, log4jName)) {
-                log4j1Files.put(path, !log4jName && !Log4j1PropertiesReader.onlyLog4jKeys(file) ?
-                        "The file holds other settings besides Log4j 1's, so it is not replaced" : null);
+            if (Log4j1PropertiesReader.isLog4j1(file, log4jName) && (log4jName || Log4j1PropertiesReader.onlyLog4jKeys(file))) {
+                log4j1Files.add(path);
             }
         } else if (sourceFile instanceof Xml.Document) {
             if (Log4j1XmlReader.isLog4j1((Xml.Document) sourceFile)) {
-                log4j1Files.put(path, null);
+                log4j1Files.add(path);
             }
-        } else if (watches && sourceFile instanceof J.CompilationUnit &&
+        } else if (sourceFile instanceof J.CompilationUnit &&
                    (new UsesMethod<>(CONFIGURE_AND_WATCH_PROPERTIES).visit(sourceFile, ctx) != sourceFile ||
                     new UsesMethod<>(CONFIGURE_AND_WATCH_XML).visit(sourceFile, ctx) != sourceFile)) {
             new JavaIsoVisitor<ExecutionContext>() {
@@ -105,11 +97,8 @@ final class Log4j1ConfigurationFiles {
                                 delay = ((Number) Objects.requireNonNull(((J.Literal) arg).getValue())).longValue();
                             }
                         }
-                        List<J.Literal> literals = pathLiterals(method.getArguments().get(0));
-                        if (literals != null) {
-                            for (J.Literal literal : literals) {
-                                watched.put((String) Objects.requireNonNull(literal.getValue()), delay);
-                            }
+                        for (J.Literal literal : pathLiterals(method.getArguments().get(0))) {
+                            watched.put((String) Objects.requireNonNull(literal.getValue()), delay);
                         }
                     }
                     return super.visitMethodInvocation(method, ctx);
@@ -120,20 +109,10 @@ final class Log4j1ConfigurationFiles {
 
     /**
      * The string literals of a path in code, any of which may name a configuration file, as in
-     * {@code dir + "/log4j.properties"}. Returns {@code null} for a path read from a system property, whose literal is
-     * only the default, as in {@code System.getProperty("log4j.configuration", "log4j.properties")}.
+     * {@code dir + "/log4j.properties"}.
      */
-    static @Nullable List<J.Literal> pathLiterals(Expression path) {
-        AtomicBoolean fromProperty = new AtomicBoolean();
-        List<J.Literal> literals = new JavaIsoVisitor<List<J.Literal>>() {
-            @Override
-            public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, List<J.Literal> found) {
-                if (SYSTEM_PROPERTY.matches(method)) {
-                    fromProperty.set(true);
-                }
-                return super.visitMethodInvocation(method, found);
-            }
-
+    static List<J.Literal> pathLiterals(Expression path) {
+        return new JavaIsoVisitor<List<J.Literal>>() {
             @Override
             public J.Literal visitLiteral(J.Literal literal, List<J.Literal> found) {
                 if (literal.getValue() instanceof String) {
@@ -142,37 +121,27 @@ final class Log4j1ConfigurationFiles {
                 return literal;
             }
         }.reduce(path, new ArrayList<>());
-        return fromProperty.get() ? null : literals;
-    }
-
-    boolean isLog4j1(Path path) {
-        return log4j1Files.containsKey(path);
     }
 
     /**
-     * Why the Log4j 1 configuration file is not converted, or {@code null} when it is.
+     * Whether the file is a Log4j 1 configuration that is converted. It is not when the directory already has a Log4j 2
+     * configuration, or when it is a {@code log4j.properties} beside a {@code log4j.xml}, which Log4j 1 reads instead.
      */
-    @Nullable
-    String skipReason(Path path) {
-        String reason = log4j1Files.get(path);
-        if (reason != null) {
-            return reason;
+    boolean converts(Path path) {
+        if (!log4j1Files.contains(path)) {
+            return false;
         }
         Path parent = path.getParent();
-        String fileName = path.getFileName().toString();
         for (Path other : paths) {
             if (Objects.equals(other.getParent(), parent) && LOG4J2_CONFIG.matcher(other.getFileName().toString()).matches()) {
-                return "The directory already has the Log4j 2 configuration " + other.getFileName();
+                return false;
             }
         }
-        if ("log4j.properties".equals(fileName) && log4j1Files.containsKey(path.resolveSibling("log4j.xml"))) {
-            return "Log4j 1 reads log4j.xml in its place, which is converted instead";
+        if ("log4j.properties".equals(path.getFileName().toString()) && log4j1Files.contains(path.resolveSibling("log4j.xml"))) {
+            return false;
         }
         Path target = target(path);
-        if (!target.equals(path) && paths.contains(target)) {
-            return "The directory already has a " + target.getFileName();
-        }
-        return null;
+        return target.equals(path) || !paths.contains(target);
     }
 
     /**
@@ -203,32 +172,6 @@ final class Log4j1ConfigurationFiles {
         for (Map.Entry<String, Long> watch : watched.entrySet()) {
             if (matches(watch.getKey(), path)) {
                 return String.valueOf(Math.max(1, (watch.getValue() + 999) / 1000));
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Whether a path in code names a Log4j 1 configuration file, matched by its trailing path segments.
-     */
-    boolean namesLog4j1File(String literal) {
-        for (Path file : log4j1Files.keySet()) {
-            if (matches(literal, file)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Why a Log4j 1 configuration file a path in code names is not converted, with the file's path.
-     */
-    @Nullable
-    String skipReasonOfReference(String literal) {
-        for (Path file : log4j1Files.keySet()) {
-            String reason = matches(literal, file) ? skipReason(file) : null;
-            if (reason != null) {
-                return file + ": " + reason;
             }
         }
         return null;

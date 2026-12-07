@@ -25,7 +25,6 @@ import org.openrewrite.xml.tree.Misc;
 import org.openrewrite.xml.tree.Xml;
 
 import java.util.*;
-import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -67,9 +66,9 @@ final class Log4j1XmlReader {
         return false;
     }
 
-    static Log4j2Config read(Xml.Document document, BiConsumer<String, String> issues) {
-        Log4j1ToLog4j2Mapper mapper = new Log4j1ToLog4j2Mapper(issues);
+    static Log4j2Config read(Xml.Document document) {
         Log4j2Config config = new Log4j2Config();
+        Log4j1ToLog4j2Mapper mapper = new Log4j1ToLog4j2Mapper(config.notes);
         for (Misc misc : document.getProlog().getMisc()) {
             if (misc instanceof Xml.Comment) {
                 config.header.add(commentText(((Xml.Comment) misc).getText()));
@@ -89,10 +88,6 @@ final class Log4j1XmlReader {
             if (level != null) {
                 config.filters.add(new Component("ThresholdFilter", "threshold").attribute("level", level));
             }
-        }
-        String reset = attribute(root, "reset");
-        if (reset != null && !"false".equalsIgnoreCase(reset)) {
-            issues.accept("reset", "Log4j 2 has no counterpart of reset; every configuration replaces the previous one");
         }
 
         Map<String, Log4j1Element> appenders = new LinkedHashMap<>();
@@ -126,13 +121,13 @@ final class Log4j1XmlReader {
                     if ("false".equalsIgnoreCase(attribute(tag, "additivity"))) {
                         logger.additivity = "false";
                     }
-                    loggerChildren(tag, logger, false, mapper, issues, referenced);
+                    loggerChildren(tag, logger, false, mapper, referenced);
                     break;
                 }
                 case "root":
                     rootSeen = true;
                     config.root.comments.addAll(pending);
-                    loggerChildren(tag, config.root, true, mapper, issues, referenced);
+                    loggerChildren(tag, config.root, true, mapper, referenced);
                     break;
                 default: {
                     String reason;
@@ -148,7 +143,6 @@ final class Log4j1XmlReader {
                         default:
                             reason = "Log4j 2 has no counterpart of <" + tag.getName() + ">";
                     }
-                    issues.accept("<" + tag.getName() + ">", reason);
                     config.header.addAll(pending);
                     config.notes.add(new Note(reason, singletonList(print(tag))));
                 }
@@ -160,12 +154,11 @@ final class Log4j1XmlReader {
             config.root.comments.add("Log4j 1's default root logger");
         }
 
-        Log4j1PropertiesReader.convertAppenders(config, appenders, referenced, mapper, issues);
+        Log4j1PropertiesReader.convertAppenders(config, appenders, referenced, mapper);
         return config;
     }
 
-    private static void loggerChildren(Xml.Tag tag, LoggerConfig logger, boolean isRoot, Log4j1ToLog4j2Mapper mapper,
-                                       BiConsumer<String, String> issues, Set<String> referenced) {
+    private static void loggerChildren(Xml.Tag tag, LoggerConfig logger, boolean isRoot, Log4j1ToLog4j2Mapper mapper, Set<String> referenced) {
         String setting = isRoot ? "<root>" : "<logger name=\"" + logger.name + "\">";
         for (Xml.Tag child : tag.getChildren()) {
             switch (child.getName()) {
@@ -173,7 +166,6 @@ final class Log4j1XmlReader {
                 case "priority": {
                     String value = attribute(child, "value");
                     if (attribute(child, "class") != null && !attribute(child, "class").isEmpty()) {
-                        issues.accept(setting, "The custom level class " + attribute(child, "class") + " has no Log4j 2 equivalent");
                         logger.notes.add(new Note("Log4j 2 has no counterpart of the custom level class " + attribute(child, "class"),
                                 singletonList(print(child))));
                     } else if (value != null) {
@@ -194,7 +186,6 @@ final class Log4j1XmlReader {
                 }
                 default: {
                     String reason = "Log4j 2 has no counterpart of <" + child.getName() + "> in a logger";
-                    issues.accept(setting, reason);
                     logger.notes.add(new Note(reason, singletonList(print(child))));
                 }
             }

@@ -20,7 +20,6 @@ import lombok.Value;
 import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
 import org.openrewrite.internal.StringUtils;
-import org.openrewrite.java.logging.log4j.table.UnmigratedLog4j1Configuration;
 import org.openrewrite.properties.PropertiesParser;
 import org.openrewrite.properties.tree.Properties;
 import org.openrewrite.xml.XmlParser;
@@ -28,13 +27,11 @@ import org.openrewrite.xml.tree.Content;
 import org.openrewrite.xml.tree.Xml;
 
 import java.nio.file.Path;
-import java.util.function.BiConsumer;
 
 @EqualsAndHashCode(callSuper = false)
 @Value
 public class MigrateLog4j1ConfigurationFiles extends ScanningRecipe<Log4j1ConfigurationFiles> {
 
-    transient UnmigratedLog4j1Configuration unmigrated = new UnmigratedLog4j1Configuration(this);
 
     String displayName = "Convert Log4j 1.x configuration files to Log4j 2.x";
 
@@ -45,8 +42,7 @@ public class MigrateLog4j1ConfigurationFiles extends ScanningRecipe<Log4j1Config
                          "level, level range, string match and deny-all filters, appender thresholds, loggers, levels, additivity " +
                          "and `${...}` variables, following the mapping of Log4j's `log4j-1.2-api`. Only plugins of `log4j-core` " +
                          "are used, so the result does not need the `log4j-1.2-api` bridge. What has no Log4j 2.x equivalent is " +
-                         "kept in a `TODO` comment and listed in a data table. A file is left alone when Log4j 2.x configuration " +
-                         "already exists beside it.";
+                         "kept in a `TODO` comment. A file is left alone when Log4j 2.x configuration already exists beside it.";
 
     @Override
     public Log4j1ConfigurationFiles getInitialValue(ExecutionContext ctx) {
@@ -55,7 +51,7 @@ public class MigrateLog4j1ConfigurationFiles extends ScanningRecipe<Log4j1Config
 
     @Override
     public TreeVisitor<?, ExecutionContext> getScanner(Log4j1ConfigurationFiles acc) {
-        return Log4j1ConfigurationFiles.scanner(acc, true);
+        return Log4j1ConfigurationFiles.scanner(acc);
     }
 
     @Override
@@ -63,23 +59,16 @@ public class MigrateLog4j1ConfigurationFiles extends ScanningRecipe<Log4j1Config
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
             public @Nullable Tree visit(@Nullable Tree tree, ExecutionContext ctx) {
-                if (!(tree instanceof SourceFile) || !acc.isLog4j1(((SourceFile) tree).getSourcePath())) {
+                if (!(tree instanceof SourceFile) || !acc.converts(((SourceFile) tree).getSourcePath())) {
                     return tree;
                 }
                 SourceFile sourceFile = (SourceFile) tree;
                 Path path = sourceFile.getSourcePath();
-                String skipReason = acc.skipReason(path);
-                if (skipReason != null) {
-                    unmigrated.insertRow(ctx, new UnmigratedLog4j1Configuration.Row(path.toString(), path.getFileName().toString(), skipReason));
-                    return tree;
-                }
                 Path target = Log4j1ConfigurationFiles.target(path);
-                BiConsumer<String, String> issues = (setting, reason) ->
-                        unmigrated.insertRow(ctx, new UnmigratedLog4j1Configuration.Row(target.toString(), setting, reason));
                 if (sourceFile instanceof Properties.File) {
                     Properties.File file = (Properties.File) sourceFile;
-                    Log4j2Config config = Log4j1PropertiesReader.read(file, issues);
-                    config.fitPropertiesFormat(issues);
+                    Log4j2Config config = Log4j1PropertiesReader.read(file);
+                    config.fitPropertiesFormat();
                     config.monitorInterval = acc.monitorInterval(path);
                     return PropertiesParser.builder().build()
                             .parse(ctx, endLikeOriginal(file, config.toProperties()))
@@ -88,7 +77,7 @@ public class MigrateLog4j1ConfigurationFiles extends ScanningRecipe<Log4j1Config
                             .orElse(file);
                 }
                 Xml.Document document = (Xml.Document) sourceFile;
-                Log4j2Config config = Log4j1XmlReader.read(document, issues);
+                Log4j2Config config = Log4j1XmlReader.read(document);
                 config.monitorInterval = acc.monitorInterval(path);
                 String converted = endLikeOriginal(document, config.toXml(prolog(document), indent(document)));
                 return XmlParser.builder().build()

@@ -26,8 +26,8 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.util.*;
-import java.util.function.BiConsumer;
 
+import static java.util.Collections.emptyList;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
 
@@ -76,15 +76,15 @@ final class Log4j1PropertiesReader {
         return true;
     }
 
-    static Log4j2Config read(Properties.File file, BiConsumer<String, String> issues) {
+    static Log4j2Config read(Properties.File file) {
         java.util.Properties values = new java.util.Properties();
         try {
             values.load(new StringReader(file.printAll()));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        Log4j1ToLog4j2Mapper mapper = new Log4j1ToLog4j2Mapper(issues);
         Log4j2Config config = new Log4j2Config();
+        Log4j1ToLog4j2Mapper mapper = new Log4j1ToLog4j2Mapper(config.notes);
 
         Map<String, Log4j1Element> appenders = new LinkedHashMap<>();
         Map<String, List<String>> loggerComments = new HashMap<>();
@@ -138,7 +138,6 @@ final class Log4j1PropertiesReader {
                 String reason = key.startsWith("log4j.renderer.") || key.startsWith("log4j.throwableRenderer") ?
                         NO_RENDERERS :
                         "Log4j 2 has no counterpart of " + key;
-                issues.accept(key, reason);
                 config.header.addAll(pending);
                 config.notes.add(new Note(reason, singletonList(original)));
             } else {
@@ -179,7 +178,7 @@ final class Log4j1PropertiesReader {
             }
         }
 
-        convertAppenders(config, appenders, referenced, mapper, issues);
+        convertAppenders(config, appenders, referenced, mapper);
         return config;
     }
 
@@ -197,7 +196,7 @@ final class Log4j1PropertiesReader {
      * appender it declares, so the others are written out commented.
      */
     static void convertAppenders(Log4j2Config config, Map<String, Log4j1Element> appenders, Set<String> referenced,
-                                 Log4j1ToLog4j2Mapper mapper, BiConsumer<String, String> issues) {
+                                 Log4j1ToLog4j2Mapper mapper) {
         if (config.root.level == null && config.root.levelAndRefs == null) {
             // Log4j 1's root logger is at DEBUG unless set otherwise, Log4j 2's at ERROR
             config.root.level = "DEBUG";
@@ -214,7 +213,7 @@ final class Log4j1PropertiesReader {
         Set<String> dropped = new HashSet<>();
         for (String name : used) {
             if (!appenders.containsKey(name)) {
-                issues.accept("appender " + name, "A logger refers to the appender " + name + ", which is not declared");
+                config.notes.add(new Note("A logger refers to the appender " + name + ", which is not declared", emptyList()));
                 dropped.add(name);
             }
         }
@@ -242,7 +241,6 @@ final class Log4j1PropertiesReader {
                 Component c = config.appenders.get(i);
                 if ("Async".equals(c.type) && c.children.stream().noneMatch(child -> "AppenderRef".equals(child.type))) {
                     String reason = "The AsyncAppender " + c.key + " passes events to no appender that Log4j 2 has";
-                    issues.accept("appender " + c.key, reason);
                     Component unsupported = new Component(null, c.key);
                     unsupported.comments.addAll(c.comments);
                     unsupported.notes.add(new Note(reason, appenders.get(c.key).originalLines));
