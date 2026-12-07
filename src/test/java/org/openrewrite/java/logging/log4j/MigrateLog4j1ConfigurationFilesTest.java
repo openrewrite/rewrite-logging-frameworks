@@ -639,7 +639,7 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
     }
 
     @Nested
-    class LeftAlone {
+    class NoChange {
 
         @Test
         void notALog4j1Configuration() {

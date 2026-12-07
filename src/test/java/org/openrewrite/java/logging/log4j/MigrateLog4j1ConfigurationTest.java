@@ -30,11 +30,11 @@ import static org.openrewrite.java.logging.log4j.Log4j2ConfigAssertions.loadsInL
 import static org.openrewrite.properties.Assertions.properties;
 import static org.openrewrite.xml.Assertions.xml;
 
-class MigrateLog4j1ConfiguratorsTest implements RewriteTest {
+class MigrateLog4j1ConfigurationTest implements RewriteTest {
 
     @Override
     public void defaults(RecipeSpec spec) {
-        spec.recipes(new MigrateLog4j1ConfigurationFiles(), new MigrateLog4j1Configurators())
+        spec.recipeFromResources("org.openrewrite.java.logging.log4j.MigrateLog4j1Configuration")
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-1"))
           .afterParser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
             "log4j-1", "log4j-api-2.+", "log4j-core-2.+"));
@@ -245,7 +245,7 @@ class MigrateLog4j1ConfiguratorsTest implements RewriteTest {
     }
 
     @Nested
-    class LeftUnchanged {
+    class NoChange {
 
         @Test
         void pathKnownOnlyAtRunTime() {
