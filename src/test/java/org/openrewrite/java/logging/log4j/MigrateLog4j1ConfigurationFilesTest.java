@@ -633,6 +633,38 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
     }
 
     @Test
+    void percentInFileName() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, file
+              log4j.appender.file=org.apache.log4j.RollingFileAppender
+              log4j.appender.file.File=${java.io.tmpdir}/%HOME%/server.log
+              log4j.appender.file.layout=org.apache.log4j.SimpleLayout
+              """,
+            """
+              appender.file.type = RollingFile
+              appender.file.name = file
+              appender.file.fileName = ${sys:java.io.tmpdir}/%HOME%/server.log
+              appender.file.filePattern = ${sys:java.io.tmpdir}/%%HOME%%/server.log.%i
+              appender.file.policies.type = Policies
+              appender.file.policies.size.type = SizeBasedTriggeringPolicy
+              appender.file.policies.size.size = 10 MB
+              appender.file.strategy.type = DefaultRolloverStrategy
+              appender.file.strategy.max = 1
+              appender.file.strategy.fileIndex = min
+              appender.file.layout.type = PatternLayout
+              appender.file.layout.pattern = %p - %m%n
+
+              rootLogger.level = INFO
+              rootLogger.appenderRef.file.ref = file
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
     void settingsLog4j2Rejects() {
         rewriteRun(
           properties(

@@ -144,7 +144,7 @@ final class Log4j1ToLog4j2Mapper {
             case "org.apache.log4j.RollingFileAppender": {
                 c = new Component("RollingFile", name).attribute("name", name);
                 String fileName = fileAttributes(appender, c);
-                c.attributes.put("filePattern", fileName + ".%i");
+                c.attributes.put("filePattern", literalInPattern(fileName) + ".%i");
                 // A size in bytes, which Log4j 1 also takes as MaximumFileSize
                 String maxFileSize = appender.get("MaxFileSize");
                 String maximumFileSize = appender.get("MaximumFileSize");
@@ -171,7 +171,7 @@ final class Log4j1ToLog4j2Mapper {
                                                             "'.'yyyy-MM-dd until the pattern the variable holds is written in by hand");
                     datePattern = "'.'yyyy-MM-dd";
                 }
-                c.attributes.put("filePattern", fileName + filePatternDate(datePattern));
+                c.attributes.put("filePattern", literalInPattern(fileName) + filePatternDate(datePattern));
                 c.child(new Component("Policies", "policies")
                         .child(new Component("TimeBasedTriggeringPolicy", "time").attribute("modulate", "true")));
                 break;
@@ -425,6 +425,14 @@ final class Log4j1ToLog4j2Mapper {
      * Log4j 2 file pattern, such as {@code .%d{yyyy-MM-dd}}. Quoted text and punctuation before the first and after
      * the last date field move outside the {@code %d} converter.
      */
+    /**
+     * The file name as literal text of a {@code filePattern}, in which {@code %} starts a converter, as in a file name
+     * such as {@code %HOME%/logs/app.log} that Log4j 1 reads as written.
+     */
+    private static String literalInPattern(String fileName) {
+        return fileName.replace("%", "%%");
+    }
+
     static String filePatternDate(String datePattern) {
         // Split into literal text and runs of SimpleDateFormat letters
         List<String[]> tokens = new ArrayList<>(); // {kind, source, literal}
