@@ -118,9 +118,8 @@ final class Log4j1XmlReader {
                     }
                     LoggerConfig logger = config.logger(Log4j1ToLog4j2Mapper.variables(name));
                     logger.comments.addAll(pending);
-                    if ("false".equalsIgnoreCase(attribute(tag, "additivity"))) {
-                        logger.additivity = "false";
-                    }
+                    // A logger declared again is configured again, as DOMConfigurator does
+                    logger.additivity = "false".equalsIgnoreCase(attribute(tag, "additivity")) ? "false" : null;
                     loggerChildren(tag, logger, false, mapper, referenced);
                     break;
                 }
@@ -160,8 +159,17 @@ final class Log4j1XmlReader {
 
     private static void loggerChildren(Xml.Tag tag, LoggerConfig logger, boolean isRoot, Log4j1ToLog4j2Mapper mapper, Set<String> referenced) {
         String setting = isRoot ? "<root>" : "<logger name=\"" + logger.name + "\">";
+        // DOMConfigurator removes the logger's appenders before it reads the element
+        logger.appenderRefs.clear();
         for (Xml.Tag child : tag.getChildren()) {
-            switch (child.getName()) {
+            String paramName = "param".equals(child.getName()) ? attribute(child, "name") : null;
+            if (paramName != null && "additivity".equalsIgnoreCase(paramName) && !isRoot) {
+                // DOMConfigurator sets a <param> as a bean property of the logger
+                logger.additivity = "false".equalsIgnoreCase(attribute(child, "value")) ? "false" : null;
+                continue;
+            }
+            boolean levelParam = paramName != null && ("level".equalsIgnoreCase(paramName) || "priority".equalsIgnoreCase(paramName));
+            switch (levelParam ? "level" : child.getName()) {
                 case "level":
                 case "priority": {
                     String value = attribute(child, "value");

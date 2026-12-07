@@ -581,6 +581,58 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
     }
 
     @Test
+    void loggerDeclaredAgainAndLevelParam() {
+        rewriteRun(
+          xml(
+            """
+              <log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/">
+                  <appender name="debug" class="org.apache.log4j.ConsoleAppender">
+                      <layout class="org.apache.log4j.SimpleLayout"/>
+                  </appender>
+                  <appender name="info" class="org.apache.log4j.ConsoleAppender">
+                      <layout class="org.apache.log4j.SimpleLayout"/>
+                  </appender>
+                  <logger name="com.example" additivity="false">
+                      <level value="DEBUG"/>
+                      <appender-ref ref="debug"/>
+                  </logger>
+                  <logger name="com.example">
+                      <level value="INFO"/>
+                      <appender-ref ref="info"/>
+                  </logger>
+                  <root>
+                      <param name="level" value="WARN"/>
+                      <appender-ref ref="info"/>
+                  </root>
+              </log4j:configuration>
+              """,
+            """
+              <?xml version="1.0" encoding="UTF-8"?>
+              <Configuration>
+                  <Appenders>
+                      <Console name="debug">
+                          <PatternLayout pattern="%p - %m%n"/>
+                      </Console>
+                      <Console name="info">
+                          <PatternLayout pattern="%p - %m%n"/>
+                      </Console>
+                  </Appenders>
+                  <Loggers>
+                      <Logger name="com.example" level="INFO">
+                          <AppenderRef ref="info"/>
+                      </Logger>
+                      <Root level="WARN">
+                          <AppenderRef ref="info"/>
+                      </Root>
+                  </Loggers>
+              </Configuration>
+              """,
+            spec -> spec.path("src/main/resources/log4j.xml").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
     void settingsLog4j2Rejects() {
         rewriteRun(
           properties(
