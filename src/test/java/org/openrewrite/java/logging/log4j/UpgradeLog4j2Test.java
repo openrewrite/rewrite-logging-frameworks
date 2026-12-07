@@ -245,6 +245,130 @@ class UpgradeLog4j2Test implements RewriteTest {
         );
     }
 
+    @Test
+    void log4j1CodeOnTransitiveLog4j1() {
+        rewriteRun(
+          spec -> log4j1Parser(spec),
+          mavenProject("project",
+            srcMainJava(log4j1Logger("Library")),
+            // Declares no Log4j 1.x, but its code compiles against the Log4j 1.x that ZooKeeper 3.4 brings in
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.apache.zookeeper</groupId>
+                            <artifactId>zookeeper</artifactId>
+                            <version>3.4.14</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """,
+              spec -> spec.after(pom -> assertThat(pom)
+                .contains("<artifactId>log4j-api</artifactId>")
+                .contains("<artifactId>zookeeper</artifactId>")
+                .actual())
+            )
+          )
+        );
+    }
+
+    @Test
+    void log4j1CodeOnLog4jOverSlf4j() {
+        rewriteRun(
+          spec -> log4j1Parser(spec),
+          mavenProject("project",
+            srcMainJava(
+              // Its Log4j 1.x API calls go to SLF4J, so moving them to Log4j 2.x would change the logging backend
+              //language=java
+              java(
+                """
+                  import org.apache.log4j.Logger;
+
+                  class Library {
+                      Logger logger = Logger.getLogger(Library.class);
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.apache.zookeeper</groupId>
+                            <artifactId>zookeeper</artifactId>
+                            <version>3.4.14</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.slf4j</groupId>
+                            <artifactId>log4j-over-slf4j</artifactId>
+                            <version>1.7.36</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
+    @Test
+    void repositoryDeclaringLog4j1ApiClasses() {
+        rewriteRun(
+          spec -> log4j1Parser(spec),
+          mavenProject("project",
+            srcMainJava(
+              // A Log4j 1.x implementation or bridge, such as Log4j 2.x's own `log4j-1.2-api`
+              //language=java
+              java(
+                """
+                  package org.apache.log4j;
+
+                  public class Bridge {
+                  }
+                  """
+              ),
+              //language=java
+              java(
+                """
+                  import org.apache.log4j.Logger;
+
+                  class Library {
+                      Logger logger = Logger.getLogger(Library.class);
+                  }
+                  """
+              )
+            ),
+            //language=xml
+            pomXml(
+              """
+                <project>
+                    <groupId>com.mycompany.app</groupId>
+                    <artifactId>my-app</artifactId>
+                    <version>1</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>log4j</groupId>
+                            <artifactId>log4j</artifactId>
+                            <version>1.2.17</version>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """
+            )
+          )
+        );
+    }
+
     private static RecipeSpec log4j1Parser(RecipeSpec spec) {
         return spec
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-1"))
