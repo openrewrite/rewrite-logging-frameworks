@@ -116,7 +116,7 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
               <!DOCTYPE log4j:configuration SYSTEM "log4j.dtd">
               <log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/" threshold="debug">
                   <appender name="console" class="org.apache.log4j.ConsoleAppender">
-                      <param name="Target" value="System.err"/>
+                      <param name="Target" value="system.err"/>
                       <layout class="org.apache.log4j.PatternLayout">
                           <param name="ConversionPattern" value="%d{ISO8601} %-5p [%c] %m%n"/>
                       </layout>

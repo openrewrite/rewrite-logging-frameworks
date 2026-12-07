@@ -122,9 +122,9 @@ final class Log4j1ToLog4j2Mapper {
             case "org.apache.log4j.ConsoleAppender":
                 c = new Component("Console", name).attribute("name", name);
                 String target = appender.get("Target");
-                if ("System.err".equals(target)) {
+                if ("System.err".equalsIgnoreCase(target)) {
                     c.attribute("target", "SYSTEM_ERR");
-                } else if (target != null && !"System.out".equals(target)) {
+                } else if (target != null && !"System.out".equalsIgnoreCase(target)) {
                     unsupported(appender, c, "Target", "Log4j 1 writes to System.out for the unknown target " + target);
                 }
                 c.attribute("follow", variablesOrNull(appender.get("Follow")));
@@ -275,6 +275,19 @@ final class Log4j1ToLog4j2Mapper {
                     "Log4j 2's " + c.type + " appender has no counterpart of the " + param.name + " option");
         }
         return c;
+    }
+
+    /**
+     * As Log4j 1's {@code OptionConverter.toBoolean}, which takes the default for any value other than true or false.
+     */
+    private static boolean toBoolean(@Nullable String value, boolean defaultValue) {
+        if ("true".equalsIgnoreCase(value)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(value)) {
+            return false;
+        }
+        return defaultValue;
     }
 
     private Component unsupportedAppender(Log4j1Element appender, String reason) {
@@ -439,14 +452,14 @@ final class Log4j1ToLog4j2Mapper {
                     }
                     pattern.append(' ');
                 }
-                if (Boolean.parseBoolean(layout.get("ThreadPrinting", "true"))) {
+                if (toBoolean(layout.get("ThreadPrinting"), true)) {
                     pattern.append("[%t] ");
                 }
                 pattern.append("%p ");
-                if (Boolean.parseBoolean(layout.get("CategoryPrefixing", "true"))) {
+                if (toBoolean(layout.get("CategoryPrefixing"), true)) {
                     pattern.append("%c ");
                 }
-                if (Boolean.parseBoolean(layout.get("ContextPrinting", "true"))) {
+                if (toBoolean(layout.get("ContextPrinting"), true)) {
                     pattern.append("%notEmpty{%x }");
                 }
                 pattern.append("- %m%n");
@@ -489,7 +502,7 @@ final class Log4j1ToLog4j2Mapper {
                 // Log4j 2 orders levels the other way round, so LevelMax becomes minLevel (LOG4J2-2315)
                 String levelMin = filter.get("LevelMin");
                 String levelMax = filter.get("LevelMax");
-                boolean acceptOnMatch = Boolean.parseBoolean(filter.get("AcceptOnMatch", "false"));
+                boolean acceptOnMatch = toBoolean(filter.get("AcceptOnMatch"), false);
                 c = new Component("LevelRangeFilter", key)
                         .attribute("minLevel", levelMax == null ? null : level(levelMax, "appender " + appender.name + " filter"))
                         .attribute("maxLevel", levelMin == null ? null : level(levelMin, "appender " + appender.name + " filter"))
@@ -499,7 +512,7 @@ final class Log4j1ToLog4j2Mapper {
             }
             case "org.apache.log4j.varia.LevelMatchFilter": {
                 String level = filter.get("LevelToMatch");
-                boolean acceptOnMatch = Boolean.parseBoolean(filter.get("AcceptOnMatch", "true"));
+                boolean acceptOnMatch = toBoolean(filter.get("AcceptOnMatch"), true);
                 c = new Component("LevelMatchFilter", key)
                         .attribute("level", level == null ? "ERROR" : level(level, "appender " + appender.name + " filter"))
                         .attribute("onMatch", acceptOnMatch ? "ACCEPT" : "DENY")
@@ -512,7 +525,7 @@ final class Log4j1ToLog4j2Mapper {
                     // Log4j 1 lets every event through such a filter
                     return null;
                 }
-                boolean acceptOnMatch = Boolean.parseBoolean(filter.get("AcceptOnMatch", "true"));
+                boolean acceptOnMatch = toBoolean(filter.get("AcceptOnMatch"), true);
                 c = new Component("StringMatchFilter", key)
                         .attribute("text", variables(text))
                         .attribute("onMatch", acceptOnMatch ? "ACCEPT" : "DENY")
