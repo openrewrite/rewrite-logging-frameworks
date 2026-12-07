@@ -67,6 +67,7 @@ tags:
   - logging
   - log4j
 recipeList:
+  - org.openrewrite.java.logging.log4j.MigrateLog4j1BridgeCodeToLog4j2Api
   - org.openrewrite.java.logging.ArgumentArrayToVarargs
   - org.openrewrite.java.logging.log4j.LoggingExceptionConcatenationRecipe
   - org.openrewrite.java.logging.log4j.ParameterizedLogging
@@ -77,6 +78,39 @@ recipeList:
         - debug
   - org.openrewrite.java.logging.CatchBlockLogLevel
   - org.openrewrite.java.logging.ChangeLoggersToPrivate
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.MigrateLog4j1BridgeCodeToLog4j2Api
+displayName: Migrate code on the Log4j 1.x bridge to the Log4j 2.x API
+description: >-
+  Migrates the Java code that uses the Log4j 1.x API through Log4j 2.x's `log4j-1.2-api` bridge to the Log4j 2.x API.
+  The Log4j 2.x migration guide says the bridge is not meant as a long-term solution.
+  Only runs in modules that get `log4j-1.2-api` and no other Log4j 1.x API, such as Log4j 1.x itself. Leaves the
+  `log4j-1.2-api` dependency in place, since libraries and Log4j 1.x configuration files may still need it.
+tags:
+  - logging
+  - log4j
+preconditions:
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.apache.logging.log4j
+      artifactIdPattern: log4j-1.2-api
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: log4j
+      artifactIdPattern: log4j
+      invertMarking: true
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: ch.qos.reload4j
+      artifactIdPattern: reload4j
+      invertMarking: true
+  - org.openrewrite.java.dependencies.search.ModuleHasDependency:
+      groupIdPattern: org.slf4j
+      artifactIdPattern: log4j-over-slf4j
+      invertMarking: true
+recipeList:
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: lombok.extern.log4j.Log4j
+      newFullyQualifiedTypeName: lombok.extern.log4j.Log4j2
+  - org.openrewrite.java.logging.log4j.MigrateLog4j1CodeToLog4j2Api
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.logging.log4j.Log4j1ToLog4j2
