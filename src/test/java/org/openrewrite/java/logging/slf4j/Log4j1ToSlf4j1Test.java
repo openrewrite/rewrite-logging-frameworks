@@ -382,4 +382,73 @@ class Log4j1ToSlf4j1Test implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void loggerAndMdcOnLog4jOverSlf4j() {
+        rewriteRun(
+          mavenProject("project",
+            srcMainJava(
+              //language=java
+              java(
+                """
+                  import org.apache.log4j.Logger;
+                  import org.apache.log4j.MDC;
+
+                  class Test {
+                      Logger logger = Logger.getLogger(Test.class);
+
+                      void method(String user) {
+                          MDC.put("user", user);
+                          logger.info("Hello " + user);
+                      }
+                  }
+                  """,
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  import org.slf4j.MDC;
+
+                  class Test {
+                      Logger logger = LoggerFactory.getLogger(Test.class);
+
+                      void method(String user) {
+                          MDC.put("user", user);
+                          logger.info("Hello {}", user);
+                      }
+                  }
+                  """
+              )
+            ),
+            log4jOverSlf4jPom()
+          )
+        );
+    }
+
+    //language=xml
+    private static final String LOG4J_OVER_SLF4J_POM = """
+      <project>
+          <groupId>com.mycompany.app</groupId>
+          <artifactId>my-app</artifactId>
+          <version>1</version>
+          <dependencies>
+              <dependency>
+                  <groupId>org.slf4j</groupId>
+                  <artifactId>log4j-over-slf4j</artifactId>
+                  <version>1.7.36</version>
+              </dependency>
+          </dependencies>
+      </project>
+      """;
+
+    /**
+     * `Log4j1ToSlf4j1` adds `slf4j-api` wherever Java code uses Log4j 1.x, and adds no Log4j 2.x dependency here.
+     */
+    private static SourceSpecs log4jOverSlf4jPom() {
+        return pomXml(LOG4J_OVER_SLF4J_POM,
+          spec -> spec.after(pom -> assertThat(pom)
+            .contains("<artifactId>log4j-over-slf4j</artifactId>", "<artifactId>slf4j-api</artifactId>")
+            .doesNotContain("org.apache.logging.log4j")
+            .actual())
+        );
+    }
 }

@@ -112,6 +112,58 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: lombok.extern.log4j.Log4j
       newFullyQualifiedTypeName: lombok.extern.log4j.Log4j2
+  - org.openrewrite.java.logging.log4j.MigrateLog4j1CodeToLog4j2Api
+  - org.openrewrite.java.logging.log4j.ParameterizedLogging
+  - org.openrewrite.java.dependencies.AddDependency:
+      groupId: org.apache.logging.log4j
+      artifactId: log4j-api
+      version: 2.x
+      onlyIfUsing: org.apache.log4j.*
+  - org.openrewrite.java.dependencies.AddDependency:
+      groupId: org.apache.logging.log4j
+      artifactId: log4j-core
+      version: 2.x
+      onlyIfUsing: org.apache.log4j.*
+  - org.openrewrite.java.dependencies.RemoveDependency:
+      groupId: log4j
+      artifactId: log4j
+  - org.openrewrite.java.dependencies.RemoveDependency:
+      groupId: ch.qos.reload4j
+      artifactId: reload4j
+  - org.openrewrite.java.dependencies.AddDependency:
+      groupId: org.apache.logging.log4j
+      artifactId: log4j-api
+      version: 2.x
+      onlyIfUsing: org.apache.logging.log4j.*
+  - org.openrewrite.java.dependencies.AddDependency:
+      groupId: org.apache.logging.log4j
+      artifactId: log4j-core
+      version: 2.x
+      onlyIfUsing: org.apache.logging.log4j.*
+  - org.openrewrite.java.dependencies.ChangeDependency:
+      oldGroupId: org.slf4j
+      oldArtifactId: slf4j-log4j12
+      newGroupId: org.apache.logging.log4j
+      newArtifactId: log4j-slf4j-impl
+      newVersion: 2.x
+  - org.openrewrite.java.dependencies.ChangeDependency:
+      oldGroupId: org.slf4j
+      oldArtifactId: slf4j-reload4j
+      newGroupId: org.apache.logging.log4j
+      newArtifactId: log4j-slf4j-impl
+      newVersion: 2.x
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.MigrateLog4j1CodeToLog4j2Api
+displayName: Migrate Log4j 1.x code to the Log4j 2.x API
+description: |-
+  Migrates the Java code that uses the Log4j 1.x API to the Log4j 2.x API. Changes no dependencies, so the Log4j 2.x
+  API has to be on the classpath already. To migrate a project with its dependencies, use
+  `org.openrewrite.java.logging.log4j.UpgradeLog4j2`.
+tags:
+  - logging
+  - log4j
+recipeList:
   - org.openrewrite.java.logging.log4j.RemoveUnusedLog4j1Imports
   - org.openrewrite.java.ChangeMethodTargetToStatic:
       methodPattern: org.apache.log4j.Logger getLogger(..)
@@ -177,46 +229,6 @@ recipeList:
   - org.openrewrite.java.ChangePackage:
       oldPackageName: org.apache.log4j
       newPackageName: org.apache.logging.log4j
-  - org.openrewrite.java.logging.log4j.ParameterizedLogging
-  - org.openrewrite.java.dependencies.AddDependency:
-      groupId: org.apache.logging.log4j
-      artifactId: log4j-api
-      version: 2.x
-      onlyIfUsing: org.apache.log4j.*
-  - org.openrewrite.java.dependencies.AddDependency:
-      groupId: org.apache.logging.log4j
-      artifactId: log4j-core
-      version: 2.x
-      onlyIfUsing: org.apache.log4j.*
-  - org.openrewrite.java.dependencies.RemoveDependency:
-      groupId: log4j
-      artifactId: log4j
-  - org.openrewrite.java.dependencies.RemoveDependency:
-      groupId: ch.qos.reload4j
-      artifactId: reload4j
-  - org.openrewrite.java.dependencies.AddDependency:
-      groupId: org.apache.logging.log4j
-      artifactId: log4j-api
-      version: 2.x
-      onlyIfUsing: org.apache.logging.log4j.*
-  - org.openrewrite.java.dependencies.AddDependency:
-      groupId: org.apache.logging.log4j
-      artifactId: log4j-core
-      version: 2.x
-      onlyIfUsing: org.apache.logging.log4j.*
-  - org.openrewrite.java.dependencies.ChangeDependency:
-      oldGroupId: org.slf4j
-      oldArtifactId: slf4j-log4j12
-      newGroupId: org.apache.logging.log4j
-      newArtifactId: log4j-slf4j-impl
-      newVersion: 2.x
-  - org.openrewrite.java.dependencies.ChangeDependency:
-      oldGroupId: org.slf4j
-      oldArtifactId: slf4j-reload4j
-      newGroupId: org.apache.logging.log4j
-      newArtifactId: log4j-slf4j-impl
-      newVersion: 2.x
-
 ---
 type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.logging.log4j.UpgradeLog4J2DependencyVersion
