@@ -542,6 +542,45 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
     }
 
     @Test
+    void variablesNothingDefines() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=${log.level}, stdout, file
+              log4j.logger.com.example=WARN
+              log4j.logger.com.example.web=${web.level}
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              log4j.appender.stdout.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.file=org.apache.log4j.FileAppender
+              log4j.appender.file.File=${java.io.tmpdir}/${app.name}/app.log
+              log4j.appender.file.layout=org.apache.log4j.SimpleLayout
+              """,
+            """
+              appender.stdout.type = Console
+              appender.stdout.name = stdout
+              appender.stdout.layout.type = PatternLayout
+              appender.stdout.layout.pattern = %p - %m%n
+
+              appender.file.type = File
+              appender.file.name = file
+              appender.file.fileName = ${sys:java.io.tmpdir}/${sys:app.name:-}/app.log
+              appender.file.layout.type = PatternLayout
+              appender.file.layout.pattern = %p - %m%n
+
+              rootLogger = ${sys:log.level:-DEBUG}, stdout, file
+
+              logger.com_example.name = com.example
+              logger.com_example.level = WARN
+
+              logger.com_example_web = ${sys:web.level:-WARN}
+              logger.com_example_web.name = com.example.web
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
     void settingsLog4j2Rejects() {
         rewriteRun(
           properties(

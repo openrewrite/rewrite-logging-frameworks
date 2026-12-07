@@ -18,6 +18,8 @@ package org.openrewrite.java.logging.log4j;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
@@ -220,7 +222,81 @@ final class Log4j2Config {
         }
     }
 
+    private static final Pattern SYS_VARIABLE = Pattern.compile("\\$\\{sys:([^{}:]+)}");
+
+    /**
+     * Log4j 1 reads a variable that is neither a system property nor one of the file's properties as empty, and an
+     * empty level leaves a logger as it is: the root at {@code DEBUG}, any other logger inheriting its level. Log4j 2
+     * keeps such a variable as text and rejects an empty level, so each variable the file doesn't define gets a default:
+     * in a level, the level the logger would otherwise have, and anywhere else the empty text.
+     */
+    private void defaultLevels() {
+        defaultLevel(root, "DEBUG");
+        List<LoggerConfig> byDepth = new ArrayList<>(loggers.values());
+        byDepth.sort(Comparator.comparingInt(l -> Objects.requireNonNull(l.name).length()));
+        for (LoggerConfig logger : byDepth) {
+            defaultLevel(logger, inheritedLevel(Objects.requireNonNull(logger.name)));
+        }
+    }
+
+    private void defaultLevel(LoggerConfig logger, String inherited) {
+        if (logger.level != null) {
+            logger.level = defaults(logger.level, inherited);
+        }
+        if (logger.levelAndRefs != null) {
+            int comma = logger.levelAndRefs.indexOf(',');
+            logger.levelAndRefs = comma < 0 ? defaults(logger.levelAndRefs, inherited) :
+                    defaults(logger.levelAndRefs.substring(0, comma), inherited) + logger.levelAndRefs.substring(comma);
+        }
+    }
+
+    private String inheritedLevel(String name) {
+        for (int dot = name.lastIndexOf('.'); dot > 0; dot = name.lastIndexOf('.', dot - 1)) {
+            String level = levelOf(loggers.get(name.substring(0, dot)));
+            if (level != null) {
+                return level;
+            }
+        }
+        String level = levelOf(root);
+        return level == null ? "DEBUG" : level;
+    }
+
+    private static @Nullable String levelOf(@Nullable LoggerConfig logger) {
+        if (logger == null) {
+            return null;
+        }
+        if (logger.levelAndRefs != null) {
+            int comma = logger.levelAndRefs.indexOf(',');
+            String level = (comma < 0 ? logger.levelAndRefs : logger.levelAndRefs.substring(0, comma)).trim();
+            return level.isEmpty() ? null : level;
+        }
+        return logger.level;
+    }
+
+    /**
+     * System properties every JVM sets.
+     */
+    private static final Set<String> JVM_PROPERTIES = new HashSet<>(Arrays.asList(
+            "java.io.tmpdir", "java.home", "java.version", "java.vendor", "java.class.path", "user.home", "user.dir",
+            "user.name", "os.name", "os.arch", "os.version", "file.separator", "path.separator", "line.separator"));
+
+    private String defaults(String value, String defaultValue) {
+        Matcher m = SYS_VARIABLE.matcher(value);
+        StringBuffer s = new StringBuffer();
+        while (m.find()) {
+            String replacement = properties.containsKey(m.group(1)) || JVM_PROPERTIES.contains(m.group(1)) ? m.group() : "${sys:" + m.group(1) + ":-" + defaultValue + "}";
+            m.appendReplacement(s, Matcher.quoteReplacement(replacement));
+        }
+        m.appendTail(s);
+        return s.toString();
+    }
+
     String toProperties() {
+        defaultLevels();
+        return defaults(propertiesText(), "");
+    }
+
+    private String propertiesText() {
         PropertiesWriter w = new PropertiesWriter(appenderRefLevels);
         for (String line : header) {
             w.comment(line);
@@ -422,6 +498,11 @@ final class Log4j2Config {
     // ------------------------------------------------------------------------------------------------------------
 
     String toXml(String prolog, String indent) {
+        defaultLevels();
+        return defaults(xmlText(prolog, indent), "");
+    }
+
+    private String xmlText(String prolog, String indent) {
         XmlWriter w = new XmlWriter(indent);
         w.raw(prolog);
         for (String line : header) {
