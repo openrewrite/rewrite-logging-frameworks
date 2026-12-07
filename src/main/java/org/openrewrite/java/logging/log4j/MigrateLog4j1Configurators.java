@@ -20,6 +20,7 @@ import lombok.Value;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
+import org.openrewrite.SourceFile;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.*;
 import org.openrewrite.java.search.UsesType;
@@ -64,7 +65,7 @@ public class MigrateLog4j1Configurators extends Recipe {
                          "or `log4j.xml` in the path to the `log4j2.properties` or `log4j2.xml` that " +
                          "`MigrateLog4j1ConfigurationFiles` converts it to. `BasicConfigurator.configure()` becomes Log4j 2.x's " +
                          "default console configuration with the root logger at `DEBUG`, as in Log4j 1.x. Calls that configure " +
-                         "Log4j 1.x from `Properties`, streams, DOM elements or appenders built in code are left unchanged.";
+                         "Log4j 1.x from `Properties`, streams, DOM elements or appenders built in code, and calls outside Java sources, are left unchanged.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -74,6 +75,12 @@ public class MigrateLog4j1Configurators extends Recipe {
                         new UsesType<>(DOM_CONFIGURATOR, false),
                         new UsesType<>(BASIC_CONFIGURATOR, false)),
                 new JavaVisitor<ExecutionContext>() {
+                    @Override
+                    public boolean isAcceptable(SourceFile sourceFile, ExecutionContext ctx) {
+                        // The templates and the import changes are Java's, so Kotlin, Groovy and Scala are left alone
+                        return sourceFile instanceof J.CompilationUnit;
+                    }
+
                     @Override
                     public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                         J.MethodInvocation m = (J.MethodInvocation) super.visitMethodInvocation(method, ctx);

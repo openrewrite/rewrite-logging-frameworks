@@ -20,11 +20,13 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.kotlin.KotlinParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.java.logging.log4j.Log4j2ConfigAssertions.loadsInLog4j2;
+import static org.openrewrite.kotlin.Assertions.kotlin;
 import static org.openrewrite.properties.Assertions.properties;
 import static org.openrewrite.xml.Assertions.xml;
 
@@ -330,6 +332,22 @@ class MigrateLog4j1ConfigurationTest implements RewriteTest {
                           props.setProperty("log4j.rootLogger", "INFO");
                           PropertyConfigurator.configure(props);
                       }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void kotlinSource() {
+            rewriteRun(
+              spec -> spec.parser(KotlinParser.builder().classpathFromResources(new InMemoryExecutionContext(), "log4j-1")),
+              kotlin(
+                """
+                  import org.apache.log4j.BasicConfigurator
+
+                  fun init() {
+                      BasicConfigurator.configure()
                   }
                   """
               )
