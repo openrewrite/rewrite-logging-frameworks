@@ -299,7 +299,9 @@ final class Log4j1ToLog4j2Mapper {
             c.attributes.put("bufferedIo", "true");
             // Log4j 1's FileAppender turns off immediate flush when it buffers
             immediateFlush = "false";
-        } else if (bufferedIo != null) {
+        } else if (bufferedIo != null && !"false".equalsIgnoreCase(bufferedIo.trim())) {
+            // Log4j 2 warns of its default buffer size when bufferedIo is false, and flushing every event, as it does
+            // by default, writes as unbuffered Log4j 1 did
             c.attributes.put("bufferedIo", variables(bufferedIo));
         }
         // Log4j 1 only buffers with BufferedIO, and Log4j 2 warns of a buffer size without it

@@ -145,12 +145,32 @@ final class Log4j2Config {
      * Drops the references to appenders that were not converted, so Log4j 2 doesn't report them as missing.
      */
     void removeAppenderRefs(Set<String> appenderNames) {
-        root.appenderRefs.removeAll(appenderNames);
+        removeAppenderRefs(root, appenderNames);
         for (LoggerConfig logger : loggers.values()) {
-            logger.appenderRefs.removeAll(appenderNames);
+            removeAppenderRefs(logger, appenderNames);
         }
         for (Component appender : appenders) {
             appender.children.removeIf(c -> "AppenderRef".equals(c.type) && appenderNames.contains(c.attributes.get("ref")));
+        }
+    }
+
+    private static void removeAppenderRefs(LoggerConfig logger, Set<String> appenderNames) {
+        logger.appenderRefs.removeAll(appenderNames);
+        if (logger.levelAndRefs != null) {
+            // The level comes first, then the appenders the value names outside of variables
+            String[] tokens = logger.levelAndRefs.split(",", -1);
+            StringJoiner kept = new StringJoiner(", ");
+            boolean removed = false;
+            for (int i = 0; i < tokens.length; i++) {
+                if (i > 0 && appenderNames.contains(tokens[i].trim())) {
+                    removed = true;
+                } else {
+                    kept.add(tokens[i].trim());
+                }
+            }
+            if (removed) {
+                logger.levelAndRefs = kept.toString();
+            }
         }
     }
 

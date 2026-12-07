@@ -436,7 +436,8 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
             """
               zookeeper.root.logger=INFO, CONSOLE
               zookeeper.log.dir=${java.io.tmpdir}
-              log4j.rootLogger=${zookeeper.root.logger}
+              log4j.rootLogger=${zookeeper.root.logger}, EventCounter
+              log4j.appender.EventCounter=org.apache.hadoop.metrics.jvm.EventCounter
 
               log4j.appender.CONSOLE=org.apache.log4j.ConsoleAppender
               log4j.appender.CONSOLE.layout=org.apache.log4j.PatternLayout
@@ -451,6 +452,9 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
             """
               property.zookeeper.root.logger = INFO, CONSOLE
               property.zookeeper.log.dir = ${sys:java.io.tmpdir}
+
+              # TODO Migrate to Log4j 2: The appender class org.apache.hadoop.metrics.jvm.EventCounter is not a Log4j 2 plugin; port it to Log4j 2 by hand
+              # log4j.appender.EventCounter=org.apache.hadoop.metrics.jvm.EventCounter
 
               appender.CONSOLE.type = Console
               appender.CONSOLE.name = CONSOLE
@@ -489,6 +493,7 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
               log4j.rootLogger=INFO, file, discard, nofile
               log4j.appender.file=org.apache.log4j.FileAppender
               log4j.appender.file.File=${java.io.tmpdir}/app.log
+              log4j.appender.file.BufferedIO=false
               log4j.appender.file.BufferSize=16384
               log4j.appender.file.layout=org.apache.log4j.PatternLayout
               log4j.appender.file.layout.ConversionPattern=%d{dd/MM/yy hh:mm:ss:sss aa z} %p %m%n
