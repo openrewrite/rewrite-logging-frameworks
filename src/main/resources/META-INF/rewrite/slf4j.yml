@@ -158,6 +158,8 @@ tags:
   - log4j
 recipeList:
   - org.openrewrite.java.logging.slf4j.Log4j1ToSlf4jMdc
+  # Also where `UpgradeLog4j2` leaves the dependencies alone, such as on `log4j-over-slf4j`
+  - org.openrewrite.java.logging.log4j.MigrateLog4j1CodeToLog4j2Api
   - org.openrewrite.java.logging.log4j.UpgradeLog4j2
   - org.openrewrite.java.logging.slf4j.Log4j2ToSlf4j1
   - org.openrewrite.java.logging.slf4j.ParameterizedLogging
