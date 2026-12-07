@@ -53,7 +53,7 @@ final class Log4j1PropertiesReader {
     static boolean isLog4j1(Properties.File file) {
         for (Properties.Content content : file.getContent()) {
             if (content instanceof Properties.Entry) {
-                String key = ((Properties.Entry) content).getKey().trim();
+                String key = key((Properties.Entry) content);
                 if (ROOT_LOGGER.equals(key) || ROOT_CATEGORY.equals(key) ||
                     key.startsWith(LOGGER_PREFIX) || key.startsWith(CATEGORY_PREFIX) || key.startsWith(APPENDER_PREFIX)) {
                     return true;
@@ -76,7 +76,7 @@ final class Log4j1PropertiesReader {
         }
         for (Properties.Content content : file.getContent()) {
             if (content instanceof Properties.Entry) {
-                String key = ((Properties.Entry) content).getKey().trim();
+                String key = key((Properties.Entry) content);
                 if (!key.startsWith("log4j.") && !values.toString().contains("${" + key + "}")) {
                     return false;
                 }
@@ -121,7 +121,7 @@ final class Log4j1PropertiesReader {
                 pending.clear();
             }
             seenEntry = true;
-            String key = entry.getKey().trim();
+            String key = key(entry);
             // Log4j 1 sets a text option, such as a conversion pattern ending in a newline, without trimming it
             String value = values.getProperty(key, "");
             String original = key + "=" + value.trim();
@@ -202,6 +202,24 @@ final class Log4j1PropertiesReader {
     private static String resolve(String value, java.util.Properties values) {
         return new PropertyPlaceholderHelper("${", "}", null).replacePlaceholders(value,
                 name -> values.getProperty(name, ""));
+    }
+
+    /**
+     * The key as {@code java.util.Properties} reads it, with its escapes decoded, as in
+     * {@code log4j.logger.org.apache.spark.repl.SparkIMain\$exprTyper}.
+     */
+    private static String key(Properties.Entry entry) {
+        String raw = entry.getKey().trim();
+        if (raw.indexOf('\\') < 0) {
+            return raw;
+        }
+        java.util.Properties p = new java.util.Properties();
+        try {
+            p.load(new StringReader(raw + "="));
+        } catch (IOException e) {
+            return raw;
+        }
+        return p.isEmpty() ? raw : p.stringPropertyNames().iterator().next();
     }
 
     /**
@@ -321,7 +339,7 @@ final class Log4j1PropertiesReader {
         Set<String> keys = new LinkedHashSet<>();
         for (Properties.Content content : file.getContent()) {
             if (content instanceof Properties.Entry) {
-                keys.add(((Properties.Entry) content).getKey().trim());
+                keys.add(key((Properties.Entry) content));
             }
         }
         return new ArrayList<>(keys);

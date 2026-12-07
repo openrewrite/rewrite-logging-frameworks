@@ -812,6 +812,33 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
     }
 
     @Test
+    void escapedLoggerName() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=WARN, stdout
+              log4j.logger.org.apache.spark.repl.SparkIMain\\$exprTyper=INFO
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              log4j.appender.stdout.layout=org.apache.log4j.SimpleLayout
+              """,
+            """
+              appender.stdout.type = Console
+              appender.stdout.name = stdout
+              appender.stdout.layout.type = PatternLayout
+              appender.stdout.layout.pattern = %p - %m%n
+
+              rootLogger.level = WARN
+              rootLogger.appenderRef.stdout.ref = stdout
+
+              logger.org_apache_spark_repl_SparkIMain_exprTyper.name = org.apache.spark.repl.SparkIMain$exprTyper
+              logger.org_apache_spark_repl_SparkIMain_exprTyper.level = INFO
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
     void loggerDeclaredAgainAndLevelParam() {
         rewriteRun(
           xml(
