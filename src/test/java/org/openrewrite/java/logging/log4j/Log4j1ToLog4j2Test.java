@@ -473,4 +473,117 @@ class Log4j1ToLog4j2Test implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void mdcToThreadContext() {
+        //language=java
+        rewriteRun(
+          log4j1Module(
+            java(
+              """
+                import org.apache.log4j.MDC;
+
+                import java.util.Hashtable;
+
+                class Test {
+                    void method(int id) {
+                        MDC.put("user", "alice");
+                        MDC.put("id", id);
+                        Object user = MDC.get("user");
+                        MDC.remove("user");
+                        Hashtable context = MDC.getContext();
+                        MDC.clear();
+                    }
+                }
+                """,
+              """
+                import org.apache.logging.log4j.ThreadContext;
+
+                import java.util.Map;
+
+                class Test {
+                    void method(int id) {
+                        ThreadContext.put("user", "alice");
+                        ThreadContext.put("id", String.valueOf(id));
+                        Object user = ThreadContext.get("user");
+                        ThreadContext.remove("user");
+                        Map<String, String> context = ThreadContext.getContext();
+                        ThreadContext.clearMap();
+                    }
+                }
+                """
+            )
+          )
+        );
+    }
+
+    @Test
+    void ndcToThreadContext() {
+        //language=java
+        rewriteRun(
+          log4j1Module(
+            java(
+              """
+                import org.apache.log4j.NDC;
+
+                class Test {
+                    void method() {
+                        NDC.push("request");
+                        String top = NDC.peek();
+                        int depth = NDC.getDepth();
+                        NDC.setMaxDepth(1);
+                        NDC.pop();
+                        NDC.clear();
+                        NDC.remove();
+                    }
+                }
+                """,
+              """
+                import org.apache.logging.log4j.ThreadContext;
+
+                class Test {
+                    void method() {
+                        ThreadContext.push("request");
+                        String top = ThreadContext.peek();
+                        int depth = ThreadContext.getDepth();
+                        ThreadContext.trim(1);
+                        ThreadContext.pop();
+                        ThreadContext.clearStack();
+                        ThreadContext.clearStack();
+                    }
+                }
+                """
+            )
+          )
+        );
+    }
+
+    @Test
+    void logLogToStatusLogger() {
+        //language=java
+        rewriteRun(
+          log4j1Module(
+            java(
+              """
+                import org.apache.log4j.helpers.LogLog;
+
+                class Test {
+                    void method() {
+                        LogLog.warn("warn");
+                    }
+                }
+                """,
+              """
+                import org.apache.logging.log4j.status.StatusLogger;
+
+                class Test {
+                    void method() {
+                        StatusLogger.getLogger().warn("warn");
+                    }
+                }
+                """
+            )
+          )
+        );
+    }
 }

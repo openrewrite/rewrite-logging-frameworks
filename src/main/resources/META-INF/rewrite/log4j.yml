@@ -143,6 +143,34 @@ recipeList:
       oldFullyQualifiedTypeName: org.apache.log4j.Category
       newFullyQualifiedTypeName: org.apache.logging.log4j.Logger
 
+  # Log4j 2.x merges MDC and NDC into ThreadContext. Names are changed while the calls are still on MDC and NDC, so that
+  # MDC.clear() and NDC.clear() end up on different ThreadContext methods.
+  - org.openrewrite.java.logging.slf4j.WrapLog4j1MdcPutValueInStringValueOf
+  - org.openrewrite.java.logging.slf4j.Log4j1MdcGetContextToCopyOfContextMap
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.log4j.MDC getCopyOfContextMap()
+      newMethodName: getContext
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.log4j.MDC clear()
+      newMethodName: clearMap
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.log4j.NDC clear()
+      newMethodName: clearStack
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.log4j.NDC remove()
+      newMethodName: clearStack
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.log4j.NDC setMaxDepth(int)
+      newMethodName: trim
+  # By method rather than ChangeType, since Log4j1ToSlf4j1 changes the MDC type to SLF4J's before it runs this
+  - org.openrewrite.java.ChangeMethodTargetToStatic:
+      methodPattern: org.apache.log4j.MDC *(..)
+      fullyQualifiedTargetTypeName: org.apache.logging.log4j.ThreadContext
+  - org.openrewrite.java.ChangeType:
+      oldFullyQualifiedTypeName: org.apache.log4j.NDC
+      newFullyQualifiedTypeName: org.apache.logging.log4j.ThreadContext
+  - org.openrewrite.java.logging.log4j.MigrateLog4j1LogLogToStatusLogger
+
   - org.openrewrite.java.ChangePackage:
       oldPackageName: org.apache.log4j
       newPackageName: org.apache.logging.log4j
