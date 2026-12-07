@@ -124,11 +124,14 @@ final class Log4j1ToLog4j2Mapper {
                 String target = appender.get("Target");
                 if ("System.err".equalsIgnoreCase(target)) {
                     c.attribute("target", "SYSTEM_ERR");
+                } else if (target != null && target.contains("${")) {
+                    unsupported(appender, c, "Target", "Log4j 2 takes SYSTEM_OUT or SYSTEM_ERR as the target, which a " +
+                                                       "variable holding System.out or System.err doesn't set");
                 } else if (target != null && !"System.out".equalsIgnoreCase(target)) {
                     unsupported(appender, c, "Target", "Log4j 1 writes to System.out for the unknown target " + target);
                 }
-                c.attribute("follow", variablesOrNull(appender.get("Follow")));
-                c.attribute("immediateFlush", variablesOrNull(appender.get("ImmediateFlush")));
+                c.attribute("follow", booleanOption(appender.get("Follow")));
+                c.attribute("immediateFlush", booleanOption(appender.get("ImmediateFlush")));
                 break;
             case "org.apache.log4j.FileAppender":
                 c = new Component("File", name).attribute("name", name);
@@ -159,7 +162,12 @@ final class Log4j1ToLog4j2Mapper {
                 c = new Component("RollingFile", name).attribute("name", name);
                 String fileName = fileAttributes(appender, c);
                 String datePattern = appender.get("DatePattern", "'.'yyyy-MM-dd");
-                c.attributes.put("filePattern", fileName + filePatternDate(variables(datePattern)));
+                if (datePattern.contains("${")) {
+                    unsupported(appender, c, "DatePattern", "The file pattern takes Log4j 1's default DatePattern " +
+                                                            "'.'yyyy-MM-dd until the pattern the variable holds is written in by hand");
+                    datePattern = "'.'yyyy-MM-dd";
+                }
+                c.attributes.put("filePattern", fileName + filePatternDate(datePattern));
                 c.child(new Component("Policies", "policies")
                         .child(new Component("TimeBasedTriggeringPolicy", "time").attribute("modulate", "true")));
                 break;
@@ -170,8 +178,8 @@ final class Log4j1ToLog4j2Mapper {
             case "org.apache.log4j.AsyncAppender":
                 c = new Component("Async", name).attribute("name", name);
                 c.attribute("bufferSize", variablesOrNull(appender.get("BufferSize")));
-                c.attribute("blocking", variablesOrNull(appender.get("Blocking")));
-                c.attribute("includeLocation", variablesOrNull(appender.get("LocationInfo")));
+                c.attribute("blocking", booleanOption(appender.get("Blocking")));
+                c.attribute("includeLocation", booleanOption(appender.get("LocationInfo")));
                 for (int i = 0; i < appender.appenderRefs.size(); i++) {
                     String ref = appender.appenderRefs.get(i);
                     c.child(new Component("AppenderRef", "appenderRef" + (i + 1)).attribute("ref", ref));
@@ -218,11 +226,10 @@ final class Log4j1ToLog4j2Mapper {
         c.comments.addAll(appender.comments);
         if ("Null".equals(c.type)) {
             // Log4j 1's NullAppender discards every event, so its layout, filters and threshold have no effect
-            appender.params.values().forEach(param -> param.used = true);
             return c;
         }
 
-        Component layout = appender.layout == null ? null : layout(appender, appender.layout);
+        Component layout = appender.layout == null ? null : layout(appender, appender.layout, c);
         String encoding = appender.get("Encoding");
         if (encoding != null) {
             if (layout != null && ("PatternLayout".equals(layout.type) || "HtmlLayout".equals(layout.type))) {
@@ -244,7 +251,7 @@ final class Log4j1ToLog4j2Mapper {
             }
         }
         for (Log4j1Element filter : appender.filters) {
-            Component f = filter(appender, filter);
+            Component f = filter(appender, filter, c);
             if (f != null) {
                 filters.add(f);
             }
@@ -265,8 +272,6 @@ final class Log4j1ToLog4j2Mapper {
             c.child(composite);
         }
 
-        c.notes.addAll(pendingNotes);
-        pendingNotes.clear();
         for (Map.Entry<String, List<String>> child : appender.unsupportedChildren.entrySet()) {
             String reason = "Log4j 2 has no counterpart of the " + child.getKey() + " of " + className;
             issues.accept("appender " + name + " " + child.getKey(), reason);
@@ -294,6 +299,17 @@ final class Log4j1ToLog4j2Mapper {
     }
 
     /**
+     * A boolean option as Log4j 1 reads it: {@code true} or {@code false} in any case, or a variable. Log4j 1 ignores any
+     * other value, so it is left out.
+     */
+    private static @Nullable String booleanOption(@Nullable String value) {
+        if ("true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)) {
+            return value.toLowerCase(Locale.ROOT);
+        }
+        return value != null && value.contains("${") ? variables(value) : null;
+    }
+
+    /**
      * As Log4j 1's {@code OptionConverter.toBoolean}, which takes the default for any value other than true or false.
      */
     private static boolean toBoolean(@Nullable String value, boolean defaultValue) {
@@ -311,7 +327,6 @@ final class Log4j1ToLog4j2Mapper {
         Component unsupported = new Component(null, Objects.requireNonNull(appender.name));
         unsupported.comments.addAll(appender.comments);
         unsupported.notes.add(new Note(reason, appender.originalLines));
-        appender.params.values().forEach(param -> param.used = true);
         return unsupported;
     }
 
@@ -321,24 +336,24 @@ final class Log4j1ToLog4j2Mapper {
     private String fileAttributes(Log4j1Element appender, Component c) {
         String fileName = variables(appender.get("File", ""));
         c.attributes.put("fileName", fileName);
-        c.attribute("append", variablesOrNull(appender.get("Append")));
-        String bufferedIo = appender.get("BufferedIO");
-        String immediateFlush = appender.get("ImmediateFlush");
-        if ("true".equalsIgnoreCase(bufferedIo)) {
+        c.attribute("append", booleanOption(appender.get("Append")));
+        String bufferedIo = booleanOption(appender.get("BufferedIO"));
+        String immediateFlush = booleanOption(appender.get("ImmediateFlush"));
+        if ("true".equals(bufferedIo)) {
             c.attributes.put("bufferedIo", "true");
             // Log4j 1's FileAppender turns off immediate flush when it buffers
             immediateFlush = "false";
-        } else if (bufferedIo != null && !"false".equalsIgnoreCase(bufferedIo.trim())) {
+        } else if (bufferedIo != null && !"false".equals(bufferedIo)) {
             // Log4j 2 warns of its default buffer size when bufferedIo is false, and flushing every event, as it does
             // by default, writes as unbuffered Log4j 1 did
-            c.attributes.put("bufferedIo", variables(bufferedIo));
+            c.attributes.put("bufferedIo", bufferedIo);
         }
         // Log4j 1 only buffers with BufferedIO, and Log4j 2 warns of a buffer size without it
         String bufferSize = appender.get("BufferSize");
         if (c.attributes.containsKey("bufferedIo") && !"false".equalsIgnoreCase(c.attributes.get("bufferedIo"))) {
             c.attribute("bufferSize", variablesOrNull(bufferSize));
         }
-        c.attribute("immediateFlush", variablesOrNull(immediateFlush));
+        c.attribute("immediateFlush", immediateFlush);
         return fileName;
     }
 
@@ -378,6 +393,9 @@ final class Log4j1ToLog4j2Mapper {
      * {@code sss} or {@code aa}, outside quoted text.
      */
     static String datePattern(String pattern) {
+        if (pattern.contains("${")) {
+            return pattern;
+        }
         StringBuilder s = new StringBuilder();
         boolean quoted = false;
         int i = 0;
@@ -460,7 +478,7 @@ final class Log4j1ToLog4j2Mapper {
         return s.toString();
     }
 
-    private @Nullable Component layout(Log4j1Element appender, Log4j1Element layout) {
+    private @Nullable Component layout(Log4j1Element appender, Log4j1Element layout, Component appenderComponent) {
         String className = layout.className == null ? "" : layout.className.trim();
         Component c;
         switch (className) {
@@ -502,31 +520,25 @@ final class Log4j1ToLog4j2Mapper {
             case "org.apache.log4j.HTMLLayout":
                 c = new Component("HtmlLayout", "layout")
                         .attribute("title", variablesOrNull(layout.get("Title")))
-                        .attribute("locationInfo", variablesOrNull(layout.get("LocationInfo")));
+                        .attribute("locationInfo", booleanOption(layout.get("LocationInfo")));
                 break;
             default: {
                 String reason = "org.apache.log4j.xml.XMLLayout".equals(className) ?
                         "Log4j 2 Core has no equivalent of Log4j 1's XMLLayout; the appender uses Log4j 2's default layout until one is chosen" :
                         "The layout " + className + " is not converted; the appender uses Log4j 2's default layout until one is chosen";
                 issues.accept("appender " + appender.name + " layout", reason);
-                // Placed on the appender, since the layout is left out
-                pendingNotes.add(new Note(reason, originals(layout)));
+                appenderComponent.notes.add(new Note(reason, originals(layout)));
                 return null;
             }
         }
         for (Log4j1Element.Param param : layout.unusedParams()) {
-            unsupported(c, "appender " + appender.name + " layout." + param.name, param.original,
+            unsupported(appenderComponent, "appender " + appender.name + " layout." + param.name, param.original,
                     "Log4j 2's " + c.type + " has no counterpart of the " + param.name + " option");
         }
         return c;
     }
 
-    /**
-     * Notes for the layout or filters that were left out of the appender being mapped.
-     */
-    private final List<Note> pendingNotes = new ArrayList<>();
-
-    private @Nullable Component filter(Log4j1Element appender, Log4j1Element filter) {
+    private @Nullable Component filter(Log4j1Element appender, Log4j1Element filter, Component appenderComponent) {
         String className = filter.className == null ? "" : filter.className.trim();
         String key = filter.name == null ? "filter" : filter.name.replaceAll("[^A-Za-z0-9_-]", "_");
         Component c;
@@ -551,7 +563,6 @@ final class Log4j1ToLog4j2Mapper {
                 String level = levelToMatch == null ? null : level(levelToMatch, "appender " + appender.name + " filter");
                 if (level == null) {
                     // Log4j 1 lets every event through such a filter, while Log4j 2 would match ERROR
-                    filter.params.values().forEach(param -> param.used = true);
                     return null;
                 }
                 boolean acceptOnMatch = toBoolean(filter.get("AcceptOnMatch"), true);
@@ -580,25 +591,19 @@ final class Log4j1ToLog4j2Mapper {
             default: {
                 String reason = "The filter " + className + " is not converted; port it to Log4j 2 by hand";
                 issues.accept("appender " + appender.name + " filter", reason);
-                pendingNotes.add(new Note(reason, originals(filter)));
+                appenderComponent.notes.add(new Note(reason, originals(filter)));
                 return null;
             }
         }
         for (Log4j1Element.Param param : filter.unusedParams()) {
-            unsupported(c, "appender " + appender.name + " filter." + param.name, param.original,
+            unsupported(appenderComponent, "appender " + appender.name + " filter." + param.name, param.original,
                     "Log4j 2's " + c.type + " has no counterpart of the " + param.name + " option");
         }
         return c;
     }
 
     private void unsupported(Log4j1Element appender, Component c, String option, String reason) {
-        Log4j1Element.Param param = null;
-        for (Log4j1Element.Param p : appender.params.values()) {
-            if (p.name.equalsIgnoreCase(option)) {
-                param = p;
-            }
-        }
-        unsupported(c, setting(appender, option), param == null ? option : param.original, reason);
+        unsupported(c, setting(appender, option), Objects.requireNonNull(appender.param(option)).original, reason);
     }
 
     private void unsupported(Component c, String setting, String original, String reason) {

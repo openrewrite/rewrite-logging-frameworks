@@ -681,6 +681,38 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
         );
     }
 
+    @Test
+    void optionsReadAsLog4j1Does() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, file
+              log4j.appender.file=org.apache.log4j.FileAppender
+              log4j.appender.file.File=${java.io.tmpdir}/app.log
+              log4j.appender.file.Append=yes
+              log4j.appender.file.ImmediateFlush=TRUE
+              log4j.appender.file.layout=org.apache.log4j.PatternLayout
+              log4j.appender.file.layout.ConversionPattern=%d %p %m%n
+              log4j.appender.file.layout.LocationInfo=true
+              """,
+            """
+              # TODO Migrate to Log4j 2: Log4j 2's PatternLayout has no counterpart of the LocationInfo option
+              # log4j.appender.file.layout.LocationInfo=true
+              appender.file.type = File
+              appender.file.name = file
+              appender.file.fileName = ${sys:java.io.tmpdir}/app.log
+              appender.file.immediateFlush = true
+              appender.file.layout.type = PatternLayout
+              appender.file.layout.pattern = %d %p %m%n
+
+              rootLogger.level = INFO
+              rootLogger.appenderRef.file.ref = file
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 

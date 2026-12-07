@@ -18,6 +18,7 @@ package org.openrewrite.java.logging.log4j;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.BiConsumer;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
@@ -185,7 +186,7 @@ final class Log4j2Config {
      * The properties format allows one filter per appender, without the {@code Filters} composite of the XML format.
      * An appender threshold moves to the level of the references to the appender, and further filters are left out.
      */
-    void fitPropertiesFormat(java.util.function.BiConsumer<String, String> issues) {
+    void fitPropertiesFormat(BiConsumer<String, String> issues) {
         for (Component appender : appenders) {
             for (int i = 0; i < appender.children.size(); i++) {
                 Component composite = appender.children.get(i);
@@ -194,8 +195,17 @@ final class Log4j2Config {
                 }
                 List<Component> filters = new ArrayList<>(composite.children);
                 Component first = filters.get(0);
-                if ("ThresholdFilter".equals(first.type)) {
-                    appenderRefLevels.put(appender.key, first.attributes.get("level"));
+                // A logger value with variables names its appenders at run time, so no reference can take the level
+                if ("ThresholdFilter".equals(first.type) && !dynamicAppenderRefs) {
+                    String level = first.attributes.get("level");
+                    appenderRefLevels.put(appender.key, level);
+                    for (Component other : appenders) {
+                        for (Component ref : other.children) {
+                            if ("AppenderRef".equals(ref.type) && appender.key.equals(ref.attributes.get("ref"))) {
+                                ref.attributes.put("level", level);
+                            }
+                        }
+                    }
                     filters.remove(0);
                 }
                 Component kept = filters.get(0);
@@ -347,28 +357,25 @@ final class Log4j2Config {
                 comment(comment);
             }
             notes(logger.notes);
+            // The short form "level, appenders" holds the level and the references when the value has variables
             if (logger.levelAndRefs != null) {
                 entry(prefix, logger.levelAndRefs);
             }
             if (logger.name != null) {
                 entry(prefix + ".name", logger.name);
             }
-            if (logger.levelAndRefs != null) {
-                if (logger.additivity != null) {
-                    entry(prefix + ".additivity", logger.additivity);
-                }
-                return;
-            }
-            if (logger.level != null) {
+            if (logger.levelAndRefs == null && logger.level != null) {
                 entry(prefix + ".level", logger.level);
             }
             if (logger.additivity != null) {
                 entry(prefix + ".additivity", logger.additivity);
             }
-            for (String ref : logger.appenderRefs) {
-                entry(prefix + ".appenderRef." + ref + ".ref", ref);
-                if (levels.containsKey(ref)) {
-                    entry(prefix + ".appenderRef." + ref + ".level", levels.get(ref));
+            if (logger.levelAndRefs == null) {
+                for (String ref : logger.appenderRefs) {
+                    entry(prefix + ".appenderRef." + ref + ".ref", ref);
+                    if (levels.containsKey(ref)) {
+                        entry(prefix + ".appenderRef." + ref + ".level", levels.get(ref));
+                    }
                 }
             }
         }

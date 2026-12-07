@@ -44,9 +44,10 @@ final class Log4j1Element {
     final String original;
     final Map<String, Param> params = new LinkedHashMap<>();
 
-    // Appenders only
     @Nullable
     String name;
+
+    // Appenders only
     @Nullable
     Log4j1Element layout;
     final List<Log4j1Element> filters = new ArrayList<>();
@@ -75,12 +76,17 @@ final class Log4j1Element {
      */
     @Nullable
     String get(String name) {
-        Param param = params.get(decapitalize(name));
+        Param param = param(name);
         if (param == null) {
             return null;
         }
         param.used = true;
         return param.value.trim();
+    }
+
+    @Nullable
+    Param param(String name) {
+        return params.get(decapitalize(name));
     }
 
     String get(String name, String defaultValue) {

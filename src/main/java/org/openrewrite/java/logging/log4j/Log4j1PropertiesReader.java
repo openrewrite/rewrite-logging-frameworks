@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import org.openrewrite.java.logging.log4j.Log4j2Config.Component;
 import org.openrewrite.java.logging.log4j.Log4j2Config.LoggerConfig;
 import org.openrewrite.java.logging.log4j.Log4j2Config.Note;
+import org.openrewrite.internal.PropertyPlaceholderHelper;
 import org.openrewrite.properties.tree.Properties;
 
 import java.io.IOException;
@@ -26,8 +27,6 @@ import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.util.*;
 import java.util.function.BiConsumer;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
@@ -41,6 +40,7 @@ final class Log4j1PropertiesReader {
     private static final String LOGGER_PREFIX = "log4j.logger.";
     private static final String CATEGORY_PREFIX = "log4j.category.";
     private static final String ADDITIVITY_PREFIX = "log4j.additivity.";
+    static final String NO_RENDERERS = "Log4j 2 has no renderers; format the object in a Message or layout instead";
     private static final String ROOT_LOGGER = "log4j.rootLogger";
     private static final String ROOT_CATEGORY = "log4j.rootCategory";
 
@@ -91,12 +91,10 @@ final class Log4j1PropertiesReader {
         List<String> rootComments = new ArrayList<>();
         List<String> pending = new ArrayList<>();
         boolean seenEntry = false;
-        List<Properties.Content> contents = file.getContent();
-        for (int i = 0; i < contents.size(); i++) {
-            Properties.Content content = contents.get(i);
+        for (Properties.Content content : file.getContent()) {
             if (content instanceof Properties.Comment) {
                 String message = comment(((Properties.Comment) content).getMessage());
-                if (!seenEntry && content.getPrefix().contains("\n\n") || !seenEntry && i == 0) {
+                if (!seenEntry && content.getPrefix().contains("\n\n")) {
                     // A comment block that is separated from what follows it is the file's header
                     config.header.addAll(pending);
                     pending.clear();
@@ -126,7 +124,8 @@ final class Log4j1PropertiesReader {
                 appender(appenders, key, value, original).comments.addAll(pending);
             } else if ("log4j.debug".equals(key) || "log4j.configDebug".equals(key)) {
                 config.header.addAll(pending);
-                if (Boolean.parseBoolean(value)) {
+                // As OptionConverter.toBoolean(value, true)
+                if (!"false".equalsIgnoreCase(value.trim())) {
                     config.status = "debug";
                 }
             } else if ("log4j.threshold".equals(key)) {
@@ -137,7 +136,7 @@ final class Log4j1PropertiesReader {
                 }
             } else if (key.startsWith("log4j.")) {
                 String reason = key.startsWith("log4j.renderer.") || key.startsWith("log4j.throwableRenderer") ?
-                        "Log4j 2 has no renderers; format the object in a Message or layout instead" :
+                        NO_RENDERERS :
                         "Log4j 2 has no counterpart of " + key;
                 issues.accept(key, reason);
                 config.header.addAll(pending);
@@ -157,10 +156,6 @@ final class Log4j1PropertiesReader {
         Set<String> referenced = new LinkedHashSet<>();
         config.root.comments.addAll(rootComments);
         loggerValue(config, config.root, values.getProperty(rootKey, "").trim(), rootKey, mapper, referenced, values);
-        if (config.root.level == null && config.root.levelAndRefs == null) {
-            // Log4j 1's root logger is at DEBUG unless set otherwise, Log4j 2's at ERROR
-            config.root.level = "DEBUG";
-        }
 
         // Loggers, in the order the file declares them
         for (String key : orderedKeys(file)) {
@@ -192,16 +187,9 @@ final class Log4j1PropertiesReader {
      * Substitutes the variables of a value from the file's own properties, as Log4j 1 does when no system property
      * of that name is set. A variable that is not defined becomes empty.
      */
-    private static String resolve(String value, java.util.Properties values, int depth) {
-        Matcher m = Pattern.compile("\\$\\{([^}]+)}").matcher(value);
-        StringBuffer s = new StringBuffer();
-        while (m.find()) {
-            String name = m.group(1);
-            String replacement = name.startsWith("log4j.") || depth > 10 ? "" : values.getProperty(name, "");
-            m.appendReplacement(s, Matcher.quoteReplacement(resolve(replacement, values, depth + 1)));
-        }
-        m.appendTail(s);
-        return s.toString();
+    private static String resolve(String value, java.util.Properties values) {
+        return new PropertyPlaceholderHelper("${", "}", null).replacePlaceholders(value,
+                name -> name.startsWith("log4j.") ? "" : values.getProperty(name, ""));
     }
 
     /**
@@ -210,6 +198,10 @@ final class Log4j1PropertiesReader {
      */
     static void convertAppenders(Log4j2Config config, Map<String, Log4j1Element> appenders, Set<String> referenced,
                                  Log4j1ToLog4j2Mapper mapper, BiConsumer<String, String> issues) {
+        if (config.root.level == null && config.root.levelAndRefs == null) {
+            // Log4j 1's root logger is at DEBUG unless set otherwise, Log4j 2's at ERROR
+            config.root.level = "DEBUG";
+        }
         // An AsyncAppender refers to the appenders it wraps
         Deque<String> work = new ArrayDeque<>(referenced);
         Set<String> used = new LinkedHashSet<>();
@@ -269,7 +261,7 @@ final class Log4j1PropertiesReader {
             // in log4j.rootLogger=${hadoop.root.logger}. A system property may name other appenders at run time.
             logger.levelAndRefs = Log4j1ToLog4j2Mapper.variables(value);
             config.dynamicAppenderRefs = true;
-            value = resolve(value, values, 0).trim();
+            value = resolve(value, values).trim();
         }
         // PropertyConfigurator#parseCategory
         StringTokenizer st = new StringTokenizer(value, ",");

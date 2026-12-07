@@ -16,8 +16,6 @@
 package org.openrewrite.java.logging.log4j;
 
 import org.jspecify.annotations.Nullable;
-import org.openrewrite.Cursor;
-import org.openrewrite.PrintOutputCapture;
 import org.openrewrite.java.logging.log4j.Log4j2Config.Component;
 import org.openrewrite.java.logging.log4j.Log4j2Config.LoggerConfig;
 import org.openrewrite.java.logging.log4j.Log4j2Config.Note;
@@ -141,7 +139,7 @@ final class Log4j1XmlReader {
                     switch (tag.getName()) {
                         case "renderer":
                         case "throwableRenderer":
-                            reason = "Log4j 2 has no renderers; format the object in a Message or layout instead";
+                            reason = Log4j1PropertiesReader.NO_RENDERERS;
                             break;
                         case "categoryFactory":
                         case "loggerFactory":
@@ -158,10 +156,6 @@ final class Log4j1XmlReader {
             pending.clear();
         }
         config.trailer.addAll(pending);
-        if (config.root.level == null) {
-            // Log4j 1's root logger is at DEBUG unless set otherwise, Log4j 2's at ERROR
-            config.root.level = "DEBUG";
-        }
         if (!rootSeen && config.root.comments.isEmpty()) {
             config.root.comments.add("Log4j 1's default root logger");
         }
@@ -295,10 +289,17 @@ final class Log4j1XmlReader {
                     replacement = "'";
                     break;
                 default:
-                    int codePoint = entity.startsWith("#x") ?
-                            Integer.parseInt(entity.substring(2), 16) :
-                            Integer.parseInt(entity.substring(1));
-                    replacement = new String(Character.toChars(codePoint));
+                    replacement = m.group();
+                    try {
+                        int codePoint = entity.startsWith("#x") ?
+                                Integer.parseInt(entity.substring(2), 16) :
+                                Integer.parseInt(entity.substring(1));
+                        if (Character.isValidCodePoint(codePoint)) {
+                            replacement = new String(Character.toChars(codePoint));
+                        }
+                    } catch (NumberFormatException ignored) {
+                        // Too large for a code point, so the text stays as written
+                    }
             }
             m.appendReplacement(s, Matcher.quoteReplacement(replacement));
         }
@@ -350,14 +351,6 @@ final class Log4j1XmlReader {
      * Prints an element as the file wrote it, without the indentation of its first line.
      */
     static String print(Xml tree) {
-        PrintOutputCapture<Integer> out = new PrintOutputCapture<>(0);
-        new XmlPrinter<Integer>().visit(tree, out, new Cursor(null, Cursor.ROOT_VALUE));
-        String printed = out.getOut().trim();
-        String prefix = tree.getPrefix();
-        String indent = prefix.substring(prefix.lastIndexOf('\n') + 1);
-        if (!indent.isEmpty() && indent.trim().isEmpty()) {
-            printed = printed.replace("\n" + indent, "\n");
-        }
-        return printed;
+        return tree.printTrimmed(new XmlPrinter<>());
     }
 }

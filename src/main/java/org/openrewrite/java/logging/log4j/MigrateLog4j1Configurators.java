@@ -17,7 +17,6 @@ package org.openrewrite.java.logging.log4j;
 
 import lombok.EqualsAndHashCode;
 import lombok.Value;
-import org.jspecify.annotations.Nullable;
 import org.openrewrite.*;
 import org.openrewrite.java.*;
 import org.openrewrite.java.logging.log4j.table.UnmigratedLog4j1Configuration;
