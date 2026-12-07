@@ -98,6 +98,12 @@ final class Log4j2Config {
         String level;
         @Nullable
         String additivity;
+        /**
+         * The level and appender references in one value that holds a variable, such as
+         * {@code ${sys:hadoop.root.logger}}, which Log4j 2.17.2 and later read like Log4j 1.
+         */
+        @Nullable
+        String levelAndRefs;
         final List<String> appenderRefs = new ArrayList<>();
         final List<String> comments = new ArrayList<>();
         final List<Note> notes = new ArrayList<>();
@@ -125,6 +131,11 @@ final class Log4j2Config {
      * The level of every reference to an appender, by the appender's name.
      */
     final Map<String, String> appenderRefLevels = new HashMap<>();
+
+    /**
+     * Whether a variable names the appenders of a logger, so which appenders are used is only known at run time.
+     */
+    boolean dynamicAppenderRefs;
 
     LoggerConfig logger(String name) {
         return loggers.computeIfAbsent(name, LoggerConfig::new);
@@ -313,8 +324,17 @@ final class Log4j2Config {
                 comment(comment);
             }
             notes(logger.notes);
+            if (logger.levelAndRefs != null) {
+                entry(prefix, logger.levelAndRefs);
+            }
             if (logger.name != null) {
                 entry(prefix + ".name", logger.name);
+            }
+            if (logger.levelAndRefs != null) {
+                if (logger.additivity != null) {
+                    entry(prefix + ".additivity", logger.additivity);
+                }
+                return;
             }
             if (logger.level != null) {
                 entry(prefix + ".level", logger.level);

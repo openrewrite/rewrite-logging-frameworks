@@ -429,6 +429,99 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
         );
     }
 
+    @Test
+    void rootLoggerFromVariable() {
+        rewriteRun(
+          properties(
+            """
+              zookeeper.root.logger=INFO, CONSOLE
+              zookeeper.log.dir=${java.io.tmpdir}
+              log4j.rootLogger=${zookeeper.root.logger}
+
+              log4j.appender.CONSOLE=org.apache.log4j.ConsoleAppender
+              log4j.appender.CONSOLE.layout=org.apache.log4j.PatternLayout
+              log4j.appender.CONSOLE.layout.ConversionPattern=%d{ISO8601} - %-5p [%t:%C{1}@%L] - %m%n
+
+              log4j.appender.ROLLINGFILE=org.apache.log4j.RollingFileAppender
+              log4j.appender.ROLLINGFILE.File=${zookeeper.log.dir}/zookeeper.log
+              log4j.appender.ROLLINGFILE.MaxFileSize=10MB
+              log4j.appender.ROLLINGFILE.layout=org.apache.log4j.PatternLayout
+              log4j.appender.ROLLINGFILE.layout.ConversionPattern=%d{ISO8601} - %-5p [%t:%C{1}@%L] - %m%n
+              """,
+            """
+              property.zookeeper.root.logger = INFO, CONSOLE
+              property.zookeeper.log.dir = ${sys:java.io.tmpdir}
+
+              appender.CONSOLE.type = Console
+              appender.CONSOLE.name = CONSOLE
+              appender.CONSOLE.layout.type = PatternLayout
+              appender.CONSOLE.layout.pattern = %d{ISO8601} - %-5p [%t:%C{1}@%L] - %m%n
+
+              appender.ROLLINGFILE.type = RollingFile
+              appender.ROLLINGFILE.name = ROLLINGFILE
+              appender.ROLLINGFILE.fileName = ${sys:zookeeper.log.dir}/zookeeper.log
+              appender.ROLLINGFILE.filePattern = ${sys:zookeeper.log.dir}/zookeeper.log.%i
+              appender.ROLLINGFILE.createOnDemand = true
+              appender.ROLLINGFILE.policies.type = Policies
+              appender.ROLLINGFILE.policies.size.type = SizeBasedTriggeringPolicy
+              appender.ROLLINGFILE.policies.size.size = 10MB
+              appender.ROLLINGFILE.strategy.type = DefaultRolloverStrategy
+              appender.ROLLINGFILE.strategy.max = 1
+              appender.ROLLINGFILE.strategy.fileIndex = min
+              appender.ROLLINGFILE.layout.type = PatternLayout
+              appender.ROLLINGFILE.layout.pattern = %d{ISO8601} - %-5p [%t:%C{1}@%L] - %m%n
+
+              rootLogger = ${sys:zookeeper.root.logger}
+              """,
+            spec -> spec.path("conf/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void settingsLog4j2Rejects() {
+        rewriteRun(
+          spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
+            new UnmigratedLog4j1Configuration.Row("log4j2.properties", "appender nofile",
+              "Log4j 1 never opens the appender nofile, which names no File"))),
+          properties(
+            """
+              log4j.rootLogger=INFO, file, discard, nofile
+              log4j.appender.file=org.apache.log4j.FileAppender
+              log4j.appender.file.File=${java.io.tmpdir}/app.log
+              log4j.appender.file.BufferSize=16384
+              log4j.appender.file.layout=org.apache.log4j.PatternLayout
+              log4j.appender.file.layout.ConversionPattern=%d{dd/MM/yy hh:mm:ss:sss aa z} %p %m%n
+              log4j.appender.discard=org.apache.log4j.varia.NullAppender
+              log4j.appender.discard.Threshold=WARN
+              log4j.appender.discard.layout=org.apache.log4j.PatternLayout
+              log4j.appender.discard.layout.ConversionPattern=%m%n
+              log4j.appender.nofile=org.apache.log4j.DailyRollingFileAppender
+              log4j.appender.nofile.DatePattern='.'yyyy-MM-dd
+              """,
+            """
+              appender.file.type = File
+              appender.file.name = file
+              appender.file.fileName = ${sys:java.io.tmpdir}/app.log
+              appender.file.layout.type = PatternLayout
+              appender.file.layout.pattern = %d{dd/MM/yy hh:mm:ss:ss a z} %p %m%n
+
+              appender.discard.type = Null
+              appender.discard.name = discard
+
+              # TODO Migrate to Log4j 2: Log4j 1 never opens the appender nofile, which names no File
+              # log4j.appender.nofile=org.apache.log4j.DailyRollingFileAppender
+              # log4j.appender.nofile.DatePattern='.'yyyy-MM-dd
+
+              rootLogger.level = INFO
+              rootLogger.appenderRef.file.ref = file
+              rootLogger.appenderRef.discard.ref = discard
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
     @Nested
     class LeftAlone {
 

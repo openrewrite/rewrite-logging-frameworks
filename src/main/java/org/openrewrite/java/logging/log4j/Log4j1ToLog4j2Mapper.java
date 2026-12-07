@@ -38,6 +38,26 @@ final class Log4j1ToLog4j2Mapper {
     private static final Set<String> LEVELS = new HashSet<>(Arrays.asList(
             "ALL", "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL", "OFF"));
 
+    private static final Set<String> FILE_APPENDERS = new HashSet<>(Arrays.asList(
+            "org.apache.log4j.FileAppender", "org.apache.log4j.RollingFileAppender", "org.apache.log4j.DailyRollingFileAppender"));
+
+    private static final Pattern DATE_CONVERTER = Pattern.compile("(%-?[0-9.]*(?:d|date)\\{)([^}]*)(})");
+
+    /**
+     * The most letters {@code java.time.format.DateTimeFormatter}, which Log4j 2.25 and later format dates with, takes
+     * for a field. Log4j 1 uses {@code SimpleDateFormat}, which takes any number.
+     */
+    private static final Map<Character, Integer> MAX_LETTERS = new HashMap<>();
+
+    static {
+        for (char c : "smHhKkd".toCharArray()) {
+            MAX_LETTERS.put(c, 2);
+        }
+        MAX_LETTERS.put('a', 1);
+        MAX_LETTERS.put('D', 3);
+        MAX_LETTERS.put('E', 4);
+    }
+
     private static final Pattern VARIABLE = Pattern.compile("\\$\\{([^}:$]+)}");
 
     /**
@@ -94,6 +114,9 @@ final class Log4j1ToLog4j2Mapper {
     Component appender(Log4j1Element appender) {
         String name = Objects.requireNonNull(appender.name);
         String className = appender.className == null ? "" : appender.className.trim();
+        if (FILE_APPENDERS.contains(className) && appender.get("File", "").isEmpty()) {
+            return unsupportedAppender(appender, "Log4j 1 never opens the appender " + name + ", which names no File");
+        }
         Component c;
         switch (className) {
             case "org.apache.log4j.ConsoleAppender":
@@ -183,20 +206,19 @@ final class Log4j1ToLog4j2Mapper {
                 }
                 break;
             }
-            default: {
-                String reason = className.isEmpty() ?
+            default:
+                return unsupportedAppender(appender, className.isEmpty() ?
                         "The appender " + name + " declares no class" :
                         className.startsWith("org.apache.log4j.") ?
                                 "The Log4j 1 appender " + className + " is not converted; configure its Log4j 2 counterpart by hand" :
-                                "The appender class " + className + " is not a Log4j 2 plugin; port it to Log4j 2 by hand";
-                issues.accept("appender " + name, reason);
-                Component unsupported = new Component(null, name);
-                unsupported.comments.addAll(appender.comments);
-                unsupported.notes.add(new Note(reason, appender.originalLines));
-                return unsupported;
-            }
+                                "The appender class " + className + " is not a Log4j 2 plugin; port it to Log4j 2 by hand");
         }
         c.comments.addAll(appender.comments);
+        if ("Null".equals(c.type)) {
+            // Log4j 1's NullAppender discards every event, so its layout, filters and threshold have no effect
+            appender.params.values().forEach(param -> param.used = true);
+            return c;
+        }
 
         Component layout = appender.layout == null ? null : layout(appender, appender.layout);
         String encoding = appender.get("Encoding");
@@ -255,16 +277,20 @@ final class Log4j1ToLog4j2Mapper {
         return c;
     }
 
+    private Component unsupportedAppender(Log4j1Element appender, String reason) {
+        issues.accept("appender " + appender.name, reason);
+        Component unsupported = new Component(null, Objects.requireNonNull(appender.name));
+        unsupported.comments.addAll(appender.comments);
+        unsupported.notes.add(new Note(reason, appender.originalLines));
+        appender.params.values().forEach(param -> param.used = true);
+        return unsupported;
+    }
+
     /**
      * The options that {@code FileAppender} and its subclasses share. Returns the file name.
      */
     private String fileAttributes(Log4j1Element appender, Component c) {
-        String file = appender.get("File");
-        if (file == null) {
-            issues.accept(setting(appender, "File"), "Log4j 1 doesn't open this appender, which names no File");
-            file = "";
-        }
-        String fileName = variables(file);
+        String fileName = variables(appender.get("File", ""));
         c.attributes.put("fileName", fileName);
         c.attribute("append", variablesOrNull(appender.get("Append")));
         String bufferedIo = appender.get("BufferedIO");
@@ -276,9 +302,56 @@ final class Log4j1ToLog4j2Mapper {
         } else if (bufferedIo != null) {
             c.attributes.put("bufferedIo", variables(bufferedIo));
         }
-        c.attribute("bufferSize", variablesOrNull(appender.get("BufferSize")));
+        // Log4j 1 only buffers with BufferedIO, and Log4j 2 warns of a buffer size without it
+        String bufferSize = appender.get("BufferSize");
+        if (c.attributes.containsKey("bufferedIo") && !"false".equalsIgnoreCase(c.attributes.get("bufferedIo"))) {
+            c.attribute("bufferSize", variablesOrNull(bufferSize));
+        }
         c.attribute("immediateFlush", variablesOrNull(immediateFlush));
         return fileName;
+    }
+
+    /**
+     * A Log4j 1 conversion pattern for Log4j 2, with the date patterns of its {@code %d} converters fit for
+     * {@code DateTimeFormatter}.
+     */
+    static String conversionPattern(String pattern) {
+        Matcher m = DATE_CONVERTER.matcher(pattern);
+        StringBuffer s = new StringBuffer();
+        while (m.find()) {
+            m.appendReplacement(s, Matcher.quoteReplacement(m.group(1) + datePattern(m.group(2)) + m.group(3)));
+        }
+        m.appendTail(s);
+        return s.toString();
+    }
+
+    /**
+     * Shortens the runs of letters that {@code SimpleDateFormat} takes and {@code DateTimeFormatter} rejects, such as
+     * {@code sss} or {@code aa}, outside quoted text.
+     */
+    static String datePattern(String pattern) {
+        StringBuilder s = new StringBuilder();
+        boolean quoted = false;
+        int i = 0;
+        while (i < pattern.length()) {
+            char c = pattern.charAt(i);
+            if (c == '\'') {
+                quoted = !quoted;
+                s.append(c);
+                i++;
+                continue;
+            }
+            int run = 1;
+            while (i + run < pattern.length() && pattern.charAt(i + run) == c) {
+                run++;
+            }
+            Integer max = quoted ? null : MAX_LETTERS.get(c);
+            for (int k = 0; k < (max == null ? run : Math.min(run, max)); k++) {
+                s.append(c);
+            }
+            i += run;
+        }
+        return s.toString();
     }
 
     /**
@@ -328,11 +401,11 @@ final class Log4j1ToLog4j2Mapper {
         for (int t = 0; t < first; t++) {
             s.append(tokens.get(t)[2].replace("%", "%%"));
         }
-        s.append("%d{");
+        StringBuilder date = new StringBuilder();
         for (int t = first; t <= last; t++) {
-            s.append(tokens.get(t)[1]);
+            date.append(tokens.get(t)[1]);
         }
-        s.append('}');
+        s.append("%d{").append(datePattern(date.toString())).append('}');
         for (int t = last + 1; t < tokens.size(); t++) {
             s.append(tokens.get(t)[2].replace("%", "%%"));
         }
@@ -346,7 +419,7 @@ final class Log4j1ToLog4j2Mapper {
             case "org.apache.log4j.PatternLayout":
             case "org.apache.log4j.EnhancedPatternLayout":
                 c = new Component("PatternLayout", "layout")
-                        .attribute("pattern", variables(layout.get("ConversionPattern", "%m%n")));
+                        .attribute("pattern", conversionPattern(variables(layout.get("ConversionPattern", "%m%n"))));
                 break;
             case "org.apache.log4j.SimpleLayout":
                 c = new Component("PatternLayout", "layout").attribute("pattern", "%p - %m%n");
@@ -358,7 +431,7 @@ final class Log4j1ToLog4j2Mapper {
                 if ("RELATIVE".equalsIgnoreCase(dateFormat)) {
                     pattern.append("%r ");
                 } else if (!"NULL".equalsIgnoreCase(dateFormat)) {
-                    pattern.append("%d{").append(dateFormat).append('}');
+                    pattern.append("%d{").append(datePattern(dateFormat)).append('}');
                     if (timeZone != null) {
                         pattern.append('{').append(timeZone).append('}');
                     }

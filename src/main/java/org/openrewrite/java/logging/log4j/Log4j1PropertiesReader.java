@@ -26,6 +26,8 @@ import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static java.util.Collections.singletonList;
 
@@ -151,8 +153,8 @@ final class Log4j1PropertiesReader {
         String rootKey = values.containsKey(ROOT_LOGGER) ? ROOT_LOGGER : ROOT_CATEGORY;
         Set<String> referenced = new LinkedHashSet<>();
         config.root.comments.addAll(rootComments);
-        loggerValue(config.root, values.getProperty(rootKey, "").trim(), rootKey, mapper, referenced);
-        if (config.root.level == null) {
+        loggerValue(config, config.root, values.getProperty(rootKey, "").trim(), rootKey, mapper, referenced, values);
+        if (config.root.level == null && config.root.levelAndRefs == null) {
             // Log4j 1's root logger is at DEBUG unless set otherwise, Log4j 2's at ERROR
             config.root.level = "DEBUG";
         }
@@ -172,7 +174,7 @@ final class Log4j1PropertiesReader {
             if (comments != null) {
                 logger.comments.addAll(comments);
             }
-            loggerValue(logger, values.getProperty(key, "").trim(), key, mapper, referenced);
+            loggerValue(config, logger, values.getProperty(key, "").trim(), key, mapper, referenced, values);
             String additivity = values.getProperty(ADDITIVITY_PREFIX + name);
             if (additivity != null && "false".equalsIgnoreCase(additivity.trim())) {
                 logger.additivity = "false";
@@ -181,6 +183,22 @@ final class Log4j1PropertiesReader {
 
         convertAppenders(config, appenders, referenced, mapper, issues);
         return config;
+    }
+
+    /**
+     * Substitutes the variables of a value from the file's own properties, as Log4j 1 does when no system property
+     * of that name is set. A variable that is not defined becomes empty.
+     */
+    private static String resolve(String value, java.util.Properties values, int depth) {
+        Matcher m = Pattern.compile("\\$\\{([^}]+)}").matcher(value);
+        StringBuffer s = new StringBuffer();
+        while (m.find()) {
+            String name = m.group(1);
+            String replacement = name.startsWith("log4j.") || depth > 10 ? "" : values.getProperty(name, "");
+            m.appendReplacement(s, Matcher.quoteReplacement(resolve(replacement, values, depth + 1)));
+        }
+        m.appendTail(s);
+        return s.toString();
     }
 
     /**
@@ -210,19 +228,53 @@ final class Log4j1PropertiesReader {
             if (c.type == null) {
                 dropped.add(Objects.requireNonNull(appender.name));
             } else if (!used.contains(appender.name)) {
-                c.disabled = "No logger refers to this appender, so Log4j 1 never created it. Remove the comments to use it.";
+                if (config.dynamicAppenderRefs) {
+                    // Created only once an event reaches it, as Log4j 1 creates only the appenders a logger names
+                    if ("File".equals(c.type) || "RollingFile".equals(c.type)) {
+                        c.attributes.put("createOnDemand", "true");
+                    }
+                } else {
+                    c.disabled = "No logger refers to this appender, so Log4j 1 never created it. Remove the comments to use it.";
+                }
             }
             config.appenders.add(c);
         }
         config.removeAppenderRefs(dropped);
+        // An AsyncAppender whose appenders were all left out passes events nowhere
+        for (boolean changed = true; changed; ) {
+            changed = false;
+            for (int i = 0; i < config.appenders.size(); i++) {
+                Component c = config.appenders.get(i);
+                if ("Async".equals(c.type) && c.children.stream().noneMatch(child -> "AppenderRef".equals(child.type))) {
+                    String reason = "The AsyncAppender " + c.key + " passes events to no appender that Log4j 2 has";
+                    issues.accept("appender " + c.key, reason);
+                    Component unsupported = new Component(null, c.key);
+                    unsupported.comments.addAll(c.comments);
+                    unsupported.notes.add(new Note(reason, appenders.get(c.key).originalLines));
+                    config.appenders.set(i, unsupported);
+                    config.removeAppenderRefs(Collections.singleton(c.key));
+                    changed = true;
+                }
+            }
+        }
     }
 
-    private static void loggerValue(LoggerConfig logger, String value, String key, Log4j1ToLog4j2Mapper mapper,
-                                    Set<String> referenced) {
+    private static void loggerValue(Log4j2Config config, LoggerConfig logger, String value, String key,
+                                    Log4j1ToLog4j2Mapper mapper, Set<String> referenced, java.util.Properties values) {
+        if (value.contains("${")) {
+            // Log4j 1 substitutes before it splits the value, so a variable may hold the level and the appenders, as
+            // in log4j.rootLogger=${hadoop.root.logger}. A system property may name other appenders at run time.
+            logger.levelAndRefs = Log4j1ToLog4j2Mapper.variables(value);
+            config.dynamicAppenderRefs = true;
+            value = resolve(value, values, 0).trim();
+        }
         // PropertyConfigurator#parseCategory
         StringTokenizer st = new StringTokenizer(value, ",");
         if (!(value.startsWith(",") || value.isEmpty()) && st.hasMoreTokens()) {
-            logger.level = mapper.level(st.nextToken(), key);
+            String level = st.nextToken();
+            if (logger.levelAndRefs == null) {
+                logger.level = mapper.level(level, key);
+            }
         }
         while (st.hasMoreTokens()) {
             String appender = st.nextToken().trim();
