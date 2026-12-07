@@ -162,7 +162,7 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
                   <ThresholdFilter level="DEBUG"/>
                   <Appenders>
                       <Console name="console" target="SYSTEM_ERR">
-                          <PatternLayout pattern="%d{ISO8601} %-5p [%c] %m%n"/>
+                          <PatternLayout pattern="%d{DEFAULT} %-5p [%c] %m%n"/>
                           <LevelRangeFilter minLevel="ERROR" maxLevel="INFO" onMatch="ACCEPT" onMismatch="DENY"/>
                       </Console>
                       <RollingFile name="daily" fileName="${sys:java.io.tmpdir}/daily.log" filePattern="${sys:java.io.tmpdir}/daily.log.%d{yyyy-MM-dd}">
@@ -459,7 +459,7 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
               appender.CONSOLE.type = Console
               appender.CONSOLE.name = CONSOLE
               appender.CONSOLE.layout.type = PatternLayout
-              appender.CONSOLE.layout.pattern = %d{ISO8601} - %-5p [%t:%C{1}@%L] - %m%n
+              appender.CONSOLE.layout.pattern = %d{DEFAULT} - %-5p [%t:%C{1}@%L] - %m%n
 
               appender.ROLLINGFILE.type = RollingFile
               appender.ROLLINGFILE.name = ROLLINGFILE
@@ -473,7 +473,7 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
               appender.ROLLINGFILE.strategy.max = 1
               appender.ROLLINGFILE.strategy.fileIndex = min
               appender.ROLLINGFILE.layout.type = PatternLayout
-              appender.ROLLINGFILE.layout.pattern = %d{ISO8601} - %-5p [%t:%C{1}@%L] - %m%n
+              appender.ROLLINGFILE.layout.pattern = %d{DEFAULT} - %-5p [%t:%C{1}@%L] - %m%n
 
               rootLogger = ${sys:zookeeper.root.logger}
               """,
@@ -628,10 +628,53 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
               appender.SYSLOG6.host = ::1
               appender.SYSLOG6.port = 1514
               appender.SYSLOG6.protocol = UDP
+              appender.SYSLOG6.facility = USER
 
               rootLogger.level = INFO
               rootLogger.appenderRef.SYSLOG.ref = SYSLOG
               rootLogger.appenderRef.SYSLOG6.ref = SYSLOG6
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void filtersWithBoundsLeftOut() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, RANGE, MATCH
+              log4j.appender.RANGE=org.apache.log4j.ConsoleAppender
+              log4j.appender.RANGE.layout=org.apache.log4j.TTCCLayout
+              log4j.appender.RANGE.layout.DateFormat=iso8601
+              log4j.appender.RANGE.filter.1=org.apache.log4j.varia.LevelRangeFilter
+              log4j.appender.RANGE.filter.1.LevelMin=WARN
+              log4j.appender.MATCH=org.apache.log4j.ConsoleAppender
+              log4j.appender.MATCH.layout=org.apache.log4j.PatternLayout
+              log4j.appender.MATCH.layout.ConversionPattern=%d{absolute} %m%n
+              log4j.appender.MATCH.filter.1=org.apache.log4j.varia.LevelMatchFilter
+              log4j.appender.MATCH.filter.1.AcceptOnMatch=false
+              """,
+            """
+              appender.RANGE.type = Console
+              appender.RANGE.name = RANGE
+              appender.RANGE.layout.type = PatternLayout
+              appender.RANGE.layout.pattern = %d{DEFAULT} [%t] %p %c %notEmpty{%x }- %m%n
+              appender.RANGE.filter.1.type = LevelRangeFilter
+              appender.RANGE.filter.1.minLevel = OFF
+              appender.RANGE.filter.1.maxLevel = WARN
+              appender.RANGE.filter.1.onMatch = NEUTRAL
+              appender.RANGE.filter.1.onMismatch = DENY
+
+              appender.MATCH.type = Console
+              appender.MATCH.name = MATCH
+              appender.MATCH.layout.type = PatternLayout
+              appender.MATCH.layout.pattern = %d{ABSOLUTE} %m%n
+
+              rootLogger.level = INFO
+              rootLogger.appenderRef.RANGE.ref = RANGE
+              rootLogger.appenderRef.MATCH.ref = MATCH
               """,
             spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
           )

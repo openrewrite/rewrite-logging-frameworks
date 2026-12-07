@@ -196,10 +196,9 @@ final class Log4j1ToLog4j2Mapper {
                 }
                 c.attribute("port", variables(port));
                 c.attribute("protocol", "UDP");
-                String facility = appender.get("Facility");
-                if (facility != null) {
-                    c.attribute("facility", variables(facility).toUpperCase(Locale.ROOT));
-                }
+                // Log4j 1 logs to the USER facility unless set otherwise, Log4j 2 to LOCAL0
+                String facility = appender.get("Facility", "USER");
+                c.attribute("facility", facility.contains("${") ? variables(facility) : facility.toUpperCase(Locale.ROOT));
                 if (appender.layout != null) {
                     issues.accept("appender " + name + " layout",
                             "Log4j 2's Syslog appender formats messages with its own syslog layout, so the Log4j 1 layout is left out");
@@ -351,10 +350,27 @@ final class Log4j1ToLog4j2Mapper {
         Matcher m = DATE_CONVERTER.matcher(pattern);
         StringBuffer s = new StringBuffer();
         while (m.find()) {
-            m.appendReplacement(s, Matcher.quoteReplacement(m.group(1) + datePattern(m.group(2)) + m.group(3)));
+            m.appendReplacement(s, Matcher.quoteReplacement(m.group(1) + dateFormat(m.group(2)) + m.group(3)));
         }
         m.appendTail(s);
         return s.toString();
+    }
+
+    /**
+     * A date format of Log4j 1's {@code %d} converter or {@code DateLayout} for Log4j 2's {@code %d}. Log4j 1 takes
+     * the names {@code ISO8601}, {@code ABSOLUTE} and {@code DATE} in any case, and its {@code ISO8601} separates the
+     * date and the time with a space, as Log4j 2's {@code DEFAULT} does, where Log4j 2's {@code ISO8601} has a
+     * {@code T}.
+     */
+    static String dateFormat(String format) {
+        String name = format.trim().toUpperCase(Locale.ROOT);
+        if ("ISO8601".equals(name)) {
+            return "DEFAULT";
+        }
+        if ("ABSOLUTE".equals(name) || "DATE".equals(name)) {
+            return name;
+        }
+        return datePattern(format);
     }
 
     /**
@@ -463,7 +479,7 @@ final class Log4j1ToLog4j2Mapper {
                 if ("RELATIVE".equalsIgnoreCase(dateFormat)) {
                     pattern.append("%r ");
                 } else if (!"NULL".equalsIgnoreCase(dateFormat)) {
-                    pattern.append("%d{").append(datePattern(dateFormat)).append('}');
+                    pattern.append("%d{").append(dateFormat(dateFormat)).append('}');
                     if (timeZone != null) {
                         pattern.append('{').append(timeZone).append('}');
                     }
@@ -520,18 +536,27 @@ final class Log4j1ToLog4j2Mapper {
                 String levelMin = filter.get("LevelMin");
                 String levelMax = filter.get("LevelMax");
                 boolean acceptOnMatch = toBoolean(filter.get("AcceptOnMatch"), false);
+                // A bound Log4j 1 leaves out is open; Log4j 2 before 2.21 takes ERROR for a level left out
+                String minLevel = levelMax == null ? null : level(levelMax, "appender " + appender.name + " filter");
+                String maxLevel = levelMin == null ? null : level(levelMin, "appender " + appender.name + " filter");
                 c = new Component("LevelRangeFilter", key)
-                        .attribute("minLevel", levelMax == null ? null : level(levelMax, "appender " + appender.name + " filter"))
-                        .attribute("maxLevel", levelMin == null ? null : level(levelMin, "appender " + appender.name + " filter"))
+                        .attribute("minLevel", minLevel == null ? "OFF" : minLevel)
+                        .attribute("maxLevel", maxLevel == null ? "ALL" : maxLevel)
                         .attribute("onMatch", acceptOnMatch ? "ACCEPT" : "NEUTRAL")
                         .attribute("onMismatch", "DENY");
                 break;
             }
             case "org.apache.log4j.varia.LevelMatchFilter": {
-                String level = filter.get("LevelToMatch");
+                String levelToMatch = filter.get("LevelToMatch");
+                String level = levelToMatch == null ? null : level(levelToMatch, "appender " + appender.name + " filter");
+                if (level == null) {
+                    // Log4j 1 lets every event through such a filter, while Log4j 2 would match ERROR
+                    filter.params.values().forEach(param -> param.used = true);
+                    return null;
+                }
                 boolean acceptOnMatch = toBoolean(filter.get("AcceptOnMatch"), true);
                 c = new Component("LevelMatchFilter", key)
-                        .attribute("level", level == null ? "ERROR" : level(level, "appender " + appender.name + " filter"))
+                        .attribute("level", level)
                         .attribute("onMatch", acceptOnMatch ? "ACCEPT" : "DENY")
                         .attribute("onMismatch", "NEUTRAL");
                 break;

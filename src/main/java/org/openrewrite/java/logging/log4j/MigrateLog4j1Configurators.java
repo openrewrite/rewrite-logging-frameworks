@@ -30,6 +30,7 @@ import org.openrewrite.java.tree.TypeUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 @EqualsAndHashCode(callSuper = false)
@@ -61,6 +62,8 @@ public class MigrateLog4j1Configurators extends ScanningRecipe<Log4j1Configurati
 
     private static final MethodMatcher GET_LOGGER_REPOSITORY =
             new MethodMatcher("org.apache.log4j.LogManager getLoggerRepository()");
+
+    private static final MethodMatcher SYSTEM_PROPERTY = new MethodMatcher("java.lang.System getProperty(String, String)");
 
     private static final MethodMatcher BASIC_CONFIGURE = new MethodMatcher(BASIC_CONFIGURATOR + " configure()");
 
@@ -163,6 +166,23 @@ public class MigrateLog4j1Configurators extends ScanningRecipe<Log4j1Configurati
                     }
 
                     private J loadFile(J.MethodInvocation m, Expression path, ExecutionContext ctx) {
+                        // A literal in System.getProperty("log4j.configuration", "log4j.properties") is only the
+                        // default, while the property names a Log4j 1 file at run time
+                        boolean fromProperty = new JavaIsoVisitor<AtomicBoolean>() {
+                            @Override
+                            public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, AtomicBoolean found) {
+                                if (SYSTEM_PROPERTY.matches(method)) {
+                                    found.set(true);
+                                }
+                                return super.visitMethodInvocation(method, found);
+                            }
+                        }.reduce(path, new AtomicBoolean(), getCursor()).get();
+                        if (fromProperty) {
+                            report(m, "The path comes from a system property, which may name a Log4j 1 configuration file " +
+                                      "at run time; point it at a converted file and replace the call with " +
+                                      "Configurator.reconfigure by hand", ctx);
+                            return m;
+                        }
                         // The call changes only together with the path, which has to name a converted file
                         List<J.Literal> literals = new JavaIsoVisitor<List<J.Literal>>() {
                             @Override
@@ -195,10 +215,19 @@ public class MigrateLog4j1Configurators extends ScanningRecipe<Log4j1Configurati
                             @Override
                             public J.Literal visitLiteral(J.Literal literal, Integer p) {
                                 if (renamed.contains(literal)) {
-                                    String value = Log4j1ConfigurationFiles.rename((String) literal.getValue());
+                                    String oldValue = (String) literal.getValue();
+                                    String value = Log4j1ConfigurationFiles.rename(oldValue);
                                     String source = literal.getValueSource();
-                                    return literal.withValue(value).withValueSource(source == null ? null :
-                                            source.replace(literal.getValue().toString(), value));
+                                    if (source != null) {
+                                        // The source escapes what the value holds, such as the \ of a Windows path,
+                                        // so only the file name, which has nothing to escape, is replaced in it
+                                        String oldName = oldValue.substring(Log4j1ConfigurationFiles.fileNameStart(oldValue));
+                                        String newName = value.substring(Log4j1ConfigurationFiles.fileNameStart(value));
+                                        int at = source.lastIndexOf(oldName);
+                                        source = at < 0 ? source :
+                                                source.substring(0, at) + newName + source.substring(at + oldName.length());
+                                    }
+                                    return literal.withValue(value).withValueSource(source);
                                 }
                                 return literal;
                             }

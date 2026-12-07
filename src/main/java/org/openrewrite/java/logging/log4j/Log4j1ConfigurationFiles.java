@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
 final class Log4j1ConfigurationFiles {
 
     private static final Pattern LOG4J_NAME = Pattern.compile("(?i)(log4j)([._-][^/]*)?\\.(properties|xml)");
-    private static final Pattern LOG4J2_CONFIG = Pattern.compile("(?i)log4j2(-test)?\\.(properties|xml|ya?ml|json|jsn)");
+    private static final Pattern LOG4J2_CONFIG = Pattern.compile("(?i)log4j2(-test)?(-spring)?\\.(properties|xml|ya?ml|json|jsn)");
     private static final MethodMatcher CONFIGURE_AND_WATCH_PROPERTIES =
             new MethodMatcher("org.apache.log4j.PropertyConfigurator configureAndWatch(String, ..)");
     private static final MethodMatcher CONFIGURE_AND_WATCH_XML =
@@ -74,9 +74,7 @@ final class Log4j1ConfigurationFiles {
             new JavaIsoVisitor<ExecutionContext>() {
                 @Override
                 public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
-                    if ((CONFIGURE_AND_WATCH_PROPERTIES.matches(method) || CONFIGURE_AND_WATCH_XML.matches(method)) &&
-                        method.getArguments().get(0) instanceof J.Literal) {
-                        Object value = ((J.Literal) method.getArguments().get(0)).getValue();
+                    if (CONFIGURE_AND_WATCH_PROPERTIES.matches(method) || CONFIGURE_AND_WATCH_XML.matches(method)) {
                         long delay = 60_000; // FileWatchdog.DEFAULT_DELAY
                         if (method.getArguments().size() > 1) {
                             Expression arg = method.getArguments().get(1);
@@ -84,9 +82,18 @@ final class Log4j1ConfigurationFiles {
                                 delay = ((Number) Objects.requireNonNull(((J.Literal) arg).getValue())).longValue();
                             }
                         }
-                        if (value instanceof String) {
-                            watched.put((String) value, delay);
-                        }
+                        // MigrateLog4j1Configurators rewrites the call when any string literal of its path names a
+                        // converted file, such as in dir + "/log4j.properties", so each of them is watched
+                        long watchDelay = delay;
+                        new JavaIsoVisitor<Integer>() {
+                            @Override
+                            public J.Literal visitLiteral(J.Literal literal, Integer p) {
+                                if (literal.getValue() instanceof String) {
+                                    watched.put((String) literal.getValue(), watchDelay);
+                                }
+                                return literal;
+                            }
+                        }.visit(method.getArguments().get(0), 0);
                     }
                     return super.visitMethodInvocation(method, ctx);
                 }
@@ -202,8 +209,16 @@ final class Log4j1ConfigurationFiles {
      * The path written in code for the converted file, with the file name changed the way the file's is.
      */
     static String rename(String literal) {
-        int slash = Math.max(literal.lastIndexOf('/'), literal.lastIndexOf('\\'));
-        return literal.substring(0, slash + 1) + targetName(literal.substring(slash + 1));
+        int start = fileNameStart(literal);
+        return literal.substring(0, start) + targetName(literal.substring(start));
+    }
+
+    /**
+     * Where the file name of a path written in code starts: after its last separator, or after a scheme such as
+     * {@code file:} or {@code classpath:} that is followed by no separator.
+     */
+    static int fileNameStart(String literal) {
+        return Math.max(Math.max(literal.lastIndexOf('/'), literal.lastIndexOf('\\')), literal.lastIndexOf(':')) + 1;
     }
 
     private static boolean matches(String literal, Path file) {

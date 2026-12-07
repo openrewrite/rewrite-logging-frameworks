@@ -175,6 +175,47 @@ class MigrateLog4j1ConfigurationTest implements RewriteTest {
     }
 
     @Test
+    void windowsPathAndWatchedConcatenation() {
+        rewriteRun(
+          java(
+            """
+              import org.apache.log4j.PropertyConfigurator;
+
+              class Main {
+                  static void init(String dir) {
+                      PropertyConfigurator.configure("conf\\\\log4j.properties");
+                      PropertyConfigurator.configureAndWatch(dir + "/log4j.properties", 30000);
+                  }
+              }
+              """,
+            """
+              import org.apache.logging.log4j.core.config.Configurator;
+
+              import java.io.File;
+
+              class Main {
+                  static void init(String dir) {
+                      Configurator.reconfigure(new File("conf\\\\log4j2.properties").toURI());
+                      Configurator.reconfigure(new File(dir + "/log4j2.properties").toURI());
+                  }
+              }
+              """
+          ),
+          properties(
+            """
+              log4j.rootLogger=INFO
+              """,
+            """
+              monitorInterval = 30
+
+              rootLogger.level = INFO
+              """,
+            spec -> spec.path("conf/log4j.properties")
+          )
+        );
+    }
+
+    @Test
     void doConfigureWithLoggerRepository() {
         rewriteRun(
           java(
@@ -266,6 +307,36 @@ class MigrateLog4j1ConfigurationTest implements RewriteTest {
                       }
                   }
                   """
+              )
+            );
+        }
+
+        @Test
+        void pathFromSystemProperty() {
+            rewriteRun(
+              spec -> spec.dataTable(UnmigratedLog4j1Configuration.Row.class, rows -> assertThat(rows).containsExactly(
+                new UnmigratedLog4j1Configuration.Row("Main.java", "PropertyConfigurator.configure(String)",
+                  "The path comes from a system property, which may name a Log4j 1 configuration file at run time; " +
+                  "point it at a converted file and replace the call with Configurator.reconfigure by hand"))),
+              java(
+                """
+                  import org.apache.log4j.PropertyConfigurator;
+
+                  class Main {
+                      static void init() {
+                          PropertyConfigurator.configure(System.getProperty("log4j.configuration", "log4j.properties"));
+                      }
+                  }
+                  """
+              ),
+              properties(
+                """
+                  log4j.rootLogger=INFO
+                  """,
+                """
+                  rootLogger.level = INFO
+                  """,
+                spec -> spec.path("log4j.properties")
               )
             );
         }
