@@ -581,6 +581,168 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
     }
 
     @Test
+    void thresholdNothingDefines() {
+        rewriteRun(
+          xml(
+            """
+              <?xml version="1.0" encoding="UTF-8"?>
+              <log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/">
+                  <appender name="file" class="org.apache.log4j.FileAppender">
+                      <param name="file" value="${java.io.tmpdir}/app.log"/>
+                      <param name="threshold" value="${app.log.level}"/>
+                      <layout class="org.apache.log4j.SimpleLayout"/>
+                      <filter class="org.apache.log4j.varia.LevelRangeFilter">
+                          <param name="LevelMin" value="${app.log.min}"/>
+                          <param name="LevelMax" value="WARN"/>
+                      </filter>
+                  </appender>
+                  <logger name="com.example">
+                      <level value="${app.example.level}"/>
+                  </logger>
+                  <root>
+                      <level value="INFO"/>
+                      <appender-ref ref="file"/>
+                  </root>
+              </log4j:configuration>
+              """,
+            """
+              <?xml version="1.0" encoding="UTF-8"?>
+              <Configuration>
+                  <Appenders>
+                      <File name="file" fileName="${sys:java.io.tmpdir}/app.log">
+                          <PatternLayout pattern="%p - %m%n"/>
+                          <Filters>
+                              <ThresholdFilter level="${sys:app.log.level:-DEBUG}"/>
+                              <LevelRangeFilter minLevel="WARN" maxLevel="${sys:app.log.min:-DEBUG}" onMatch="NEUTRAL" onMismatch="DENY"/>
+                          </Filters>
+                      </File>
+                  </Appenders>
+                  <Loggers>
+                      <Logger name="com.example" level="${sys:app.example.level:-DEBUG}"/>
+                      <Root level="INFO">
+                          <AppenderRef ref="file"/>
+                      </Root>
+                  </Loggers>
+              </Configuration>
+              """,
+            spec -> spec.path("src/main/resources/log4j.xml").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void escapesInXmlParams() {
+        rewriteRun(
+          xml(
+            """
+              <?xml version="1.0" encoding="UTF-8"?>
+              <log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/">
+                  <appender name="file" class="org.apache.log4j.FileAppender">
+                      <param name="file" value="C:\\\\logs\\\\app.log"/>
+                      <layout class="org.apache.log4j.PatternLayout">
+                          <param name="ConversionPattern" value="%d\\t%p\\t%m
+                              - %c\\n"/>
+                      </layout>
+                  </appender>
+                  <root>
+                      <level value="INFO"/>
+                      <appender-ref ref="file"/>
+                  </root>
+              </log4j:configuration>
+              """,
+            """
+              <?xml version="1.0" encoding="UTF-8"?>
+              <Configuration>
+                  <Appenders>
+                      <File name="file" fileName="C:\\logs\\app.log">
+                          <PatternLayout pattern="%d&#9;%p&#9;%m                 - %c&#10;"/>
+                      </File>
+                  </Appenders>
+                  <Loggers>
+                      <Root level="INFO">
+                          <AppenderRef ref="file"/>
+                      </Root>
+                  </Loggers>
+              </Configuration>
+              """,
+            spec -> spec.path("src/main/resources/log4j.xml")
+          )
+        );
+    }
+
+    @Test
+    void patternDetails() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, stdout, stderr
+              log.pattern=%d{ss.SSSS} %x %m%n
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              log4j.appender.stdout.layout=org.apache.log4j.PatternLayout
+              log4j.appender.stdout.layout.ConversionPattern=%d{HH:mm:ss S} %-5p %3x - %m\\n
+              log4j.appender.stderr=org.apache.log4j.ConsoleAppender
+              log4j.appender.stderr.Target=System.err
+              log4j.appender.stderr.layout=org.apache.log4j.PatternLayout
+              log4j.appender.stderr.layout.ConversionPattern=${log.pattern}
+              """,
+            """
+              property.log.pattern = %d{ss.'0'SSS} %notEmpty{%x} %m%n
+
+              appender.stdout.type = Console
+              appender.stdout.name = stdout
+              appender.stdout.layout.type = PatternLayout
+              appender.stdout.layout.pattern = %d{HH:mm:ss SSS} %-5p %3notEmpty{%x} - %m\\n
+
+              appender.stderr.type = Console
+              appender.stderr.name = stderr
+              appender.stderr.target = SYSTEM_ERR
+              appender.stderr.layout.type = PatternLayout
+              appender.stderr.layout.pattern = ${sys:log.pattern}
+
+              rootLogger.level = INFO
+              rootLogger.appenderRef.stdout.ref = stdout
+              rootLogger.appenderRef.stderr.ref = stderr
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void numberNothingDefines() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, file
+              log4j.appender.file=org.apache.log4j.RollingFileAppender
+              log4j.appender.file.File=${java.io.tmpdir}/app.log
+              log4j.appender.file.MaxFileSize=${app.log.size}
+              log4j.appender.file.MaxBackupIndex=${app.log.backups}
+              log4j.appender.file.layout=org.apache.log4j.SimpleLayout
+              """,
+            """
+              appender.file.type = RollingFile
+              appender.file.name = file
+              appender.file.fileName = ${sys:java.io.tmpdir}/app.log
+              appender.file.filePattern = ${sys:java.io.tmpdir}/app.log.%i
+              appender.file.policies.type = Policies
+              appender.file.policies.size.type = SizeBasedTriggeringPolicy
+              appender.file.policies.size.size = ${sys:app.log.size:-10 MB}
+              appender.file.strategy.type = DefaultRolloverStrategy
+              appender.file.strategy.max = ${sys:app.log.backups:-1}
+              appender.file.strategy.fileIndex = min
+              appender.file.layout.type = PatternLayout
+              appender.file.layout.pattern = %p - %m%n
+
+              rootLogger.level = INFO
+              rootLogger.appenderRef.file.ref = file
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
     void loggerDeclaredAgainAndLevelParam() {
         rewriteRun(
           xml(

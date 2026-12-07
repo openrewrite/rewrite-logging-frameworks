@@ -121,8 +121,9 @@ final class Log4j1PropertiesReader {
             }
             seenEntry = true;
             String key = entry.getKey().trim();
-            String value = values.getProperty(key, "").trim();
-            String original = key + "=" + value;
+            // Log4j 1 sets a text option, such as a conversion pattern ending in a newline, without trimming it
+            String value = values.getProperty(key, "");
+            String original = key + "=" + value.trim();
 
             if (ROOT_LOGGER.equals(key) || ROOT_CATEGORY.equals(key)) {
                 rootComments.addAll(pending);
@@ -150,7 +151,9 @@ final class Log4j1PropertiesReader {
                 config.header.addAll(pending);
                 config.notes.add(new Note(reason, singletonList(original)));
             } else {
-                config.properties.put(key, Log4j1ToLog4j2Mapper.variables(value));
+                String property = Log4j1ToLog4j2Mapper.variables(value);
+                config.properties.put(key, usedInConversionPattern(key, values) ?
+                        Log4j1ToLog4j2Mapper.conversionPattern(property) : property);
                 if (!pending.isEmpty()) {
                     config.propertyComments.put(key, new ArrayList<>(pending));
                 }
@@ -207,6 +210,19 @@ final class Log4j1PropertiesReader {
     private static boolean usedAsVariable(String key, java.util.Properties values) {
         for (String name : values.stringPropertyNames()) {
             if (values.getProperty(name).contains("${" + key + "}")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a conversion pattern of the file uses the key as a variable, so that its value is a pattern too.
+     */
+    private static boolean usedInConversionPattern(String key, java.util.Properties values) {
+        for (String name : values.stringPropertyNames()) {
+            if (name.toLowerCase(Locale.ROOT).endsWith(".conversionpattern") &&
+                values.getProperty(name).contains("${" + key + "}")) {
                 return true;
             }
         }

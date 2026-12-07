@@ -68,10 +68,14 @@ final class Log4j1XmlReader {
 
     static Log4j2Config read(Xml.Document document) {
         Log4j2Config config = new Log4j2Config();
+        config.emptyLevelIsDebug = true;
         Log4j1ToLog4j2Mapper mapper = new Log4j1ToLog4j2Mapper(config.notes);
         for (Misc misc : document.getProlog().getMisc()) {
             if (misc instanceof Xml.Comment) {
                 config.header.add(commentText(((Xml.Comment) misc).getText()));
+            } else if (misc instanceof Xml.DocTypeDecl && print(misc).contains("<!ENTITY")) {
+                config.notes.add(new Note("The DOCTYPE declares entities, which the Log4j 2 configuration leaves out; " +
+                                          "replace each use, such as &name;, with its value", singletonList(print(misc))));
             }
         }
 
@@ -177,7 +181,8 @@ final class Log4j1XmlReader {
                         logger.notes.add(new Note("Log4j 2 has no counterpart of the custom level class " + attribute(child, "class"),
                                 singletonList(print(child))));
                     } else if (value != null) {
-                        String level = mapper.level(value, setting);
+                        // DOMConfigurator reads an empty level as DEBUG
+                        String level = value.trim().isEmpty() ? "DEBUG" : mapper.level(value, setting);
                         if (level != null || !isRoot) {
                             logger.level = level;
                         }
@@ -247,16 +252,60 @@ final class Log4j1XmlReader {
 
     private static void param(Log4j1Element element, Xml.Tag param) {
         String name = attribute(param, "name");
-        String value = attribute(param, "value");
+        // DOMConfigurator doesn't trim a value
+        String value = untrimmedAttribute(param, "value");
         if (name != null && value != null) {
-            element.param(name, value, print(param));
+            element.param(name, convertSpecialChars(value), print(param));
         }
     }
 
+    /**
+     * Reads the escapes DOMConfigurator reads in the value of a {@code <param>}, as
+     * {@code OptionConverter.convertSpecialChars} does: {@code \n}, {@code \r}, {@code \t} and {@code \f} as control
+     * characters, and a backslash before any other character as that character, so {@code C:\\logs} names
+     * {@code C:\logs}.
+     */
+    static String convertSpecialChars(String value) {
+        if (value.indexOf('\\') < 0) {
+            return value;
+        }
+        StringBuilder s = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '\\' && i + 1 < value.length()) {
+                c = value.charAt(++i);
+                switch (c) {
+                    case 'n':
+                        c = '\n';
+                        break;
+                    case 'r':
+                        c = '\r';
+                        break;
+                    case 't':
+                        c = '\t';
+                        break;
+                    case 'f':
+                        c = '\f';
+                        break;
+                    default:
+                }
+            }
+            s.append(c);
+        }
+        return s.toString();
+    }
+
     private static @Nullable String attribute(Xml.Tag tag, String name) {
+        String value = untrimmedAttribute(tag, name);
+        return value == null ? null : value.trim();
+    }
+
+    private static @Nullable String untrimmedAttribute(Xml.Tag tag, String name) {
         for (Xml.Attribute attribute : tag.getAttributes()) {
             if (name.equals(attribute.getKeyAsString())) {
-                return unescape(attribute.getValueAsString()).trim();
+                // An XML parser reads a line break or tab written in an attribute value as a space
+                String value = attribute.getValueAsString().replace("\r\n", " ").replaceAll("[\r\n\t]", " ");
+                return unescape(value);
             }
         }
         return null;

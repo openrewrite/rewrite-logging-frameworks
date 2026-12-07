@@ -45,7 +45,8 @@ final class Log4j1ToLog4j2Mapper {
 
     /**
      * The most letters {@code java.time.format.DateTimeFormatter}, which Log4j 2.25 and later format dates with, takes
-     * for a field. Log4j 1 uses {@code SimpleDateFormat}, which takes any number.
+     * for a field. Log4j 1 uses {@code SimpleDateFormat}, which takes any number. {@code S} is the milliseconds for
+     * {@code SimpleDateFormat} and a fraction of a second for {@code DateTimeFormatter}, which agree at three letters.
      */
     private static final Map<Character, Integer> MAX_LETTERS = new HashMap<>();
 
@@ -56,6 +57,7 @@ final class Log4j1ToLog4j2Mapper {
         MAX_LETTERS.put('a', 1);
         MAX_LETTERS.put('D', 3);
         MAX_LETTERS.put('E', 4);
+        MAX_LETTERS.put('S', 3);
     }
 
     private static final Pattern VARIABLE = Pattern.compile("\\$\\{([^}:$]+)}");
@@ -369,10 +371,10 @@ final class Log4j1ToLog4j2Mapper {
         }
         m.appendTail(s);
         // Log4j 1 prints nothing for an empty NDC, where Log4j 2's %x prints []
-        return NDC_CONVERTER.matcher(s).replaceAll("%notEmpty{%x}");
+        return NDC_CONVERTER.matcher(s).replaceAll("%$1notEmpty{%x}");
     }
 
-    private static final Pattern NDC_CONVERTER = Pattern.compile("(?<!%)%x(?![{\\w])");
+    private static final Pattern NDC_CONVERTER = Pattern.compile("(?<!%)%(-?\\d*(?:\\.\\d+)?)x(?![{\\w])");
 
     /**
      * A date format of Log4j 1's {@code %d} converter or {@code DateLayout} for Log4j 2's {@code %d}. Log4j 1 takes
@@ -393,7 +395,7 @@ final class Log4j1ToLog4j2Mapper {
 
     /**
      * Shortens the runs of letters that {@code SimpleDateFormat} takes and {@code DateTimeFormatter} rejects, such as
-     * {@code sss} or {@code aa}, outside quoted text.
+     * {@code sss} or {@code aa}, outside quoted text, and widens {@code S} to the milliseconds it prints.
      */
     static String datePattern(String pattern) {
         if (pattern.contains("${")) {
@@ -424,7 +426,12 @@ final class Log4j1ToLog4j2Mapper {
                     s.append('\'').append(zeros).append('\'');
                 }
             }
-            for (int k = 0; k < (max == null ? run : Math.min(run, max)); k++) {
+            int letters = max == null ? run : Math.min(run, max);
+            if (c == 'S' && !quoted && run < 3) {
+                // SimpleDateFormat prints the milliseconds for "S", where DateTimeFormatter prints tenths of a second
+                letters = 3;
+            }
+            for (int k = 0; k < letters; k++) {
                 s.append(c);
             }
             i += run;
@@ -433,11 +440,6 @@ final class Log4j1ToLog4j2Mapper {
     }
 
     /**
-     * Turns a {@code DailyRollingFileAppender} date pattern, such as {@code '.'yyyy-MM-dd}, into the date part of a
-     * Log4j 2 file pattern, such as {@code .%d{yyyy-MM-dd}}. Quoted text and punctuation before the first and after
-     * the last date field move outside the {@code %d} converter.
-     */
-    /**
      * The file name as literal text of a {@code filePattern}, in which {@code %} starts a converter, as in a file name
      * such as {@code %HOME%/logs/app.log} that Log4j 1 reads as written.
      */
@@ -445,6 +447,11 @@ final class Log4j1ToLog4j2Mapper {
         return fileName.replace("%", "%%");
     }
 
+    /**
+     * Turns a {@code DailyRollingFileAppender} date pattern, such as {@code '.'yyyy-MM-dd}, into the date part of a
+     * Log4j 2 file pattern, such as {@code .%d{yyyy-MM-dd}}. Quoted text and punctuation before the first and after
+     * the last date field move outside the {@code %d} converter.
+     */
     static String filePatternDate(String datePattern) {
         // Split into literal text and runs of SimpleDateFormat letters
         List<String[]> tokens = new ArrayList<>(); // {kind, source, literal}
@@ -505,7 +512,7 @@ final class Log4j1ToLog4j2Mapper {
             case "org.apache.log4j.PatternLayout":
             case "org.apache.log4j.EnhancedPatternLayout":
                 c = new Component("PatternLayout", "layout")
-                        .attribute("pattern", conversionPattern(variables(layout.get("ConversionPattern", "%m%n"))));
+                        .attribute("pattern", conversionPattern(variables(layout.text("ConversionPattern") == null ? "%m%n" : layout.text("ConversionPattern"))));
                 break;
             case "org.apache.log4j.SimpleLayout":
                 c = new Component("PatternLayout", "layout").attribute("pattern", "%p - %m%n");

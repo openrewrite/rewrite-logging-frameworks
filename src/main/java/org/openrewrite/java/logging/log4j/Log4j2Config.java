@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
+import static java.util.Collections.singletonMap;
 
 /**
  * A Log4j 2.x configuration converted from a Log4j 1.x one, written either in the Log4j 2 properties format or in
@@ -138,6 +139,12 @@ final class Log4j2Config {
     final Map<String, String> appenderRefLevels = new HashMap<>();
 
     /**
+     * Whether Log4j 1 read an empty logger level as {@code DEBUG}, as DOMConfigurator does, rather than leaving the
+     * logger to inherit its level, as PropertyConfigurator does.
+     */
+    boolean emptyLevelIsDebug;
+
+    /**
      * Whether a variable names the appenders of a logger, so which appenders are used is only known at run time.
      */
     boolean dynamicAppenderRefs;
@@ -225,17 +232,65 @@ final class Log4j2Config {
     private static final Pattern SYS_VARIABLE = Pattern.compile("\\$\\{sys:([^{}:]+)}");
 
     /**
-     * Log4j 1 reads a variable that is neither a system property nor one of the file's properties as empty, and an
-     * empty level leaves a logger as it is: the root at {@code DEBUG}, any other logger inheriting its level. Log4j 2
-     * keeps such a variable as text and rejects an empty level, so each variable the file doesn't define gets a default:
-     * in a level, the level the logger would otherwise have, and anywhere else the empty text.
+     * Log4j 1 reads a variable that is neither a system property nor one of the file's properties as empty. Log4j 2
+     * keeps such a variable as text and rejects an empty level, so each variable the file doesn't define gets the
+     * default Log4j 1 would have used:
+     * <ul>
+     *     <li>in a logger level, {@code DEBUG} in an XML file; in a properties file, {@code DEBUG} for the root and the
+     *     inherited level for any other logger, which PropertyConfigurator leaves as it is;</li>
+     *     <li>in an appender threshold or a level range bound, {@code DEBUG};</li>
+     *     <li>in the threshold of the whole configuration, {@code ALL}, and in a level match filter, a level no event
+     *     has, as Log4j 1 leaves both out;</li>
+     *     <li>in a number, such as a file size or a port, Log4j 1's default of the option;</li>
+     *     <li>anywhere else, the empty text.</li>
+     * </ul>
      */
-    private void defaultLevels() {
+    private void defaultVariables() {
         defaultLevel(root, "DEBUG");
         List<LoggerConfig> byDepth = new ArrayList<>(loggers.values());
         byDepth.sort(Comparator.comparingInt(l -> Objects.requireNonNull(l.name).length()));
         for (LoggerConfig logger : byDepth) {
-            defaultLevel(logger, inheritedLevel(Objects.requireNonNull(logger.name)));
+            defaultLevel(logger, emptyLevelIsDebug ? "DEBUG" : inheritedLevel(Objects.requireNonNull(logger.name)));
+        }
+        for (Component filter : filters) {
+            defaultComponentValues(filter, "ALL");
+        }
+        for (Component appender : appenders) {
+            defaultComponentValues(appender, "DEBUG");
+        }
+        appenderRefLevels.replaceAll((appender, level) -> defaults(level, "DEBUG"));
+    }
+
+    /**
+     * Log4j 1's default of each number option, which it keeps when a variable leaves the option empty, by the Log4j 2
+     * component and attribute the option becomes. Log4j 2 fails to create the appender of an empty number.
+     */
+    private static final Map<String, Map<String, String>> NUMBER_DEFAULTS = new HashMap<>();
+
+    static {
+        NUMBER_DEFAULTS.put("SizeBasedTriggeringPolicy", singletonMap("size", "10 MB"));
+        NUMBER_DEFAULTS.put("DefaultRolloverStrategy", singletonMap("max", "1"));
+        NUMBER_DEFAULTS.put("Syslog", singletonMap("port", "514"));
+        NUMBER_DEFAULTS.put("Async", singletonMap("bufferSize", "128"));
+        NUMBER_DEFAULTS.put("File", singletonMap("bufferSize", "8192"));
+        NUMBER_DEFAULTS.put("RollingFile", singletonMap("bufferSize", "8192"));
+    }
+
+    private void defaultComponentValues(Component c, String threshold) {
+        if ("ThresholdFilter".equals(c.type) || "AppenderRef".equals(c.type)) {
+            c.attributes.computeIfPresent("level", (k, level) -> defaults(level, threshold));
+        } else if ("LevelRangeFilter".equals(c.type)) {
+            c.attributes.computeIfPresent("minLevel", (k, level) -> defaults(level, "DEBUG"));
+            c.attributes.computeIfPresent("maxLevel", (k, level) -> defaults(level, "DEBUG"));
+        } else if ("LevelMatchFilter".equals(c.type)) {
+            // No event is logged at OFF, so the filter matches none
+            c.attributes.computeIfPresent("level", (k, level) -> defaults(level, "OFF"));
+        }
+        for (Map.Entry<String, String> number : NUMBER_DEFAULTS.getOrDefault(c.type, emptyMap()).entrySet()) {
+            c.attributes.computeIfPresent(number.getKey(), (k, value) -> defaults(value, number.getValue()));
+        }
+        for (Component child : c.children) {
+            defaultComponentValues(child, threshold);
         }
     }
 
@@ -284,7 +339,11 @@ final class Log4j2Config {
         Matcher m = SYS_VARIABLE.matcher(value);
         StringBuffer s = new StringBuffer();
         while (m.find()) {
-            String replacement = properties.containsKey(m.group(1)) || JVM_PROPERTIES.contains(m.group(1)) ? m.group() : "${sys:" + m.group(1) + ":-" + defaultValue + "}";
+            String name = m.group(1);
+            String replacement = properties.containsKey(name) || JVM_PROPERTIES.contains(name) ? m.group() :
+                    // A logger whose level is the variable its parent's level is already has the parent's default
+                    defaultValue.startsWith("${sys:" + name + ":-") ? defaultValue :
+                    "${sys:" + name + ":-" + defaultValue + "}";
             m.appendReplacement(s, Matcher.quoteReplacement(replacement));
         }
         m.appendTail(s);
@@ -292,7 +351,7 @@ final class Log4j2Config {
     }
 
     String toProperties() {
-        defaultLevels();
+        defaultVariables();
         return defaults(propertiesText(), "");
     }
 
@@ -498,7 +557,7 @@ final class Log4j2Config {
     // ------------------------------------------------------------------------------------------------------------
 
     String toXml(String prolog, String indent) {
-        defaultLevels();
+        defaultVariables();
         return defaults(xmlText(prolog, indent), "");
     }
 

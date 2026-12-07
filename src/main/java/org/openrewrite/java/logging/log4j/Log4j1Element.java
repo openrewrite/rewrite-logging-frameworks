@@ -84,6 +84,20 @@ final class Log4j1Element {
         return param.value.trim();
     }
 
+    /**
+     * Looks an option up without trimming it, as Log4j 1 sets an option of type {@code String}, such as a conversion
+     * pattern ending in a newline or a space.
+     */
+    @Nullable
+    String text(String name) {
+        Param param = param(name);
+        if (param == null) {
+            return null;
+        }
+        param.used = true;
+        return param.value;
+    }
+
     @Nullable
     Param param(String name) {
         return params.get(decapitalize(name));
