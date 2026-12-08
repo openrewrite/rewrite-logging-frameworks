@@ -34,6 +34,7 @@ import java.util.regex.Pattern;
 public class AddLog4j2RollingFilePattern extends Recipe {
 
     private static final Pattern FILE_NAME = Pattern.compile("appender\\.([^.]+)\\.fileName");
+    private static final Pattern TRAILING = Pattern.compile("^[ \\t]+(?=\\r?\\n|$)");
     private static final Pattern DATE_PATTERN = Pattern.compile("log4j\\.appender\\.([^.]+)\\.[Dd]atePattern");
 
     String displayName = "Add the file pattern of a Log4j 2.x rolling file appender";
@@ -61,7 +62,13 @@ public class AddLog4j2RollingFilePattern extends Recipe {
                         }
                     }
                 }
-                return file.withContent(ListUtils.flatMap(file.getContent(), content -> {
+                String[] removedPrefix = {""};
+                Properties.File f = file.withContent(ListUtils.flatMap(file.getContent(), content -> {
+                    if (!removedPrefix[0].isEmpty()) {
+                        // The whitespace at the end of the line before a removed entry, which Log4j 1 prints in a pattern
+                        content = (Properties.Content) content.withPrefix(removedPrefix[0] + content.getPrefix());
+                        removedPrefix[0] = "";
+                    }
                     if (!(content instanceof Properties.Entry)) {
                         return content;
                     }
@@ -70,6 +77,8 @@ public class AddLog4j2RollingFilePattern extends Recipe {
                     if (dateMatcher.matches() && isRollingFile(dateMatcher.group(1), values) &&
                         !values.getOrDefault("appender." + dateMatcher.group(1) + ".fileName", "").isEmpty()) {
                         // The date pattern is part of the file pattern now
+                        Matcher trailing = TRAILING.matcher(entry.getPrefix());
+                        removedPrefix[0] = trailing.find() ? trailing.group() : "";
                         return null;
                     }
                     Matcher m = FILE_NAME.matcher(entry.getKey());
@@ -88,6 +97,7 @@ public class AddLog4j2RollingFilePattern extends Recipe {
                     }
                     return entries;
                 }));
+                return f.withEof(removedPrefix[0] + f.getEof());
             }
         };
     }

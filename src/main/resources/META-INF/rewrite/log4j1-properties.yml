@@ -216,6 +216,56 @@ recipeList:
   - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
       log4j1Class: org.apache.log4j.EnhancedPatternLayout
       type: PatternLayout
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: PatternLayout
+      option: layout.ConversionPattern
+      key: layout.pattern
+  # Conversions that print otherwise in Log4j 2: an empty NDC, which Log4j 2 prints as [], and the ISO 8601 date, which
+  # Log4j 2 prints with a T
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<!notEmpty\{)(?<!%)((?:%%)*%-?\d*(?:\.\d+)?)x(?![a-zA-Z{])'
+      newValue: '$1notEmpty{%x}'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<!%)((?:%%)*%-?\d*(?:\.\d+)?d)\{(?i:ISO8601)\}'
+      newValue: '$1{yyyy-MM-dd HH:mm:ss,SSS}'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<!%)((?:%%)*%-?\d*(?:\.\d+)?d)\{(?i:absolute)\}'
+      newValue: '$1{ABSOLUTE}'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<!%)((?:%%)*%-?\d*(?:\.\d+)?d)\{(?i:date)\}'
+      newValue: '$1{DATE}'
+      regex: true
+      relaxedBinding: false
+  # SimpleDateFormat prints milliseconds where Log4j 2 prints a fraction of a second, and pads seconds to the number
+  # of letters where Log4j 2 takes at most two
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<=%-?\d{0,3}(?:\.\d{1,3})?d\{(?!ABSOLUTE\})[^}'']{0,80})(?<!S)S{1,2}(?!S)'
+      newValue: 'SSS'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<=%-?\d{0,3}(?:\.\d{1,3})?d\{(?!ABSOLUTE\})[^}'']{0,80})(?<!S)SSSS(?!S)'
+      newValue: '''0''SSS'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<=%-?\d{0,3}(?:\.\d{1,3})?d\{(?!ABSOLUTE\})[^}'']{0,80})(?<!s)sss(?!s)'
+      newValue: '''0''ss'
+      regex: true
+      relaxedBinding: false
   - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
       log4j1Class: org.apache.log4j.SimpleLayout
       type: PatternLayout
@@ -223,11 +273,7 @@ recipeList:
   - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
       log4j1Class: org.apache.log4j.TTCCLayout
       type: PatternLayout
-      pattern: '%r [%t] %p %c %notEmpty{%x }- %m%n'
-  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
-      types: PatternLayout
-      option: layout.ConversionPattern
-      key: layout.pattern
+      pattern: '[%t] %p %c %notEmpty{%x }- %m%n'
   # Loggers
   - org.openrewrite.java.logging.log4j.ChangeLog4j1Loggers
   # Whatever is left unconverted is commented out under a TODO, and the file gets its Log4j 2 name

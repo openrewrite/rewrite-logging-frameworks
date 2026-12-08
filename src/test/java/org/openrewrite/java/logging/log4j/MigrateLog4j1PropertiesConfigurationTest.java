@@ -271,9 +271,9 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
               log4j.rootLogger=INFO, D
               log4j.appender.D=org.apache.log4j.DailyRollingFileAppender
               log4j.appender.D.File=${java.io.tmpdir}/app.log
-              log4j.appender.D.DatePattern='.'yyyy-MM-dd-HH
               log4j.appender.D.layout=org.apache.log4j.PatternLayout
-              log4j.appender.D.layout.ConversionPattern=%d %p %c - %m%n
+              log4j.appender.D.layout.ConversionPattern=%d %p %c - %m%n\s
+              log4j.appender.D.DatePattern='.'yyyy-MM-dd-HH
               """,
             """
               rootLogger=INFO, D
@@ -284,7 +284,7 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
               appender.D.policies.type=Policies
               appender.D.policies.time.type=TimeBasedTriggeringPolicy
               appender.D.layout.type=PatternLayout
-              appender.D.layout.pattern=%d %p %c - %m%n
+              appender.D.layout.pattern=%d %p %c - %m%n\s
               """,
             spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
           )
@@ -437,6 +437,30 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
               appender.C.filter.threshold.level=DEBUG
               appender.C.layout.type=PatternLayout
               appender.C.layout.pattern=%p - %m%n
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void conversionsThatPrintOtherwise() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, A
+              log4j.appender.A=org.apache.log4j.ConsoleAppender
+              log4j.appender.A.layout=org.apache.log4j.PatternLayout
+              log4j.appender.A.layout.ConversionPattern=%d{ISO8601} %-5x%x %%x %d{absolute} %d{HH:mm:ss.S} %d{ss.SSSS} %d{mm:ss:sss} - %m%n\s
+              log4j.appender.A.Target=System.err\s
+              """,
+            """
+              rootLogger=INFO, A
+              appender.A.type=Console
+              appender.A.name=A
+              appender.A.layout.type=PatternLayout
+              appender.A.layout.pattern=%d{yyyy-MM-dd HH:mm:ss,SSS} %-5notEmpty{%x}%notEmpty{%x} %%x %d{ABSOLUTE} %d{HH:mm:ss.SSS} %d{ss.'0'SSS} %d{mm:ss:'0'ss} - %m%n\s
+              appender.A.target=SYSTEM_ERR
               """,
             spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
           )
