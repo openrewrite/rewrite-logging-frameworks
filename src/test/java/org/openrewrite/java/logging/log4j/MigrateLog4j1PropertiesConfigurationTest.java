@@ -90,11 +90,11 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
         rewriteRun(
           properties(
             """
-              log4j.debug=true
+              log4j.reset=true
               log4j.rootLogger=INFO, stdout, mail, system.out, missing
 
               log4j.appender.stdout=org.apache.log4j.ConsoleAppender
-              log4j.appender.stdout.Threshold=WARN
+              log4j.appender.stdout.ErrorHandler=org.apache.log4j.varia.FallbackErrorHandler
               log4j.appender.stdout.layout=org.apache.log4j.PatternLayout
               log4j.appender.stdout.layout.ConversionPattern=%m%n
 
@@ -105,15 +105,15 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
               log4j.appender.system.out=org.apache.log4j.ConsoleAppender
               """,
             """
-              # TODO Migrate to Log4j 2: log4j.debug has no Log4j 2 counterpart
-              # log4j.debug=true
+              # TODO Migrate to Log4j 2: log4j.reset has no Log4j 2 counterpart
+              # log4j.reset=true
               # TODO Migrate to Log4j 2: rootLogger no longer refers to mail, system.out, missing, which Log4j 2 doesn't have
               rootLogger=INFO, stdout
 
               appender.stdout.type=Console
               appender.stdout.name=stdout
-              # TODO Migrate to Log4j 2: log4j.appender.stdout.Threshold has no Log4j 2 counterpart
-              # log4j.appender.stdout.Threshold=WARN
+              # TODO Migrate to Log4j 2: log4j.appender.stdout.ErrorHandler has no Log4j 2 counterpart
+              # log4j.appender.stdout.ErrorHandler=org.apache.log4j.varia.FallbackErrorHandler
               appender.stdout.layout.type=PatternLayout
               appender.stdout.layout.pattern=%m%n
 
@@ -390,6 +390,53 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
               # appender.R.filePattern=${sys:java.io.tmpdir:-}/app.log.%i
               # appender.R.layout.type=PatternLayout
               # appender.R.layout.pattern=%p - %m%n
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void thresholds() {
+        rewriteRun(
+          properties(
+            """
+              log4j.debug=true
+              log4j.threshold=TRACE#org.apache.log4j.xml.XLevel
+              log4j.rootLogger=TRACE, A, B, C
+              log4j.appender.A=org.apache.log4j.ConsoleAppender
+              log4j.appender.A.Threshold=warn
+              log4j.appender.A.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.B=org.apache.log4j.ConsoleAppender
+              log4j.appender.B.threshold=${b.threshold}
+              log4j.appender.B.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.C=org.apache.log4j.ConsoleAppender
+              log4j.appender.C.Threshold=VERBOSE
+              log4j.appender.C.layout=org.apache.log4j.SimpleLayout
+              """,
+            """
+              status=DEBUG
+              filter.threshold.type=ThresholdFilter
+              filter.threshold.level=TRACE
+              rootLogger=TRACE, A, B, C
+              appender.A.type=Console
+              appender.A.name=A
+              appender.A.filter.threshold.type=ThresholdFilter
+              appender.A.filter.threshold.level=warn
+              appender.A.layout.type=PatternLayout
+              appender.A.layout.pattern=%p - %m%n
+              appender.B.type=Console
+              appender.B.name=B
+              appender.B.filter.threshold.type=ThresholdFilter
+              appender.B.filter.threshold.level=${sys:b.threshold:-DEBUG}
+              appender.B.layout.type=PatternLayout
+              appender.B.layout.pattern=%p - %m%n
+              appender.C.type=Console
+              appender.C.name=C
+              appender.C.filter.threshold.type=ThresholdFilter
+              appender.C.filter.threshold.level=DEBUG
+              appender.C.layout.type=PatternLayout
+              appender.C.layout.pattern=%p - %m%n
               """,
             spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
           )

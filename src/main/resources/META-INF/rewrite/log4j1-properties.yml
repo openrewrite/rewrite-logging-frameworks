@@ -112,6 +112,76 @@ recipeList:
       types: Console, File, RollingFile
       option: Encoding
       key: layout.charset
+  # Thresholds of appenders, and of all loggers, become threshold filters with the level as Log4j 1 reads it: a level
+  # of a custom class by its name, NULL as no threshold, and an unknown level, or a variable that is not set, as DEBUG
+  # for an appender and ALL for the loggers
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: Console, File, RollingFile
+      option: Threshold
+      key: filter.threshold.level
+  - org.openrewrite.properties.ChangePropertyKey:
+      oldPropertyKey: '^log4j\.threshold$'
+      newPropertyKey: 'filter.threshold.level'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: '*filter.threshold.level'
+      oldValue: '^([^#$]+)#.*$'
+      newValue: '$1'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: '*filter.threshold.level'
+      oldValue: '(?i)^null$'
+      newValue: 'ALL'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.threshold.level'
+      oldValue: '^\$\{sys:([^}:]+):-}$'
+      newValue: '\\${sys:$1:-DEBUG}'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'filter.threshold.level'
+      oldValue: '^\$\{sys:([^}:]+):-}$'
+      newValue: '\\${sys:$1:-ALL}'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.threshold.level'
+      oldValue: '(?i)^(?!(?:off|fatal|error|warn|info|debug|trace|all)$|\$\{).*$'
+      newValue: 'DEBUG'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'filter.threshold.level'
+      oldValue: '(?i)^(?!(?:off|fatal|error|warn|info|debug|trace|all)$|\$\{).*$'
+      newValue: 'ALL'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.java.logging.log4j.AddLog4j2ComponentType:
+      component: filter.threshold
+      type: ThresholdFilter
+  - org.openrewrite.java.logging.log4j.AddLog4j2ThresholdFilterType
+  # Log4j 1 debug output of its own becomes the status level of Log4j 2
+  - org.openrewrite.properties.ChangePropertyKey:
+      oldPropertyKey: '^log4j\.debug$'
+      newPropertyKey: 'status'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'status'
+      oldValue: '(?i)^false$'
+      newValue: 'ERROR'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'status'
+      oldValue: '(?i)^(?!false$|ERROR$).*$'
+      newValue: 'DEBUG'
+      regex: true
+      relaxedBinding: false
   # Rolling: backups numbered from the newest, .1, as in Log4j 1, or named by date
   - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
       types: RollingFile
@@ -165,3 +235,20 @@ recipeList:
   - org.openrewrite.RenameFile:
       fileMatcher: '**/log4j.properties'
       fileName: log4j2.properties
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.AddLog4j2ThresholdFilterType
+displayName: Add the type of a Log4j 2.x threshold filter
+description: >-
+  In a Log4j 2.x `.properties` configuration, adds `filter.threshold.type=ThresholdFilter` before a
+  `filter.threshold.level` that has no type.
+preconditions:
+  - org.openrewrite.properties.search.FindProperties:
+      propertyKey: filter.threshold.level
+      relaxedBinding: false
+recipeList:
+  - org.openrewrite.properties.AddProperty:
+      property: filter.threshold.type
+      value: ThresholdFilter
+      insertMode: Before
+      insertProperty: filter.threshold.level
