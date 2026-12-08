@@ -477,7 +477,9 @@ final class Log4j1ToLog4j2Mapper {
             if (c == '\'') {
                 int end = datePattern.indexOf('\'', i + 1);
                 if (end < 0) {
-                    end = datePattern.length() - 1;
+                    // An unterminated quote runs to the end of the pattern
+                    tokens.add(new String[]{"literal", datePattern.substring(i), datePattern.substring(i + 1)});
+                    break;
                 }
                 String literal = end == i + 1 ? "'" : datePattern.substring(i + 1, end);
                 tokens.add(new String[]{"literal", datePattern.substring(i, end + 1), literal});

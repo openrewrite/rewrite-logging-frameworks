@@ -158,11 +158,47 @@ final class Log4j2Config {
      */
     void removeAppenderRefs(Set<String> appenderNames) {
         removeAppenderRefs(root, appenderNames);
+        removeAppenderRefsFromVariables(root, appenderNames);
         for (LoggerConfig logger : loggers.values()) {
             removeAppenderRefs(logger, appenderNames);
+            removeAppenderRefsFromVariables(logger, appenderNames);
         }
         for (Component appender : appenders) {
             appender.children.removeIf(c -> "AppenderRef".equals(c.type) && appenderNames.contains(c.attributes.get("ref")));
+        }
+    }
+
+    /**
+     * Drops the references to appenders that were not converted from the file's properties that a logger value names
+     * as variables, as in {@code hadoop.root.logger=INFO,console,EventCounter}. A variable at the start of the value
+     * holds the level first, one after a comma holds appenders only.
+     */
+    private void removeAppenderRefsFromVariables(LoggerConfig logger, Set<String> appenderNames) {
+        if (logger.levelAndRefs == null) {
+            return;
+        }
+        int comma = logger.levelAndRefs.indexOf(',');
+        Matcher m = SYS_VARIABLE.matcher(logger.levelAndRefs);
+        while (m.find()) {
+            String name = m.group(1);
+            String value = properties.get(name);
+            if (value == null) {
+                continue;
+            }
+            boolean holdsLevel = comma < 0 || m.start() < comma;
+            String[] tokens = value.split(",", -1);
+            StringJoiner kept = new StringJoiner(",");
+            boolean removed = false;
+            for (int i = 0; i < tokens.length; i++) {
+                if ((i > 0 || !holdsLevel) && appenderNames.contains(tokens[i].trim())) {
+                    removed = true;
+                } else {
+                    kept.add(tokens[i]);
+                }
+            }
+            if (removed) {
+                properties.put(name, kept.toString());
+            }
         }
     }
 
@@ -569,7 +605,12 @@ final class Log4j2Config {
                         s.append(i == 0 ? "\\ " : " ");
                         break;
                     default:
-                        s.append(c);
+                        if (c < 0x20 || c > 0x7e) {
+                            // Log4j 2 loads a properties file as ISO-8859-1, as Properties#load(InputStream) does
+                            s.append(String.format("\\u%04X", (int) c));
+                        } else {
+                            s.append(c);
+                        }
                 }
             }
             return s.toString();

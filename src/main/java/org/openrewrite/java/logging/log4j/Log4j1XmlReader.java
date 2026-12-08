@@ -176,16 +176,27 @@ final class Log4j1XmlReader {
             switch (levelParam ? "level" : child.getName()) {
                 case "level":
                 case "priority": {
+                    // DOMConfigurator reads a missing value as empty, and an empty level as DEBUG
                     String value = attribute(child, "value");
-                    if (attribute(child, "class") != null && !attribute(child, "class").isEmpty()) {
-                        logger.notes.add(new Note("Log4j 2 has no counterpart of the custom level class " + attribute(child, "class"),
+                    if (value == null) {
+                        value = "";
+                    }
+                    String className = attribute(child, "class");
+                    String level;
+                    if ("org.apache.log4j.xml.XLevel".equals(className) && "TRACE".equalsIgnoreCase(value)) {
+                        // As PropertyConfigurator's TRACE#org.apache.log4j.xml.XLevel
+                        level = mapper.level(value + "#" + className, setting);
+                    } else if (className != null && !className.isEmpty()) {
+                        logger.notes.add(new Note("Log4j 2 has no counterpart of the custom level class " + className,
                                 singletonList(print(child))));
-                    } else if (value != null) {
-                        // DOMConfigurator reads an empty level as DEBUG
-                        String level = value.trim().isEmpty() ? "DEBUG" : mapper.level(value, setting);
-                        if (level != null || !isRoot) {
-                            logger.level = level;
-                        }
+                        break;
+                    } else if (value.isEmpty()) {
+                        level = "DEBUG";
+                    } else {
+                        level = mapper.level(value, setting);
+                    }
+                    if (level != null || !isRoot) {
+                        logger.level = level;
                     }
                     break;
                 }

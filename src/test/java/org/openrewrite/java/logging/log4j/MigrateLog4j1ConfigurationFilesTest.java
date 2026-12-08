@@ -1177,6 +1177,133 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
         );
     }
 
+    @Test
+    void datePatternWithUnterminatedQuote() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, daily
+              log4j.appender.daily=org.apache.log4j.DailyRollingFileAppender
+              log4j.appender.daily.File=app.log
+              log4j.appender.daily.DatePattern='.'yyyy-MM-dd'
+              log4j.appender.daily.layout=org.apache.log4j.SimpleLayout
+              """,
+            """
+              appender.daily.type = RollingFile
+              appender.daily.name = daily
+              appender.daily.fileName = app.log
+              appender.daily.filePattern = app.log.%d{yyyy-MM-dd}
+              appender.daily.policies.type = Policies
+              appender.daily.policies.time.type = TimeBasedTriggeringPolicy
+              appender.daily.policies.time.modulate = true
+              appender.daily.layout.type = PatternLayout
+              appender.daily.layout.pattern = %p - %m%n
+
+              rootLogger.level = INFO
+              rootLogger.appenderRef.daily.ref = daily
+              """,
+            spec -> spec.path("log4j.properties")
+          )
+        );
+    }
+
+    @Test
+    void nonAsciiValueIsEscaped() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, stdout
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              log4j.appender.stdout.layout=org.apache.log4j.PatternLayout
+              log4j.appender.stdout.layout.ConversionPattern=\\u00e9 %m%n
+              """,
+            """
+              appender.stdout.type = Console
+              appender.stdout.name = stdout
+              appender.stdout.layout.type = PatternLayout
+              appender.stdout.layout.pattern = \\u00E9 %m%n
+
+              rootLogger.level = INFO
+              rootLogger.appenderRef.stdout.ref = stdout
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void unconvertedAppenderInVariable() {
+        rewriteRun(
+          properties(
+            """
+              app.root.logger=INFO,console,mail
+              log4j.rootLogger=${app.root.logger}
+              log4j.appender.console=org.apache.log4j.ConsoleAppender
+              log4j.appender.console.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.mail=org.apache.log4j.net.SMTPAppender
+              """,
+            """
+              property.app.root.logger = INFO,console
+
+              appender.console.type = Console
+              appender.console.name = console
+              appender.console.layout.type = PatternLayout
+              appender.console.layout.pattern = %p - %m%n
+
+              # TODO Migrate to Log4j 2: The Log4j 1 appender org.apache.log4j.net.SMTPAppender is not converted; configure its Log4j 2 counterpart by hand
+              # log4j.appender.mail=org.apache.log4j.net.SMTPAppender
+
+              rootLogger = ${sys:app.root.logger}
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void xmlCustomLevelClassAndLevelWithoutValue() {
+        rewriteRun(
+          xml(
+            """
+              <log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/">
+                  <appender name="console" class="org.apache.log4j.ConsoleAppender">
+                      <layout class="org.apache.log4j.SimpleLayout"/>
+                  </appender>
+                  <logger name="com.example.trace">
+                      <level value="TRACE" class="org.apache.log4j.xml.XLevel"/>
+                  </logger>
+                  <logger name="com.example.empty">
+                      <level/>
+                  </logger>
+                  <root>
+                      <level value="WARN"/>
+                      <appender-ref ref="console"/>
+                  </root>
+              </log4j:configuration>
+              """,
+            """
+              <?xml version="1.0" encoding="UTF-8"?>
+              <Configuration>
+                  <!-- TODO Migrate to Log4j 2: The level TRACE#org.apache.log4j.xml.XLevel of <logger name="com.example.trace"> lies just below DEBUG; TRACE is used in its place, which also lets events at TRACE through -->
+                  <Appenders>
+                      <Console name="console">
+                          <PatternLayout pattern="%p - %m%n"/>
+                      </Console>
+                  </Appenders>
+                  <Loggers>
+                      <Logger name="com.example.trace" level="TRACE"/>
+                      <Logger name="com.example.empty" level="DEBUG"/>
+                      <Root level="WARN">
+                          <AppenderRef ref="console"/>
+                      </Root>
+                  </Loggers>
+              </Configuration>
+              """,
+            spec -> spec.path("src/main/resources/log4j.xml").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
