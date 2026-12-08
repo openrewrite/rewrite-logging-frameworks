@@ -1,0 +1,291 @@
+/*
+ * Copyright 2026 the original author or authors.
+ * <p>
+ * Licensed under the Moderne Source Available License (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * <p>
+ * https://docs.moderne.io/licensing/moderne-source-available-license
+ * <p>
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.openrewrite.java.logging.log4j;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.openrewrite.DocumentExample;
+import org.openrewrite.test.RecipeSpec;
+import org.openrewrite.test.RewriteTest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.openrewrite.java.logging.log4j.Log4j2ConfigAssertions.loadsInLog4j2;
+import static org.openrewrite.properties.Assertions.properties;
+import static org.openrewrite.xml.Assertions.xml;
+
+class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
+
+    @Override
+    public void defaults(RecipeSpec spec) {
+        spec.recipeFromResources("org.openrewrite.java.logging.log4j.MigrateLog4j1PropertiesConfiguration");
+    }
+
+    @DocumentExample
+    @Test
+    void consoleFileAndLoggers() {
+        rewriteRun(
+          properties(
+            """
+              # Where the logs go
+              log.dir=${java.io.tmpdir}/app
+              log4j.rootLogger=INFO, stdout, file
+
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              log4j.appender.stdout.Target=System.err
+              log4j.appender.stdout.layout=org.apache.log4j.PatternLayout
+              log4j.appender.stdout.layout.ConversionPattern=%d %-5p %c - %m%n
+
+              log4j.appender.file=org.apache.log4j.FileAppender
+              log4j.appender.file.file=${log.dir}/app.log
+              log4j.appender.file.append=false
+              log4j.appender.file.layout=org.apache.log4j.SimpleLayout
+
+              log4j.logger.com.example=DEBUG, file
+              log4j.additivity.com.example=false
+              """,
+            """
+              # Where the logs go
+              property.log.dir=${sys:java.io.tmpdir:-}/app
+              rootLogger=INFO, stdout, file
+
+              appender.stdout.type=Console
+              appender.stdout.name=stdout
+              appender.stdout.target=SYSTEM_ERR
+              appender.stdout.layout.type=PatternLayout
+              appender.stdout.layout.pattern=%d %-5p %c - %m%n
+
+              appender.file.type=File
+              appender.file.name=file
+              appender.file.fileName=${sys:log.dir:-}/app.log
+              appender.file.append=false
+              appender.file.layout.type=PatternLayout
+              appender.file.layout.pattern=%p - %m%n
+
+              logger.com_example.name=com.example
+              logger.com_example=DEBUG, file
+              logger.com_example.additivity=false
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties")
+              .afterRecipe(file -> assertThat(file.getSourcePath()).hasToString("src/main/resources/log4j2.properties"))
+              .afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void unconvertedSettingsAreCommentedOut() {
+        rewriteRun(
+          properties(
+            """
+              log4j.debug=true
+              log4j.rootLogger=INFO, stdout, mail, system.out, missing
+
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              log4j.appender.stdout.Threshold=WARN
+              log4j.appender.stdout.layout=org.apache.log4j.PatternLayout
+              log4j.appender.stdout.layout.ConversionPattern=%m%n
+
+              log4j.appender.mail=org.apache.log4j.net.SMTPAppender
+              log4j.appender.mail.To=ops@example.com
+              log4j.appender.mail.layout=org.apache.log4j.PatternLayout
+
+              log4j.appender.system.out=org.apache.log4j.ConsoleAppender
+              """,
+            """
+              # TODO Migrate to Log4j 2: log4j.debug has no Log4j 2 counterpart
+              # log4j.debug=true
+              # TODO Migrate to Log4j 2: rootLogger no longer refers to mail, system.out, missing, which Log4j 2 doesn't have
+              rootLogger=INFO, stdout
+
+              appender.stdout.type=Console
+              appender.stdout.name=stdout
+              # TODO Migrate to Log4j 2: log4j.appender.stdout.Threshold has no Log4j 2 counterpart
+              # log4j.appender.stdout.Threshold=WARN
+              appender.stdout.layout.type=PatternLayout
+              appender.stdout.layout.pattern=%m%n
+
+              # TODO Migrate to Log4j 2: The appender mail of class org.apache.log4j.net.SMTPAppender has no Log4j 2 counterpart
+              # log4j.appender.mail=org.apache.log4j.net.SMTPAppender
+              # log4j.appender.mail.To=ops@example.com
+              # appender.mail.layout.type=PatternLayout
+
+              # TODO Migrate to Log4j 2: log4j.appender.system.out has no Log4j 2 counterpart
+              # log4j.appender.system.out=org.apache.log4j.ConsoleAppender
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void loggerLevelsAsLog4j1ReadsThem() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootCategory=, stdout \t
+              log4j.logger.com.example=${example.level}
+              log4j.logger.com.example.inherits=INHERITED, stdout
+              log4j.category.com.example.unknown=VERBOSE
+              log4j.logger.com.example.xlevel=TRACE#org.apache.log4j.xml.XLevel
+              log4j.additivity.com.undeclared=false
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              """,
+            """
+              rootLogger=DEBUG, stdout
+              logger.com_example.name=com.example
+              logger.com_example=${sys:example.level:-DEBUG}
+              logger.com_example_inherits.name=com.example.inherits
+              logger.com_example_inherits.appenderRef.stdout.ref=stdout
+              logger.com_example_unknown.name=com.example.unknown
+              logger.com_example_unknown=DEBUG
+              logger.com_example_xlevel.name=com.example.xlevel
+              logger.com_example_xlevel=TRACE
+              # TODO Migrate to Log4j 2: log4j.additivity.com.undeclared has no Log4j 2 counterpart
+              # log4j.additivity.com.undeclared=false
+              appender.stdout.type=Console
+              appender.stdout.name=stdout
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void unsetVariableInheritsTheAncestorsLevel() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=WARN, stdout
+              log4j.logger.com.example=INFO
+              log4j.logger.com.example.service=${service.level}
+              log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+              """,
+            """
+              rootLogger=WARN, stdout
+              logger.com_example.name=com.example
+              logger.com_example=INFO
+              logger.com_example_service.name=com.example.service
+              logger.com_example_service=${sys:service.level:-INFO}
+              appender.stdout.type=Console
+              appender.stdout.name=stdout
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void loggerValueInVariable() {
+        rewriteRun(
+          properties(
+            """
+              root.logger=INFO, console, missing
+              log4j.rootLogger=${root.logger}
+              log4j.appender.console=org.apache.log4j.ConsoleAppender
+              """,
+            """
+              # TODO Migrate to Log4j 2: property.root.logger no longer refers to missing, which Log4j 2 doesn't have
+              property.root.logger=INFO, console
+              rootLogger=${sys:root.logger:-DEBUG}
+              appender.console.type=Console
+              appender.console.name=console
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void optionOfAnotherAppenderType() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, console
+              log4j.appender.console=org.apache.log4j.ConsoleAppender
+              log4j.appender.console.File=app.log
+              log4j.appender.console.target=system.out
+              """,
+            """
+              rootLogger=INFO, console
+              appender.console.type=Console
+              appender.console.name=console
+              # TODO Migrate to Log4j 2: log4j.appender.console.File has no Log4j 2 counterpart
+              # log4j.appender.console.File=app.log
+              appender.console.target=SYSTEM_OUT
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void log4jXmlBeside() {
+            rewriteRun(
+              properties(
+                """
+                  log4j.rootLogger=INFO
+                  """,
+                spec -> spec.path("src/main/resources/log4j.properties")
+              ),
+              xml(
+                """
+                  <log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/"/>
+                  """,
+                spec -> spec.path("src/main/resources/log4j.xml")
+              )
+            );
+        }
+
+        @Test
+        void notALog4j1Configuration() {
+            rewriteRun(
+              properties(
+                """
+                  log4j2.rootLogger.level=INFO
+                  """,
+                spec -> spec.path("log4j.properties")
+              ),
+              properties(
+                """
+                  log4j.rootLogger=INFO
+                  """,
+                spec -> spec.path("application.properties")
+              )
+            );
+        }
+
+        @Test
+        void log4j2ConfigurationBeside() {
+            rewriteRun(
+              properties(
+                """
+                  log4j.rootLogger=INFO
+                  """,
+                spec -> spec.path("src/main/resources/log4j.properties")
+              ),
+              xml(
+                """
+                  <Configuration/>
+                  """,
+                spec -> spec.path("src/main/resources/log4j2.xml")
+              )
+            );
+        }
+    }
+}

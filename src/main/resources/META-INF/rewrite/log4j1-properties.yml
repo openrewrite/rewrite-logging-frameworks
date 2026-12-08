@@ -1,0 +1,122 @@
+#
+# Copyright 2026 the original author or authors.
+# <p>
+# Licensed under the Moderne Source Available License (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+# <p>
+# https://docs.moderne.io/licensing/moderne-source-available-license
+# <p>
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.MigrateLog4j1PropertiesConfiguration
+displayName: Migrate `log4j.properties` to Log4j 2.x
+description: |-
+  Converts a Log4j 1.x `log4j.properties` to a Log4j 2.x `log4j2.properties`, one setting at a time. Settings that are
+  not converted stay in the file as comments under a `TODO`.
+tags:
+  - logging
+  - log4j
+preconditions:
+  - org.openrewrite.java.logging.log4j.FindLog4j1PropertiesConfiguration
+recipeList:
+  - org.openrewrite.java.logging.log4j.RemoveTrailingWhitespaceFromLog4j1Values
+  # Variables: the file's own properties become Log4j 2 properties, and ${x} looks up the system property first, as in
+  # Log4j 1, falling back to the property of the file, and is empty when neither is set
+  - org.openrewrite.properties.ChangePropertyKey:
+      oldPropertyKey: '^((?!log4j\.(?:rootLogger|rootCategory|appender\.|logger\.|category\.|additivity\.|renderer\.|throwableRenderer|loggerFactory|threshold|debug|configDebug|reset)).+)$'
+      newPropertyKey: 'property.$1'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: '*'
+      oldValue: '\$\{([^}:]+)\}'
+      newValue: '\\${sys:$1:-}'
+      regex: true
+      relaxedBinding: false
+  # Appenders
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
+      log4j1Class: org.apache.log4j.ConsoleAppender
+      type: 'Console'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
+      log4j1Class: org.apache.log4j.FileAppender
+      type: 'File'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
+      log4j1Class: org.apache.log4j.varia.NullAppender
+      type: 'Null'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: Console
+      option: Target
+      key: target
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.target'
+      oldValue: '(?i)^system\.err$'
+      newValue: 'SYSTEM_ERR'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.target'
+      oldValue: '(?i)^system\.out$'
+      newValue: 'SYSTEM_OUT'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: Console
+      option: Follow
+      key: follow
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: File
+      option: File
+      key: fileName
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: File
+      option: Append
+      key: append
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: File
+      option: BufferedIO
+      key: bufferedIo
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: File
+      option: BufferSize
+      key: bufferSize
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: Console, File
+      option: ImmediateFlush
+      key: immediateFlush
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: Console, File
+      option: Encoding
+      key: layout.charset
+  # Layouts
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
+      log4j1Class: org.apache.log4j.PatternLayout
+      type: PatternLayout
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
+      log4j1Class: org.apache.log4j.EnhancedPatternLayout
+      type: PatternLayout
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
+      log4j1Class: org.apache.log4j.SimpleLayout
+      type: PatternLayout
+      pattern: '%p - %m%n'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
+      log4j1Class: org.apache.log4j.TTCCLayout
+      type: PatternLayout
+      pattern: '%r [%t] %p %c %notEmpty{%x }- %m%n'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: PatternLayout
+      option: layout.ConversionPattern
+      key: layout.pattern
+  # Loggers
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1Loggers
+  # Whatever is left unconverted is commented out under a TODO, and the file gets its Log4j 2 name
+  - org.openrewrite.java.logging.log4j.CommentOutUnconvertedLog4j1Settings
+  - org.openrewrite.RenameFile:
+      fileMatcher: '**/log4j.properties'
+      fileName: log4j2.properties
