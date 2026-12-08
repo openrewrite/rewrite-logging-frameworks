@@ -1362,6 +1362,21 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
         }
 
         @Test
+        void testFileInMainResources() {
+            // Log4j 2 would load the log4j2-test.properties it becomes in production, ahead of log4j2.properties
+            rewriteRun(
+              properties(
+                """
+                  log4j.rootLogger=DEBUG, stdout
+                  log4j.appender.stdout=org.apache.log4j.ConsoleAppender
+                  log4j.appender.stdout.layout=org.apache.log4j.PatternLayout
+                  """,
+                spec -> spec.path("src/main/resources/log4j-test.properties")
+              )
+            );
+        }
+
+        @Test
         void fileWithOtherSettings() {
             rewriteRun(
               properties(

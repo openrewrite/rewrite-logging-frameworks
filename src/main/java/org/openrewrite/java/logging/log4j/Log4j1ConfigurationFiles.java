@@ -40,6 +40,7 @@ import java.util.regex.Pattern;
 final class Log4j1ConfigurationFiles {
 
     private static final Pattern LOG4J_NAME = Pattern.compile("(?i)(log4j)([._-][^/]*)?\\.(properties|xml)");
+    private static final Pattern TEST_NAME = Pattern.compile("(?i)log4j-test\\.(properties|xml)");
     private static final Pattern LOG4J2_CONFIG = Pattern.compile("(?i)log4j2(-test)?(-spring)?\\.(properties|xml|ya?ml|json|jsn)");
     /**
      * {@code PropertyConfigurator} and {@code DOMConfigurator}, the only Log4j 1 types with this method.
@@ -123,9 +124,12 @@ final class Log4j1ConfigurationFiles {
     /**
      * Whether the file is a Log4j 1 configuration that is converted. It is not when the directory already has a Log4j 2
      * configuration, or when it is a {@code log4j.properties} beside a {@code log4j.xml}, which Log4j 1 reads instead.
+     * Nor is a {@code log4j-test} file in {@code src/main}: Log4j 1 reads it only where code names it, while Log4j 2
+     * would load the {@code log4j2-test} file it becomes in production, ahead of the main configuration.
      */
     boolean converts(Path path) {
-        if (!log4j1Files.contains(path)) {
+        if (!log4j1Files.contains(path) ||
+            TEST_NAME.matcher(path.getFileName().toString()).matches() && path.toString().replace('\\', '/').contains("src/main/")) {
             return false;
         }
         Path parent = path.getParent();
