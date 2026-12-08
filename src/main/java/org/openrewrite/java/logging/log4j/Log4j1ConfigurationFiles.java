@@ -178,6 +178,22 @@ final class Log4j1ConfigurationFiles {
         return null;
     }
 
+    /**
+     * The path written in code for the converted file, with the file name changed the way the file's is.
+     */
+    static String rename(String literal) {
+        int start = fileNameStart(literal);
+        return literal.substring(0, start) + targetName(literal.substring(start));
+    }
+
+    /**
+     * Where the file name of a path written in code starts: after its last separator, or after a scheme such as
+     * {@code file:} or {@code classpath:} that is followed by no separator.
+     */
+    static int fileNameStart(String literal) {
+        return Math.max(Math.max(literal.lastIndexOf('/'), literal.lastIndexOf('\\')), literal.lastIndexOf(':')) + 1;
+    }
+
     private static boolean matches(String literal, Path file) {
         String normalized = literal.trim().replace('\\', '/');
         for (String scheme : new String[]{"classpath:", "file:"}) {
