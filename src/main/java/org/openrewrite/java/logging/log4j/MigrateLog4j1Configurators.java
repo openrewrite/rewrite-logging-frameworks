@@ -17,6 +17,7 @@ package org.openrewrite.java.logging.log4j;
 
 import lombok.EqualsAndHashCode;
 import lombok.Value;
+import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -26,6 +27,7 @@ import org.openrewrite.java.*;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JavaCoordinates;
 import org.openrewrite.java.tree.Statement;
 import org.openrewrite.java.tree.TypeUtils;
 
@@ -84,6 +86,9 @@ public class MigrateLog4j1Configurators extends Recipe {
                                 return loadFile(m, ctx);
                             }
                         }
+                        if (BASIC_CONFIGURE.matches(m) && !(getCursor().getParentTreeCursor().getValue() instanceof J.Block)) {
+                            return basicConfigure(getCursor(), m.getCoordinates().replace(), true, ctx);
+                        }
                         return m;
                     }
 
@@ -92,18 +97,27 @@ public class MigrateLog4j1Configurators extends Recipe {
                         J.Block b = (J.Block) super.visitBlock(block, ctx);
                         for (Statement statement : b.getStatements()) {
                             if (statement instanceof J.MethodInvocation && BASIC_CONFIGURE.matches((J.MethodInvocation) statement)) {
-                                // Log4j 1 adds a console appender to the root logger, which stays at DEBUG
-                                maybeRemoveImport(BASIC_CONFIGURATOR);
-                                b = JavaTemplate.builder(
-                                                "org.apache.logging.log4j.core.config.Configurator.reconfigure(new org.apache.logging.log4j.core.config.DefaultConfiguration());\n" +
-                                                "org.apache.logging.log4j.core.config.Configurator.setRootLevel(org.apache.logging.log4j.Level.DEBUG);")
-                                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2", "log4j-core-2"))
-                                        .build()
-                                        .apply(updateCursor(b), statement.getCoordinates().replace());
-                                doAfterVisit(ShortenFullyQualifiedTypeReferences.modifyOnly(b));
+                                b = basicConfigure(updateCursor(b), statement.getCoordinates().replace(), false, ctx);
                             }
                         }
                         return b;
+                    }
+
+                    /**
+                     * Log4j 1 adds a console appender to the root logger, which stays at DEBUG. That takes two
+                     * statements, so a call that is the body of an {@code if}, a loop or a lambda gets braces.
+                     */
+                    private <J2 extends J> J2 basicConfigure(Cursor cursor, JavaCoordinates coordinates, boolean braces, ExecutionContext ctx) {
+                        maybeRemoveImport(BASIC_CONFIGURATOR);
+                        J2 replaced = JavaTemplate.builder((braces ? "{\n" : "") +
+                                                           "org.apache.logging.log4j.core.config.Configurator.reconfigure(new org.apache.logging.log4j.core.config.DefaultConfiguration());\n" +
+                                                           "org.apache.logging.log4j.core.config.Configurator.setRootLevel(org.apache.logging.log4j.Level.DEBUG);" +
+                                                           (braces ? "\n}" : ""))
+                                .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2", "log4j-core-2"))
+                                .build()
+                                .apply(cursor, coordinates);
+                        doAfterVisit(ShortenFullyQualifiedTypeReferences.modifyOnly(replaced));
+                        return replaced;
                     }
 
                     private J loadFile(J.MethodInvocation m, ExecutionContext ctx) {

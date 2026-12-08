@@ -288,6 +288,52 @@ class MigrateLog4j1ConfigurationTest implements RewriteTest {
     }
 
     @Test
+    void basicConfiguratorWithoutBlock() {
+        rewriteRun(
+          java(
+            """
+              import org.apache.log4j.BasicConfigurator;
+
+              class Main {
+                  static void init(boolean console, String[] args) {
+                      if (console) BasicConfigurator.configure();
+                      else BasicConfigurator.configure();
+                      for (String arg : args) BasicConfigurator.configure();
+                      Runnable r = () -> BasicConfigurator.configure();
+                  }
+              }
+              """,
+            """
+              import org.apache.logging.log4j.Level;
+              import org.apache.logging.log4j.core.config.Configurator;
+              import org.apache.logging.log4j.core.config.DefaultConfiguration;
+
+              class Main {
+                  static void init(boolean console, String[] args) {
+                      if (console) {
+                          Configurator.reconfigure(new DefaultConfiguration());
+                          Configurator.setRootLevel(Level.DEBUG);
+                      }
+                      else {
+                          Configurator.reconfigure(new DefaultConfiguration());
+                          Configurator.setRootLevel(Level.DEBUG);
+                      }
+                      for (String arg : args) {
+                          Configurator.reconfigure(new DefaultConfiguration());
+                          Configurator.setRootLevel(Level.DEBUG);
+                      }
+                      Runnable r = () -> {
+                          Configurator.reconfigure(new DefaultConfiguration());
+                          Configurator.setRootLevel(Level.DEBUG);
+                      };
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void pathKnownOnlyAtRunTime() {
         rewriteRun(
           java(
