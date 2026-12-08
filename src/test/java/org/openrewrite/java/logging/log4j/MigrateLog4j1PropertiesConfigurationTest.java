@@ -520,6 +520,83 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
         );
     }
 
+    @Test
+    void filters() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=TRACE, R, M, S, D, T
+              log4j.appender.R=org.apache.log4j.ConsoleAppender
+              log4j.appender.R.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.R.filter.range=org.apache.log4j.varia.LevelRangeFilter
+              log4j.appender.R.filter.range.LevelMin=INFO
+              log4j.appender.R.filter.range.levelMax=WARN
+              log4j.appender.R.filter.range.AcceptOnMatch=true
+              log4j.appender.M=org.apache.log4j.ConsoleAppender
+              log4j.appender.M.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.M.filter.match=org.apache.log4j.varia.LevelMatchFilter
+              log4j.appender.M.filter.match.LevelToMatch=ERROR
+              log4j.appender.S=org.apache.log4j.ConsoleAppender
+              log4j.appender.S.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.S.filter.text=org.apache.log4j.varia.StringMatchFilter
+              log4j.appender.S.filter.text.StringToMatch=password
+              log4j.appender.S.filter.text.AcceptOnMatch=false
+              log4j.appender.D=org.apache.log4j.ConsoleAppender
+              log4j.appender.D.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.D.filter.deny=org.apache.log4j.varia.DenyAllFilter
+              log4j.appender.T=org.apache.log4j.ConsoleAppender
+              log4j.appender.T.Threshold=WARN
+              log4j.appender.T.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.T.filter.match=org.apache.log4j.varia.LevelMatchFilter
+              log4j.appender.T.filter.match.LevelToMatch=INFO
+              """,
+            """
+              rootLogger=TRACE, R, M, S, D, T
+              appender.R.type=Console
+              appender.R.name=R
+              appender.R.layout.type=PatternLayout
+              appender.R.layout.pattern=%p - %m%n
+              appender.R.filter.range.type=LevelRangeFilter
+              appender.R.filter.range.maxLevel=INFO
+              appender.R.filter.range.minLevel=WARN
+              appender.R.filter.range.onMatch=ACCEPT
+              appender.M.type=Console
+              appender.M.name=M
+              appender.M.layout.type=PatternLayout
+              appender.M.layout.pattern=%p - %m%n
+              appender.M.filter.match.type=LevelMatchFilter
+              appender.M.filter.match.onMismatch=NEUTRAL
+              appender.M.filter.match.onMatch=ACCEPT
+              appender.M.filter.match.level=ERROR
+              appender.S.type=Console
+              appender.S.name=S
+              appender.S.layout.type=PatternLayout
+              appender.S.layout.pattern=%p - %m%n
+              appender.S.filter.text.type=StringMatchFilter
+              appender.S.filter.text.onMismatch=NEUTRAL
+              appender.S.filter.text.text=password
+              appender.S.filter.text.onMatch=DENY
+              appender.D.type=Console
+              appender.D.name=D
+              appender.D.layout.type=PatternLayout
+              appender.D.layout.pattern=%p - %m%n
+              appender.D.filter.deny.type=DenyAllFilter
+              appender.T.type=Console
+              appender.T.name=T
+              appender.T.filter.threshold.type=ThresholdFilter
+              appender.T.filter.threshold.level=WARN
+              appender.T.layout.type=PatternLayout
+              appender.T.layout.pattern=%p - %m%n
+              # TODO Migrate to Log4j 2: Log4j 2 properties can't keep the order in which Log4j 1 applies the threshold and filters of the appender T
+              # log4j.appender.T.filter.match=org.apache.log4j.varia.LevelMatchFilter
+              # log4j.appender.T.filter.match.AcceptOnMatch=true
+              # log4j.appender.T.filter.match.LevelToMatch=INFO
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 

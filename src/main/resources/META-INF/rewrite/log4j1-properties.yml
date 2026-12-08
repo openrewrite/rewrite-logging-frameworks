@@ -168,6 +168,84 @@ recipeList:
       component: filter.threshold
       type: ThresholdFilter
   - org.openrewrite.java.logging.log4j.AddLog4j2ThresholdFilterType
+  # Filters: the only filter of an appender without a threshold, since Log4j 2 properties can't keep the order of several.
+  # Log4j 2 bounds a range from the most severe level, and its match filters accept on a match unless told otherwise
+  - org.openrewrite.java.logging.log4j.AddLog4j1AppenderOption:
+      log4j1Class: org.apache.log4j.varia.LevelMatchFilter
+      option: AcceptOnMatch
+      value: "true"
+  - org.openrewrite.java.logging.log4j.AddLog4j1AppenderOption:
+      log4j1Class: org.apache.log4j.varia.StringMatchFilter
+      option: AcceptOnMatch
+      value: "true"
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1FilterClass:
+      log4j1Class: org.apache.log4j.varia.LevelRangeFilter
+      type: LevelRangeFilter
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1FilterClass:
+      log4j1Class: org.apache.log4j.varia.LevelMatchFilter
+      type: LevelMatchFilter
+      attributes: onMismatch=NEUTRAL
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1FilterClass:
+      log4j1Class: org.apache.log4j.varia.StringMatchFilter
+      type: StringMatchFilter
+      attributes: onMismatch=NEUTRAL
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1FilterClass:
+      log4j1Class: org.apache.log4j.varia.DenyAllFilter
+      type: DenyAllFilter
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: LevelRangeFilter
+      option: filter.*.LevelMin
+      key: filter.*.maxLevel
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: LevelRangeFilter
+      option: filter.*.LevelMax
+      key: filter.*.minLevel
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: LevelRangeFilter
+      option: filter.*.AcceptOnMatch
+      key: filter.*.onMatch
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.*.onMatch'
+      oldValue: '(?i)^true$'
+      newValue: 'ACCEPT'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.*.onMatch'
+      oldValue: '(?i)^false$'
+      newValue: 'NEUTRAL'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: LevelMatchFilter
+      option: filter.*.LevelToMatch
+      key: filter.*.level
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: StringMatchFilter
+      option: filter.*.StringToMatch
+      key: filter.*.text
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: LevelMatchFilter, StringMatchFilter
+      option: filter.*.AcceptOnMatch
+      key: filter.*.onMatch
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.*.onMatch'
+      oldValue: '(?i)^true$'
+      newValue: 'ACCEPT'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.*.onMatch'
+      oldValue: '(?i)^false$'
+      newValue: 'DENY'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.*evel'
+      oldValue: '^([^#$]+)#.*$'
+      newValue: '$1'
+      regex: true
+      relaxedBinding: false
   # Log4j 1 debug output of its own becomes the status level of Log4j 2
   - org.openrewrite.properties.ChangePropertyKey:
       oldPropertyKey: '^log4j\.debug$'

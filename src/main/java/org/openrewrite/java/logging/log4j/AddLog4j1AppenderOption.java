@@ -33,10 +33,10 @@ import java.util.regex.Pattern;
 @Value
 public class AddLog4j1AppenderOption extends Recipe {
 
-    private static final Pattern APPENDER = Pattern.compile("log4j\\.appender\\.([^.]+)");
+    private static final Pattern APPENDER = Pattern.compile("log4j\\.appender\\.[^.]+(?:\\.filter\\.[^.]+)?");
 
-    @Option(displayName = "Log4j 1.x appender class",
-            description = "The fully qualified name of the Log4j 1.x appender class.",
+    @Option(displayName = "Log4j 1.x appender or filter class",
+            description = "The fully qualified name of the Log4j 1.x appender or filter class.",
             example = "org.apache.log4j.RollingFileAppender")
     String log4j1Class;
 
@@ -50,11 +50,12 @@ public class AddLog4j1AppenderOption extends Recipe {
             example = "10MB")
     String value;
 
-    String displayName = "Add the default of a Log4j 1.x appender option";
+    String displayName = "Add the default of a Log4j 1.x appender or filter option";
 
-    String description = "In a `log4j.properties`, adds `log4j.appender.<name>.<option>=<value>` to each appender of the " +
-                         "given class that doesn't set the option, so that the steps after it convert Log4j 1.x's default " +
-                         "along with the options that are set.";
+    String description = "In a `log4j.properties`, adds `log4j.appender.<name>.<option>=<value>`, or " +
+                         "`log4j.appender.<name>.filter.<id>.<option>=<value>`, to each appender or filter of the given " +
+                         "class that doesn't set the option, so that the steps after it convert Log4j 1.x's default along " +
+                         "with the options that are set.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {

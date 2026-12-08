@@ -46,6 +46,7 @@ public class CommentOutUnconvertedLog4j1Settings extends Recipe {
      * The keys that declare an appender: its Log4j 1 class, or any of its Log4j 2 settings.
      */
     private static final Pattern APPENDER_DECLARATION = Pattern.compile("log4j\\.appender\\.([^.]+)|appender\\.([^.]+)\\..+");
+    private static final Pattern FILTER_KEY = Pattern.compile("log4j\\.appender\\.([^.]+)\\.filter\\.([^.]+)(\\..+)?");
     private static final Pattern LOGGER_VALUE_KEY = Pattern.compile("rootLogger|logger\\.[^.]+");
     private static final Pattern WHOLE_VARIABLE = Pattern.compile("\\$\\{sys:([^}:]+)(?::-[^}]*)?}");
     private static final Pattern APPENDER_REF_KEY = Pattern.compile("(rootLogger|logger\\.[^.]+)\\.appenderRef\\.[^.]+\\.ref");
@@ -159,6 +160,16 @@ public class CommentOutUnconvertedLog4j1Settings extends Recipe {
             if (key.startsWith("appender." + m.group(1) + ".layout.") && "Null".equals(values.get("appender." + m.group(1) + ".type"))) {
                 return "Log4j 2's Null appender " + m.group(1) + " has no layout";
             }
+        }
+        Matcher filter = FILTER_KEY.matcher(key);
+        if (filter.matches()) {
+            String id = filter.group(1);
+            long filters = values.keySet().stream().filter(k -> k.matches("log4j\\.appender\\." + Pattern.quote(id) + "\\.filter\\.[^.]+") ||
+                                                                k.startsWith("appender." + id + ".filter.") && k.endsWith(".type")).count();
+            return filters == 1 ?
+                    "The filter " + filter.group(2) + " of the appender " + id + " of class " +
+                    values.get("log4j.appender." + id + ".filter." + filter.group(2)) + " has no Log4j 2 counterpart" :
+                    "Log4j 2 properties can't keep the order in which Log4j 1 applies the threshold and filters of the appender " + id;
         }
         if (key.startsWith("log4j.")) {
             return key + " has no Log4j 2 counterpart";
