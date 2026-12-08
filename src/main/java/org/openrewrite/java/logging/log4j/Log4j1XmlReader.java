@@ -68,7 +68,6 @@ final class Log4j1XmlReader {
 
     static Log4j2Config read(Xml.Document document) {
         Log4j2Config config = new Log4j2Config();
-        config.emptyLevelIsDebug = true;
         Log4j1ToLog4j2Mapper mapper = new Log4j1ToLog4j2Mapper(config.notes);
         for (Misc misc : document.getProlog().getMisc()) {
             if (misc instanceof Xml.Comment) {
@@ -87,7 +86,7 @@ final class Log4j1XmlReader {
             config.status = "debug";
         }
         String threshold = attribute(root, "threshold");
-        if (threshold != null && !threshold.isEmpty() && !"null".equals(threshold)) {
+        if (threshold != null) {
             String level = mapper.level(threshold, "threshold");
             if (level != null) {
                 config.filters.add(new Component("ThresholdFilter", "threshold").attribute("level", level));
@@ -253,10 +252,8 @@ final class Log4j1XmlReader {
 
     private static Log4j1Element element(Xml.Tag tag) {
         Log4j1Element element = new Log4j1Element(attribute(tag, "class"), print(tag));
-        for (Xml.Tag child : tag.getChildren()) {
-            if ("param".equals(child.getName())) {
-                param(element, child);
-            }
+        for (Xml.Tag child : tag.getChildren("param")) {
+            param(element, child);
         }
         return element;
     }

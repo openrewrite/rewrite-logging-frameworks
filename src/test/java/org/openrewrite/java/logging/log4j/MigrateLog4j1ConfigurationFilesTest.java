@@ -1304,6 +1304,36 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
         );
     }
 
+    @Test
+    void propertiesBesideXml() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO
+              """,
+            spec -> spec.path("src/main/resources/log4j.properties")
+          ),
+          xml(
+            """
+              <log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/">
+                  <root>
+                      <level value="info"/>
+                  </root>
+              </log4j:configuration>
+              """,
+            """
+              <?xml version="1.0" encoding="UTF-8"?>
+              <Configuration>
+                  <Loggers>
+                      <Root level="INFO"/>
+                  </Loggers>
+              </Configuration>
+              """,
+            spec -> spec.path("src/main/resources/log4j.xml").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 
@@ -1364,36 +1394,6 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
                   </Configuration>
                   """,
                 spec -> spec.path("src/main/resources/log4j2.xml")
-              )
-            );
-        }
-
-        @Test
-        void propertiesBesideXml() {
-            rewriteRun(
-              properties(
-                """
-                  log4j.rootLogger=INFO
-                  """,
-                spec -> spec.path("src/main/resources/log4j.properties")
-              ),
-              xml(
-                """
-                  <log4j:configuration xmlns:log4j="http://jakarta.apache.org/log4j/">
-                      <root>
-                          <level value="info"/>
-                      </root>
-                  </log4j:configuration>
-                  """,
-                """
-                  <?xml version="1.0" encoding="UTF-8"?>
-                  <Configuration>
-                      <Loggers>
-                          <Root level="INFO"/>
-                      </Loggers>
-                  </Configuration>
-                  """,
-                spec -> spec.path("src/main/resources/log4j.xml").afterRecipe(loadsInLog4j2())
               )
             );
         }

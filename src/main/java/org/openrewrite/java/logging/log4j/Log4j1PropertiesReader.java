@@ -74,10 +74,11 @@ final class Log4j1PropertiesReader {
                 values.append(((Properties.Entry) content).getValue().getText()).append('\n');
             }
         }
+        String text = values.toString();
         for (Properties.Content content : file.getContent()) {
             if (content instanceof Properties.Entry) {
                 String key = key((Properties.Entry) content);
-                if (!key.startsWith("log4j.") && !values.toString().contains("${" + key + "}")) {
+                if (!key.startsWith("log4j.") && !text.contains("${" + key + "}")) {
                     return false;
                 }
             }
@@ -252,6 +253,15 @@ final class Log4j1PropertiesReader {
      * Converts the appenders. Log4j 1 only creates the appenders a logger refers to, while Log4j 2 creates every
      * appender it declares, so the others are written out commented.
      */
+    private static boolean hasAppenderRef(Component appender) {
+        for (Component child : appender.children) {
+            if ("AppenderRef".equals(child.type)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void convertAppenders(Log4j2Config config, Map<String, Log4j1Element> appenders, Set<String> referenced,
                                  Log4j1ToLog4j2Mapper mapper) {
         if (config.root.level == null && config.root.levelAndRefs == null) {
@@ -296,12 +306,9 @@ final class Log4j1PropertiesReader {
             changed = false;
             for (int i = 0; i < config.appenders.size(); i++) {
                 Component c = config.appenders.get(i);
-                if ("Async".equals(c.type) && c.children.stream().noneMatch(child -> "AppenderRef".equals(child.type))) {
-                    String reason = "The AsyncAppender " + c.key + " passes events to no appender that Log4j 2 has";
-                    Component unsupported = new Component(null, c.key);
-                    unsupported.comments.addAll(c.comments);
-                    unsupported.notes.add(new Note(reason, appenders.get(c.key).originalLines));
-                    config.appenders.set(i, unsupported);
+                if ("Async".equals(c.type) && !hasAppenderRef(c)) {
+                    config.appenders.set(i, mapper.unsupportedAppender(appenders.get(c.key),
+                            "The AsyncAppender " + c.key + " passes events to no appender that Log4j 2 has"));
                     config.removeAppenderRefs(singleton(c.key));
                     changed = true;
                 }

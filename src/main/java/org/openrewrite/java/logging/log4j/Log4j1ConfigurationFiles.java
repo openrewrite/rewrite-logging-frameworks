@@ -108,7 +108,7 @@ final class Log4j1ConfigurationFiles {
      * The string literals of a path in code, any of which may name a configuration file, as in
      * {@code dir + "/log4j.properties"}.
      */
-    static List<J.Literal> pathLiterals(Expression path) {
+    private static List<J.Literal> pathLiterals(Expression path) {
         return new JavaIsoVisitor<List<J.Literal>>() {
             @Override
             public J.Literal visitLiteral(J.Literal literal, List<J.Literal> found) {

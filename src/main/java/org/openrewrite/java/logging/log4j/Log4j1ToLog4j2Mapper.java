@@ -63,9 +63,6 @@ final class Log4j1ToLog4j2Mapper {
     private static final Pattern VARIABLE = Pattern.compile("\\$\\{([^}:$]+)}");
 
     /**
-     * Receives the setting and the reason for everything that is not converted.
-     */
-    /**
      * The notes of the configuration as a whole, for what has no element of its own to carry a note.
      */
     private final List<Note> notes;
@@ -238,10 +235,10 @@ final class Log4j1ToLog4j2Mapper {
             return c;
         }
 
-        Component layout = appender.layout == null ? null : layout(appender, appender.layout, c);
+        Component layout = appender.layout == null ? null : layout(appender.layout, c);
         String encoding = appender.get("Encoding");
         if (encoding != null) {
-            if (layout != null && ("PatternLayout".equals(layout.type) || "HtmlLayout".equals(layout.type))) {
+            if (layout != null) {
                 layout.attribute("charset", variables(encoding));
             } else {
                 unsupported(appender, c, "Encoding", "Log4j 2 sets the encoding on the layout, which this appender has none of");
@@ -330,7 +327,7 @@ final class Log4j1ToLog4j2Mapper {
         return defaultValue;
     }
 
-    private Component unsupportedAppender(Log4j1Element appender, String reason) {
+    Component unsupportedAppender(Log4j1Element appender, String reason) {
         Component unsupported = new Component(null, Objects.requireNonNull(appender.name));
         unsupported.comments.addAll(appender.comments);
         unsupported.notes.add(new Note(reason, appender.originalLines));
@@ -346,19 +343,17 @@ final class Log4j1ToLog4j2Mapper {
         c.attribute("append", booleanOption(appender.get("Append")));
         String bufferedIo = booleanOption(appender.get("BufferedIO"));
         String immediateFlush = booleanOption(appender.get("ImmediateFlush"));
-        if ("true".equals(bufferedIo)) {
-            c.attributes.put("bufferedIo", "true");
-            // Log4j 1's FileAppender turns off immediate flush when it buffers
-            immediateFlush = "false";
-        } else if (bufferedIo != null && !"false".equals(bufferedIo)) {
-            // Log4j 2 warns of its default buffer size when bufferedIo is false, and flushing every event, as it does
-            // by default, writes as unbuffered Log4j 1 did
-            c.attributes.put("bufferedIo", bufferedIo);
-        }
         // Log4j 1 only buffers with BufferedIO, and Log4j 2 warns of a buffer size without it
         String bufferSize = appender.get("BufferSize");
-        if (c.attributes.containsKey("bufferedIo") && !"false".equalsIgnoreCase(c.attributes.get("bufferedIo"))) {
+        // Log4j 2 warns of its default buffer size when bufferedIo is false, and flushing every event, as it does by
+        // default, writes as unbuffered Log4j 1 did
+        if (bufferedIo != null && !"false".equals(bufferedIo)) {
+            c.attributes.put("bufferedIo", bufferedIo);
             c.attribute("bufferSize", variablesOrNull(bufferSize));
+            if ("true".equals(bufferedIo)) {
+                // Log4j 1's FileAppender turns off immediate flush when it buffers
+                immediateFlush = "false";
+            }
         }
         c.attribute("immediateFlush", immediateFlush);
         return fileName;
@@ -510,7 +505,7 @@ final class Log4j1ToLog4j2Mapper {
         }
         StringBuilder s = new StringBuilder();
         for (int t = 0; t < first; t++) {
-            s.append(tokens.get(t)[2].replace("%", "%%"));
+            s.append(literalInPattern(tokens.get(t)[2]));
         }
         StringBuilder date = new StringBuilder();
         for (int t = first; t <= last; t++) {
@@ -518,12 +513,12 @@ final class Log4j1ToLog4j2Mapper {
         }
         s.append("%d{").append(datePattern(date.toString())).append('}');
         for (int t = last + 1; t < tokens.size(); t++) {
-            s.append(tokens.get(t)[2].replace("%", "%%"));
+            s.append(literalInPattern(tokens.get(t)[2]));
         }
         return s.toString();
     }
 
-    private @Nullable Component layout(Log4j1Element appender, Log4j1Element layout, Component appenderComponent) {
+    private @Nullable Component layout(Log4j1Element layout, Component appenderComponent) {
         String className = layout.className == null ? "" : layout.className.trim();
         Component c;
         switch (className) {
@@ -595,7 +590,7 @@ final class Log4j1ToLog4j2Mapper {
                                                  "followed by a space, so it is left out here too", originals(filter)));
             return null;
         }
-        String key = filter.name == null ? "filter" : filter.name.replaceAll("[^A-Za-z0-9_-]", "_");
+        String key = Log4j2Config.propertiesId(Objects.requireNonNull(filter.name));
         Component c;
         switch (className) {
             case "org.apache.log4j.varia.LevelRangeFilter": {

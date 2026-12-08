@@ -29,7 +29,6 @@ import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.Statement;
 import org.openrewrite.java.tree.TypeUtils;
 
-import java.util.List;
 import java.util.Objects;
 
 @EqualsAndHashCode(callSuper = false)
@@ -109,11 +108,10 @@ public class MigrateLog4j1Configurators extends Recipe {
 
                     private J loadFile(J.MethodInvocation m, ExecutionContext ctx) {
                         Expression path = m.getArguments().get(0);
-                        List<J.Literal> literals = Log4j1ConfigurationFiles.pathLiterals(path);
                         Expression newPath = (Expression) new JavaIsoVisitor<Integer>() {
                             @Override
                             public J.Literal visitLiteral(J.Literal literal, Integer p) {
-                                if (!literals.contains(literal)) {
+                                if (!(literal.getValue() instanceof String)) {
                                     return literal;
                                 }
                                 String oldValue = (String) Objects.requireNonNull(literal.getValue());

@@ -68,7 +68,6 @@ public class MigrateLog4j1ConfigurationFiles extends ScanningRecipe<Log4j1Config
                 if (sourceFile instanceof Properties.File) {
                     Properties.File file = (Properties.File) sourceFile;
                     Log4j2Config config = Log4j1PropertiesReader.read(file);
-                    config.fitPropertiesFormat();
                     config.monitorInterval = acc.monitorInterval(path);
                     return PropertiesParser.builder().build()
                             .parse(ctx, endLikeOriginal(file, config.toProperties()))

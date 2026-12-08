@@ -139,12 +139,6 @@ final class Log4j2Config {
     final Map<String, String> appenderRefLevels = new HashMap<>();
 
     /**
-     * Whether Log4j 1 read an empty logger level as {@code DEBUG}, as DOMConfigurator does, rather than leaving the
-     * logger to inherit its level, as PropertyConfigurator does.
-     */
-    boolean emptyLevelIsDebug;
-
-    /**
      * Whether a variable names the appenders of a logger, so which appenders are used is only known at run time.
      */
     boolean dynamicAppenderRefs;
@@ -230,7 +224,7 @@ final class Log4j2Config {
      * The properties format allows one filter per appender, without the {@code Filters} composite of the XML format.
      * An appender threshold moves to the level of the references to the appender, and further filters are left out.
      */
-    void fitPropertiesFormat() {
+    private void fitPropertiesFormat() {
         for (Component appender : appenders) {
             for (int i = 0; i < appender.children.size(); i++) {
                 Component composite = appender.children.get(i);
@@ -281,7 +275,7 @@ final class Log4j2Config {
      *     <li>anywhere else, the empty text.</li>
      * </ul>
      */
-    private void defaultVariables() {
+    private void defaultVariables(boolean emptyLevelIsDebug) {
         defaultLevel(root, "DEBUG");
         List<LoggerConfig> byDepth = new ArrayList<>(loggers.values());
         byDepth.sort(Comparator.comparingInt(l -> Objects.requireNonNull(l.name).length()));
@@ -407,7 +401,9 @@ final class Log4j2Config {
     }
 
     String toProperties() {
-        defaultVariables();
+        fitPropertiesFormat();
+        // PropertyConfigurator leaves a logger with an empty level at the level it inherits
+        defaultVariables(false);
         noteSharedFiles();
         return defaults(propertiesText(), "");
     }
@@ -420,39 +416,28 @@ final class Log4j2Config {
         if (!header.isEmpty()) {
             w.blank();
         }
-        boolean global = false;
         if (status != null) {
             w.entry("status", status);
-            global = true;
         }
         if (monitorInterval != null) {
             w.entry("monitorInterval", monitorInterval);
-            global = true;
         }
         for (Map.Entry<String, String> property : properties.entrySet()) {
             for (String comment : propertyComments.getOrDefault(property.getKey(), emptyList())) {
                 w.comment(comment);
             }
             w.entry("property." + property.getKey(), property.getValue());
-            global = true;
         }
         for (Component filter : filters) {
             w.component("filter." + filter.key, filter);
-            global = true;
         }
         if (!notes.isEmpty()) {
-            if (global) {
-                w.blank();
-            }
+            w.blank();
             w.notes(notes);
-            global = true;
         }
 
         for (Component appender : appenders) {
-            if (global) {
-                w.blank();
-            }
-            global = true;
+            w.blank();
             for (String comment : appender.comments) {
                 w.comment(comment);
             }
@@ -469,9 +454,7 @@ final class Log4j2Config {
             }
         }
 
-        if (global) {
-            w.blank();
-        }
+        w.blank();
         w.logger("rootLogger", root);
         Set<String> ids = new HashSet<>();
         for (LoggerConfig logger : loggers.values()) {
@@ -491,12 +474,12 @@ final class Log4j2Config {
      * The identifier of an appender in the keys of the properties format, which splits keys at dots, where Log4j 1
      * allows any name, such as {@code system.out}.
      */
-    private static String propertiesId(String name) {
+    static String propertiesId(String name) {
         return name.replaceAll("[^A-Za-z0-9_-]", "_");
     }
 
     private static String loggerId(String name, Set<String> ids) {
-        String id = name.replaceAll("[^A-Za-z0-9_-]", "_");
+        String id = propertiesId(name);
         if (id.isEmpty()) {
             id = "logger";
         }
@@ -627,7 +610,8 @@ final class Log4j2Config {
     // ------------------------------------------------------------------------------------------------------------
 
     String toXml(String prolog, String indent) {
-        defaultVariables();
+        // DOMConfigurator reads an empty level as DEBUG
+        defaultVariables(true);
         noteSharedFiles();
         return defaults(xmlText(prolog, indent), "");
     }
@@ -646,17 +630,6 @@ final class Log4j2Config {
             configuration.append(" monitorInterval=\"").append(escapeXml(monitorInterval)).append('"');
         }
         w.line(0, configuration.append('>').toString());
-        if (!properties.isEmpty()) {
-            w.line(1, "<Properties>");
-            for (Map.Entry<String, String> property : properties.entrySet()) {
-                for (String comment : propertyComments.getOrDefault(property.getKey(), emptyList())) {
-                    w.comment(2, comment);
-                }
-                w.line(2, "<Property name=\"" + escapeXml(property.getKey()) + "\">" +
-                          escapeXml(property.getValue()) + "</Property>");
-            }
-            w.line(1, "</Properties>");
-        }
         w.notes(1, notes);
         for (Component filter : filters) {
             w.component(1, filter);
@@ -807,13 +780,7 @@ final class Log4j2Config {
             }
             line(depth, start.append('>').toString());
             for (Component child : component.children) {
-                for (String comment : child.comments) {
-                    comment(depth + 1, comment);
-                }
-                notes(depth + 1, child.notes);
-                if (child.type != null) {
-                    component(depth + 1, child);
-                }
+                component(depth + 1, child);
             }
             line(depth, "</" + component.type + ">");
         }
