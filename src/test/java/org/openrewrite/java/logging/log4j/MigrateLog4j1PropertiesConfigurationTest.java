@@ -231,6 +231,171 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
         );
     }
 
+    @Test
+    void rollingFile() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, R
+              log4j.appender.R=org.apache.log4j.RollingFileAppender
+              log4j.appender.R.File=${java.io.tmpdir}/app.log
+              log4j.appender.R.MaxBackupIndex=5
+              log4j.appender.R.layout=org.apache.log4j.PatternLayout
+              log4j.appender.R.layout.ConversionPattern=%d %p %c - %m%n
+              """,
+            """
+              rootLogger=INFO, R
+              appender.R.type=RollingFile
+              appender.R.name=R
+              appender.R.policies.type=Policies
+              appender.R.policies.size.type=SizeBasedTriggeringPolicy
+              appender.R.policies.size.size=10MB
+              appender.R.fileName=${sys:java.io.tmpdir:-}/app.log
+              appender.R.filePattern=${sys:java.io.tmpdir:-}/app.log.%i
+              appender.R.strategy.type=DefaultRolloverStrategy
+              appender.R.strategy.fileIndex=min
+              appender.R.strategy.max=5
+              appender.R.layout.type=PatternLayout
+              appender.R.layout.pattern=%d %p %c - %m%n
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void dailyRollingFile() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, D
+              log4j.appender.D=org.apache.log4j.DailyRollingFileAppender
+              log4j.appender.D.File=${java.io.tmpdir}/app.log
+              log4j.appender.D.DatePattern='.'yyyy-MM-dd-HH
+              log4j.appender.D.layout=org.apache.log4j.PatternLayout
+              log4j.appender.D.layout.ConversionPattern=%d %p %c - %m%n
+              """,
+            """
+              rootLogger=INFO, D
+              appender.D.type=RollingFile
+              appender.D.name=D
+              appender.D.fileName=${sys:java.io.tmpdir:-}/app.log
+              appender.D.filePattern=${sys:java.io.tmpdir:-}/app.log%d{'.'yyyy-MM-dd-HH}
+              appender.D.policies.type=Policies
+              appender.D.policies.time.type=TimeBasedTriggeringPolicy
+              appender.D.layout.type=PatternLayout
+              appender.D.layout.pattern=%d %p %c - %m%n
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void bracesThatLog4j1Prints() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, A
+              log4j.appender.A=org.apache.log4j.ConsoleAppender
+              log4j.appender.A.layout=org.apache.log4j.PatternLayout
+              log4j.appender.A.layout.ConversionPattern=%5p{%F:%L} %c{1}{x} %d{HH} %%p{y} - %m%n
+              """,
+            """
+              rootLogger=INFO, A
+              appender.A.type=Console
+              appender.A.name=A
+              appender.A.layout.type=PatternLayout
+              appender.A.layout.pattern=%5p\\\\{%F:%L} %c{1}\\\\{x} %d{HH} %%p{y} - %m%n
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void rollingFileNames() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, R, E
+              log4j.appender.R=org.apache.log4j.RollingFileAppender
+              log4j.appender.R.File=${java.io.tmpdir}/%HOME%/app.log
+              log4j.appender.R.layout=org.apache.log4j.PatternLayout
+              log4j.appender.R.layout.ConversionPattern=%m%n
+              log4j.appender.E=org.apache.log4j.DailyRollingFileAppender
+              log4j.appender.E.File=
+              log4j.appender.E.layout=org.apache.log4j.PatternLayout
+              log4j.appender.E.layout.ConversionPattern=%m%n
+              """,
+            """
+              # TODO Migrate to Log4j 2: rootLogger no longer refers to E, which Log4j 2 doesn't have
+              rootLogger=INFO, R
+              appender.R.type=RollingFile
+              appender.R.name=R
+              appender.R.strategy.type=DefaultRolloverStrategy
+              appender.R.strategy.fileIndex=min
+              appender.R.strategy.max=1
+              appender.R.policies.type=Policies
+              appender.R.policies.size.type=SizeBasedTriggeringPolicy
+              appender.R.policies.size.size=10MB
+              appender.R.fileName=${sys:java.io.tmpdir:-}/%HOME%/app.log
+              appender.R.filePattern=${sys:java.io.tmpdir:-}/%%HOME%%/app.log.%i
+              appender.R.layout.type=PatternLayout
+              appender.R.layout.pattern=%m%n
+              # TODO Migrate to Log4j 2: The appender E has no File, so Log4j 1 wrote nothing
+              # appender.E.type=RollingFile
+              # appender.E.name=E
+              # log4j.appender.E.DatePattern='.'yyyy-MM-dd
+              # appender.E.fileName=
+              # appender.E.layout.type=PatternLayout
+              # appender.E.layout.pattern=%m%n
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void fileOfAnAppenderOfAnotherType() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, F, R
+              log4j.appender.F=org.apache.log4j.FileAppender
+              log4j.appender.F.File=${java.io.tmpdir}/app.log
+              log4j.appender.F.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.R=org.apache.log4j.RollingFileAppender
+              log4j.appender.R.File=${java.io.tmpdir}/app.log
+              log4j.appender.R.layout=org.apache.log4j.SimpleLayout
+              """,
+            """
+              # TODO Migrate to Log4j 2: rootLogger no longer refers to R, which Log4j 2 doesn't have
+              rootLogger=INFO, F
+              appender.F.type=File
+              appender.F.name=F
+              appender.F.fileName=${sys:java.io.tmpdir:-}/app.log
+              appender.F.layout.type=PatternLayout
+              appender.F.layout.pattern=%p - %m%n
+              # TODO Migrate to Log4j 2: The appender R writes the file of F, which Log4j 2 allows only for appenders of the same type
+              # appender.R.type=RollingFile
+              # appender.R.name=R
+              # appender.R.strategy.type=DefaultRolloverStrategy
+              # appender.R.strategy.fileIndex=min
+              # appender.R.strategy.max=1
+              # appender.R.policies.type=Policies
+              # appender.R.policies.size.type=SizeBasedTriggeringPolicy
+              # appender.R.policies.size.size=10MB
+              # appender.R.fileName=${sys:java.io.tmpdir:-}/app.log
+              # appender.R.filePattern=${sys:java.io.tmpdir:-}/app.log.%i
+              # appender.R.layout.type=PatternLayout
+              # appender.R.layout.pattern=%p - %m%n
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
     @Nested
     class NoChange {
 

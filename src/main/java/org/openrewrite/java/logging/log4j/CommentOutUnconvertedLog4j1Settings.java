@@ -53,7 +53,8 @@ public class CommentOutUnconvertedLog4j1Settings extends Recipe {
     String displayName = "Comment out unconverted Log4j 1.x settings";
 
     String description = "Comments out, under a `TODO`, the settings of a `log4j.properties` that were not converted to " +
-                         "Log4j 2.x: any `log4j.*` key left, every appender without a Log4j 2.x type, and a layout " +
+                         "Log4j 2.x: any `log4j.*` key left, every appender without a Log4j 2.x type, a file appender " +
+                         "without a file or that writes the file of an appender of another type, and a layout " +
                          "that is still a Log4j 1.x class. A logger no longer refers to an appender that was commented " +
                          "out or that the file doesn't declare.";
 
@@ -77,18 +78,27 @@ public class CommentOutUnconvertedLog4j1Settings extends Recipe {
 
                 Map<String, String> unconvertedAppenders = new HashMap<>();
                 Set<String> appenderNames = new HashSet<>();
+                Map<String, String> fileWriters = new HashMap<>();
                 for (String id : appenderIds) {
                     String type = values.get("appender." + id + ".type");
                     String name = values.get("appender." + id + ".name");
+                    String fileName = values.getOrDefault("appender." + id + ".fileName", "");
+                    String fileWriter = fileWriters.get(fileName);
                     if (type == null || type.contains(".") || name == null) {
                         String log4j1Class = values.get("log4j.appender." + id);
                         unconvertedAppenders.put(id, log4j1Class == null ?
                                 "The appender " + id + " has no Log4j 2 type" :
                                 "The appender " + id + " of class " + log4j1Class + " has no Log4j 2 counterpart");
-                    } else if (type.endsWith("File") && !values.containsKey("appender." + id + ".fileName")) {
+                    } else if (type.endsWith("File") && fileName.isEmpty()) {
                         unconvertedAppenders.put(id, "The appender " + id + " has no File, so Log4j 1 wrote nothing");
+                    } else if (fileWriter != null && !type.equals(values.get("appender." + fileWriter + ".type"))) {
+                        unconvertedAppenders.put(id, "The appender " + id + " writes the file of " + fileWriter +
+                                                     ", which Log4j 2 allows only for appenders of the same type");
                     } else {
                         appenderNames.add(name);
+                        if (!fileName.isEmpty()) {
+                            fileWriters.putIfAbsent(fileName, id);
+                        }
                     }
                 }
 
