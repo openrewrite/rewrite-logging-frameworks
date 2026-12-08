@@ -27,6 +27,7 @@ preconditions:
   - org.openrewrite.java.logging.log4j.FindLog4j1PropertiesConfiguration
 recipeList:
   - org.openrewrite.java.logging.log4j.RemoveTrailingWhitespaceFromLog4j1Values
+  - org.openrewrite.java.logging.log4j.RenameLog4j1AppendersWithDots
   # Variables: the file's own properties become Log4j 2 properties, and ${x} looks up the system property first, as in
   # Log4j 1, falling back to the property of the file, and is empty when neither is set
   - org.openrewrite.properties.ChangePropertyKey:
@@ -61,6 +62,9 @@ recipeList:
       type: 'File'
   - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
       log4j1Class: org.apache.log4j.varia.NullAppender
+      type: 'Null'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
+      log4j1Class: org.apache.log4j.performance.NullAppender
       type: 'Null'
   - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
       log4j1Class: org.apache.log4j.RollingFileAppender
@@ -274,6 +278,17 @@ recipeList:
       log4j1Class: org.apache.log4j.TTCCLayout
       type: PatternLayout
       pattern: '[%t] %p %c %notEmpty{%x }- %m%n'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
+      log4j1Class: org.apache.log4j.HTMLLayout
+      type: HtmlLayout
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: HtmlLayout
+      option: layout.Title
+      key: layout.title
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: HtmlLayout
+      option: layout.LocationInfo
+      key: layout.locationInfo
   # Loggers
   - org.openrewrite.java.logging.log4j.ChangeLog4j1Loggers
   # Whatever is left unconverted is commented out under a TODO, and the file gets its Log4j 2 name

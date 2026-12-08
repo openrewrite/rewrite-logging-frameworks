@@ -91,7 +91,7 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
           properties(
             """
               log4j.reset=true
-              log4j.rootLogger=INFO, stdout, mail, system.out, missing
+              log4j.rootLogger=INFO, stdout, mail, missing
 
               log4j.appender.stdout=org.apache.log4j.ConsoleAppender
               log4j.appender.stdout.ErrorHandler=org.apache.log4j.varia.FallbackErrorHandler
@@ -101,13 +101,11 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
               log4j.appender.mail=org.apache.log4j.net.SMTPAppender
               log4j.appender.mail.To=ops@example.com
               log4j.appender.mail.layout=org.apache.log4j.PatternLayout
-
-              log4j.appender.system.out=org.apache.log4j.ConsoleAppender
               """,
             """
               # TODO Migrate to Log4j 2: log4j.reset has no Log4j 2 counterpart
               # log4j.reset=true
-              # TODO Migrate to Log4j 2: rootLogger no longer refers to mail, system.out, missing, which Log4j 2 doesn't have
+              # TODO Migrate to Log4j 2: rootLogger no longer refers to mail, missing, which Log4j 2 doesn't have
               rootLogger=INFO, stdout
 
               appender.stdout.type=Console
@@ -121,9 +119,6 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
               # log4j.appender.mail=org.apache.log4j.net.SMTPAppender
               # log4j.appender.mail.To=ops@example.com
               # appender.mail.layout.type=PatternLayout
-
-              # TODO Migrate to Log4j 2: log4j.appender.system.out has no Log4j 2 counterpart
-              # log4j.appender.system.out=org.apache.log4j.ConsoleAppender
               """,
             spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
           )
@@ -461,6 +456,64 @@ class MigrateLog4j1PropertiesConfigurationTest implements RewriteTest {
               appender.A.layout.type=PatternLayout
               appender.A.layout.pattern=%d{yyyy-MM-dd HH:mm:ss,SSS} %-5notEmpty{%x}%notEmpty{%x} %%x %d{ABSOLUTE} %d{HH:mm:ss.SSS} %d{ss.'0'SSS} %d{mm:ss:'0'ss} - %m%n\s
               appender.A.target=SYSTEM_ERR
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void appenderNamesWithDots() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, system.out
+              log4j.logger.com.example=DEBUG, file.out
+              log4j.appender.system.out=org.apache.log4j.ConsoleAppender
+              log4j.appender.system.out.layout=org.apache.log4j.SimpleLayout
+              log4j.appender.file.out=org.apache.log4j.FileAppender
+              log4j.appender.file.out.File=${java.io.tmpdir}/app.log
+              log4j.appender.file.out.layout=org.apache.log4j.SimpleLayout
+              """,
+            """
+              rootLogger=INFO, system_out
+              logger.com_example.name=com.example
+              logger.com_example=DEBUG, file_out
+              appender.system_out.type=Console
+              appender.system_out.name=system_out
+              appender.system_out.layout.type=PatternLayout
+              appender.system_out.layout.pattern=%p - %m%n
+              appender.file_out.type=File
+              appender.file_out.name=file_out
+              appender.file_out.fileName=${sys:java.io.tmpdir:-}/app.log
+              appender.file_out.layout.type=PatternLayout
+              appender.file_out.layout.pattern=%p - %m%n
+              """,
+            spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void htmlLayout() {
+        rewriteRun(
+          properties(
+            """
+              log4j.rootLogger=INFO, H
+              log4j.appender.H=org.apache.log4j.FileAppender
+              log4j.appender.H.File=${java.io.tmpdir}/app.html
+              log4j.appender.H.layout=org.apache.log4j.HTMLLayout
+              log4j.appender.H.layout.Title=Application log
+              log4j.appender.H.layout.locationInfo=true
+              """,
+            """
+              rootLogger=INFO, H
+              appender.H.type=File
+              appender.H.name=H
+              appender.H.fileName=${sys:java.io.tmpdir:-}/app.html
+              appender.H.layout.type=HtmlLayout
+              appender.H.layout.title=Application log
+              appender.H.layout.locationInfo=true
               """,
             spec -> spec.path("log4j.properties").afterRecipe(loadsInLog4j2())
           )
