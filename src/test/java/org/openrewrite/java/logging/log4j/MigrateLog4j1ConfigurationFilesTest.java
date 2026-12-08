@@ -18,9 +18,12 @@ package org.openrewrite.java.logging.log4j;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
+import org.openrewrite.InMemoryExecutionContext;
+import org.openrewrite.java.JavaParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
+import static org.openrewrite.java.Assertions.java;
 import static org.openrewrite.java.logging.log4j.Log4j2ConfigAssertions.loadsInLog4j2;
 import static org.openrewrite.properties.Assertions.properties;
 import static org.openrewrite.xml.Assertions.xml;
@@ -355,6 +358,35 @@ class MigrateLog4j1ConfigurationFilesTest implements RewriteTest {
               rootLogger.appenderRef.stdout.ref = stdout
               """,
             spec -> spec.path("src/test/resources/log4j-test.properties").afterRecipe(loadsInLog4j2())
+          )
+        );
+    }
+
+    @Test
+    void configureAndWatchBecomesMonitorInterval() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-1")),
+          java(
+            """
+              import org.apache.log4j.PropertyConfigurator;
+
+              class Main {
+                  static void init(String dir) {
+                      PropertyConfigurator.configureAndWatch(dir + "/log4j.properties", 30000);
+                  }
+              }
+              """
+          ),
+          properties(
+            """
+              log4j.rootLogger=INFO
+              """,
+            """
+              monitorInterval = 30
+
+              rootLogger.level = INFO
+              """,
+            spec -> spec.path("conf/log4j.properties").afterRecipe(loadsInLog4j2())
           )
         );
     }
