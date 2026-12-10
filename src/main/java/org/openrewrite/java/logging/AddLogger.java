@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging;
 
+import org.jspecify.annotations.Nullable;
 import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.TreeVisitor;
@@ -139,7 +140,33 @@ public class AddLogger extends JavaIsoVisitor<ExecutionContext> {
      */
     static boolean hasLogger(Cursor classCursor, String loggerType) {
         return Scope.at(classCursor).getBindings().stream().anyMatch(binding ->
-                binding.getNamespace() == Scope.Namespace.VARIABLE && TypeUtils.isAssignableTo(loggerType, binding.getType()));
+                binding.getNamespace() == Scope.Namespace.VARIABLE && TypeUtils.isAssignableTo(loggerType, binding.getType())) ||
+               companionObjectLogger(classCursor.getValue(), loggerType) != null;
+    }
+
+    /**
+     * A logger of the type that a Kotlin companion object of the class declares, which the class and the classes
+     * nested in it call by its simple name. {@link Scope} binds only by Java's rules, so it does not find it.
+     */
+    static J.VariableDeclarations.@Nullable NamedVariable companionObjectLogger(J.ClassDeclaration classDecl, String loggerType) {
+        for (Statement statement : classDecl.getBody().getStatements()) {
+            if (statement instanceof J.ClassDeclaration && isCompanionObject((J.ClassDeclaration) statement)) {
+                for (Statement member : ((J.ClassDeclaration) statement).getBody().getStatements()) {
+                    if (member instanceof J.VariableDeclarations) {
+                        for (J.VariableDeclarations.NamedVariable variable : ((J.VariableDeclarations) member).getVariables()) {
+                            if (TypeUtils.isAssignableTo(loggerType, variable.getType())) {
+                                return variable;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isCompanionObject(J.ClassDeclaration classDecl) {
+        return classDecl.getModifiers().stream().anyMatch(modifier -> "companion".equals(modifier.getKeyword()));
     }
 
     @Override

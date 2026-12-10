@@ -70,13 +70,27 @@ public enum LoggingFramework {
                 .filter(binding -> binding.getNamespace() == Scope.Namespace.VARIABLE &&
                                    TypeUtils.isAssignableTo(loggerType, binding.getType()) &&
                                    scope.canReference(binding))
-                .map(binding -> {
-                    JavaType.Variable variable = binding.getType() instanceof JavaType.Variable ? (JavaType.Variable) binding.getType() : null;
-                    return new J.Identifier(Tree.randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), binding.getName(),
-                            variable == null ? null : variable.getType(), variable);
-                })
+                .map(binding -> loggerReference(binding.getName(), binding.getType()))
                 .findFirst()
-                .orElse(null);
+                .orElseGet(() -> companionObjectLoggerAt(cursor));
+    }
+
+    private J.@Nullable Identifier companionObjectLoggerAt(Cursor cursor) {
+        for (Cursor c = cursor; c != null; c = c.getParent()) {
+            if (c.getValue() instanceof J.ClassDeclaration) {
+                J.VariableDeclarations.NamedVariable logger = AddLogger.companionObjectLogger(c.getValue(), loggerType);
+                if (logger != null) {
+                    return loggerReference(logger.getSimpleName(), logger.getVariableType());
+                }
+            }
+        }
+        return null;
+    }
+
+    private static J.Identifier loggerReference(String name, @Nullable JavaType type) {
+        JavaType.Variable variable = type instanceof JavaType.Variable ? (JavaType.Variable) type : null;
+        return new J.Identifier(Tree.randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), name,
+                variable == null ? null : variable.getType(), variable);
     }
 
     public JavaTemplate getErrorTemplate(String message, ExecutionContext ctx) {
