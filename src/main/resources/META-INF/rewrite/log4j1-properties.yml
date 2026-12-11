@@ -1,0 +1,393 @@
+#
+# Copyright 2026 the original author or authors.
+# <p>
+# Licensed under the Moderne Source Available License (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+# <p>
+# https://docs.moderne.io/licensing/moderne-source-available-license
+# <p>
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.MigrateLog4j1PropertiesConfiguration
+displayName: Migrate `log4j.properties` to Log4j 2.x
+description: |-
+  Converts a Log4j 1.x `log4j.properties` to a Log4j 2.x `log4j2.properties`, one setting at a time. Settings that are
+  not converted stay in the file as comments under a `TODO`.
+tags:
+  - logging
+  - log4j
+preconditions:
+  - org.openrewrite.java.logging.log4j.FindLog4j1PropertiesConfiguration
+recipeList:
+  - org.openrewrite.java.logging.log4j.RemoveTrailingWhitespaceFromLog4j1Values
+  - org.openrewrite.java.logging.log4j.RenameLog4j1AppendersWithDots
+  # Variables: the file's own properties become Log4j 2 properties, and ${x} looks up the system property first, as in
+  # Log4j 1, falling back to the property of the file, and is empty when neither is set
+  - org.openrewrite.properties.ChangePropertyKey:
+      oldPropertyKey: '^((?!log4j\.(?:rootLogger|rootCategory|appender\.|logger\.|category\.|additivity\.|renderer\.|throwableRenderer|loggerFactory|threshold|debug|configDebug|reset)).+)$'
+      newPropertyKey: 'property.$1'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: '*'
+      oldValue: '\$\{([^}:]+)\}'
+      newValue: '\\${sys:$1:-}'
+      regex: true
+      relaxedBinding: false
+  # Appenders, with the defaults of Log4j 1 options that Log4j 2 lacks or sets otherwise
+  - org.openrewrite.java.logging.log4j.AddLog4j1AppenderOption:
+      log4j1Class: org.apache.log4j.RollingFileAppender
+      option: MaxFileSize
+      value: "10MB"
+  - org.openrewrite.java.logging.log4j.AddLog4j1AppenderOption:
+      log4j1Class: org.apache.log4j.RollingFileAppender
+      option: MaxBackupIndex
+      value: "1"
+  - org.openrewrite.java.logging.log4j.AddLog4j1AppenderOption:
+      log4j1Class: org.apache.log4j.DailyRollingFileAppender
+      option: DatePattern
+      value: "'.'yyyy-MM-dd"
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
+      log4j1Class: org.apache.log4j.ConsoleAppender
+      type: 'Console'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
+      log4j1Class: org.apache.log4j.FileAppender
+      type: 'File'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
+      log4j1Class: org.apache.log4j.varia.NullAppender
+      type: 'Null'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
+      log4j1Class: org.apache.log4j.performance.NullAppender
+      type: 'Null'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
+      log4j1Class: org.apache.log4j.RollingFileAppender
+      type: 'RollingFile'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderClass:
+      log4j1Class: org.apache.log4j.DailyRollingFileAppender
+      type: 'RollingFile'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: Console
+      option: Target
+      key: target
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.target'
+      oldValue: '(?i)^system\.err$'
+      newValue: 'SYSTEM_ERR'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.target'
+      oldValue: '(?i)^system\.out$'
+      newValue: 'SYSTEM_OUT'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: Console
+      option: Follow
+      key: follow
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: File, RollingFile
+      option: File
+      key: fileName
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: File, RollingFile
+      option: Append
+      key: append
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: File, RollingFile
+      option: BufferedIO
+      key: bufferedIo
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: File, RollingFile
+      option: BufferSize
+      key: bufferSize
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: Console, File, RollingFile
+      option: ImmediateFlush
+      key: immediateFlush
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: Console, File, RollingFile
+      option: Encoding
+      key: layout.charset
+  # Thresholds of appenders, and of all loggers, become threshold filters with the level as Log4j 1 reads it: a level
+  # of a custom class by its name, NULL as no threshold, and an unknown level, or a variable that is not set, as DEBUG
+  # for an appender and ALL for the loggers
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: Console, File, RollingFile
+      option: Threshold
+      key: filter.threshold.level
+  - org.openrewrite.properties.ChangePropertyKey:
+      oldPropertyKey: '^log4j\.threshold$'
+      newPropertyKey: 'filter.threshold.level'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: '*filter.threshold.level'
+      oldValue: '^([^#$]+)#.*$'
+      newValue: '$1'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: '*filter.threshold.level'
+      oldValue: '(?i)^null$'
+      newValue: 'ALL'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.threshold.level'
+      oldValue: '^\$\{sys:([^}:]+):-}$'
+      newValue: '\\${sys:$1:-DEBUG}'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'filter.threshold.level'
+      oldValue: '^\$\{sys:([^}:]+):-}$'
+      newValue: '\\${sys:$1:-ALL}'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.threshold.level'
+      oldValue: '(?i)^(?!(?:off|fatal|error|warn|info|debug|trace|all)$|\$\{).*$'
+      newValue: 'DEBUG'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'filter.threshold.level'
+      oldValue: '(?i)^(?!(?:off|fatal|error|warn|info|debug|trace|all)$|\$\{).*$'
+      newValue: 'ALL'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.java.logging.log4j.AddLog4j2ComponentType:
+      component: filter.threshold
+      type: ThresholdFilter
+  - org.openrewrite.java.logging.log4j.AddLog4j2ThresholdFilterType
+  # Filters: the only filter of an appender without a threshold, since Log4j 2 properties can't keep the order of several.
+  # Log4j 2 bounds a range from the most severe level, and its match filters accept on a match unless told otherwise
+  - org.openrewrite.java.logging.log4j.AddLog4j1AppenderOption:
+      log4j1Class: org.apache.log4j.varia.LevelMatchFilter
+      option: AcceptOnMatch
+      value: "true"
+  - org.openrewrite.java.logging.log4j.AddLog4j1AppenderOption:
+      log4j1Class: org.apache.log4j.varia.StringMatchFilter
+      option: AcceptOnMatch
+      value: "true"
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1FilterClass:
+      log4j1Class: org.apache.log4j.varia.LevelRangeFilter
+      type: LevelRangeFilter
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1FilterClass:
+      log4j1Class: org.apache.log4j.varia.LevelMatchFilter
+      type: LevelMatchFilter
+      attributes: onMismatch=NEUTRAL
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1FilterClass:
+      log4j1Class: org.apache.log4j.varia.StringMatchFilter
+      type: StringMatchFilter
+      attributes: onMismatch=NEUTRAL
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1FilterClass:
+      log4j1Class: org.apache.log4j.varia.DenyAllFilter
+      type: DenyAllFilter
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: LevelRangeFilter
+      option: filter.*.LevelMin
+      key: filter.*.maxLevel
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: LevelRangeFilter
+      option: filter.*.LevelMax
+      key: filter.*.minLevel
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: LevelRangeFilter
+      option: filter.*.AcceptOnMatch
+      key: filter.*.onMatch
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.*.onMatch'
+      oldValue: '(?i)^true$'
+      newValue: 'ACCEPT'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.*.onMatch'
+      oldValue: '(?i)^false$'
+      newValue: 'NEUTRAL'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: LevelMatchFilter
+      option: filter.*.LevelToMatch
+      key: filter.*.level
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: StringMatchFilter
+      option: filter.*.StringToMatch
+      key: filter.*.text
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: LevelMatchFilter, StringMatchFilter
+      option: filter.*.AcceptOnMatch
+      key: filter.*.onMatch
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.*.onMatch'
+      oldValue: '(?i)^true$'
+      newValue: 'ACCEPT'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.*.onMatch'
+      oldValue: '(?i)^false$'
+      newValue: 'DENY'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.filter.*evel'
+      oldValue: '^([^#$]+)#.*$'
+      newValue: '$1'
+      regex: true
+      relaxedBinding: false
+  # Log4j 1 debug output of its own becomes the status level of Log4j 2
+  - org.openrewrite.properties.ChangePropertyKey:
+      oldPropertyKey: '^log4j\.debug$'
+      newPropertyKey: 'status'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'status'
+      oldValue: '(?i)^false$'
+      newValue: 'ERROR'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'status'
+      oldValue: '(?i)^(?!false$|ERROR$).*$'
+      newValue: 'DEBUG'
+      regex: true
+      relaxedBinding: false
+  # Rolling: backups numbered from the newest, .1, as in Log4j 1, or named by date
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: RollingFile
+      option: MaxFileSize
+      key: policies.size.size
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: RollingFile
+      option: MaxBackupIndex
+      key: strategy.max
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.strategy.max'
+      oldValue: '^0$'
+      newValue: '1'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.java.logging.log4j.AddLog4j2RollingFilePattern
+  - org.openrewrite.java.logging.log4j.AddLog4j2ComponentType:
+      component: policies.size
+      type: SizeBasedTriggeringPolicy
+  - org.openrewrite.java.logging.log4j.AddLog4j2ComponentType:
+      component: policies
+      type: Policies
+  - org.openrewrite.java.logging.log4j.AddLog4j2ComponentType:
+      component: strategy
+      type: DefaultRolloverStrategy
+      attributes: fileIndex=min
+  # Layouts
+  - org.openrewrite.java.logging.log4j.EscapeLog4j1PatternLayoutBraces
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
+      log4j1Class: org.apache.log4j.PatternLayout
+      type: PatternLayout
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
+      log4j1Class: org.apache.log4j.EnhancedPatternLayout
+      type: PatternLayout
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: PatternLayout
+      option: layout.ConversionPattern
+      key: layout.pattern
+  # Conversions that print otherwise in Log4j 2: an empty NDC, which Log4j 2 prints as [], and the ISO 8601 date, which
+  # Log4j 2 prints with a T
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<!notEmpty\{)(?<!%)((?:%%)*%-?\d*(?:\.\d+)?)x(?![a-zA-Z{])'
+      newValue: '$1notEmpty{%x}'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<!%)((?:%%)*%-?\d*(?:\.\d+)?d)\{(?i:ISO8601)\}'
+      newValue: '$1{yyyy-MM-dd HH:mm:ss,SSS}'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<!%)((?:%%)*%-?\d*(?:\.\d+)?d)\{(?i:absolute)\}'
+      newValue: '$1{ABSOLUTE}'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<!%)((?:%%)*%-?\d*(?:\.\d+)?d)\{(?i:date)\}'
+      newValue: '$1{DATE}'
+      regex: true
+      relaxedBinding: false
+  # SimpleDateFormat prints milliseconds where Log4j 2 prints a fraction of a second, and pads seconds to the number
+  # of letters where Log4j 2 takes at most two
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<=%-?\d{0,3}(?:\.\d{1,3})?d\{(?!ABSOLUTE\})[^}'']{0,80})(?<!S)S{1,2}(?!S)'
+      newValue: 'SSS'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<=%-?\d{0,3}(?:\.\d{1,3})?d\{(?!ABSOLUTE\})[^}'']{0,80})(?<!S)SSSS(?!S)'
+      newValue: '''0''SSS'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: 'appender.*.layout.pattern'
+      oldValue: '(?<=%-?\d{0,3}(?:\.\d{1,3})?d\{(?!ABSOLUTE\})[^}'']{0,80})(?<!s)sss(?!s)'
+      newValue: '''0''ss'
+      regex: true
+      relaxedBinding: false
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
+      log4j1Class: org.apache.log4j.SimpleLayout
+      type: PatternLayout
+      pattern: '%p - %m%n'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
+      log4j1Class: org.apache.log4j.TTCCLayout
+      type: PatternLayout
+      pattern: '[%t] %p %c %notEmpty{%x }- %m%n'
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1LayoutClass:
+      log4j1Class: org.apache.log4j.HTMLLayout
+      type: HtmlLayout
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: HtmlLayout
+      option: layout.Title
+      key: layout.title
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1AppenderOption:
+      types: HtmlLayout
+      option: layout.LocationInfo
+      key: layout.locationInfo
+  # Loggers
+  - org.openrewrite.java.logging.log4j.ChangeLog4j1Loggers
+  # Whatever is left unconverted is commented out under a TODO, and the file gets its Log4j 2 name
+  - org.openrewrite.java.logging.log4j.CommentOutUnconvertedLog4j1Settings
+  - org.openrewrite.RenameFile:
+      fileMatcher: '**/log4j.properties'
+      fileName: log4j2.properties
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: org.openrewrite.java.logging.log4j.AddLog4j2ThresholdFilterType
+displayName: Add the type of a Log4j 2.x threshold filter
+description: >-
+  In a Log4j 2.x `.properties` configuration, adds `filter.threshold.type=ThresholdFilter` before a
+  `filter.threshold.level` that has no type.
+preconditions:
+  - org.openrewrite.properties.search.FindProperties:
+      propertyKey: filter.threshold.level
+      relaxedBinding: false
+recipeList:
+  - org.openrewrite.properties.AddProperty:
+      property: filter.threshold.type
+      value: ThresholdFilter
+      insertMode: Before
+      insertProperty: filter.threshold.level
