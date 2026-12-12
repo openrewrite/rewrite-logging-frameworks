@@ -36,6 +36,8 @@ class Slf4jFluentProviders {
     private static final GroupArtifact LOG4J_BINDING = new GroupArtifact("org.apache.logging.log4j", "log4j-slf4j-impl");
     private static final GroupArtifact SLF4J_JCL = new GroupArtifact("org.slf4j", "slf4j-jcl");
     private static final GroupArtifact SPRING_BOOT = new GroupArtifact("org.springframework.boot", "spring-boot");
+    private static final GroupArtifact SLF4J_LOG4J12 = new GroupArtifact("org.slf4j", "slf4j-log4j12");
+    private static final GroupArtifact SLF4J_RELOAD4J = new GroupArtifact("org.slf4j", "slf4j-reload4j");
     private static final Set<String> SLF4J_BINDINGS = new HashSet<>(Arrays.asList(
             "slf4j-simple", "slf4j-jdk14", "slf4j-nop", "slf4j-reload4j", "slf4j-log4j12"));
 
@@ -158,7 +160,7 @@ class Slf4jFluentProviders {
                     reasons.add(coordinates + " requires SLF4J 1.x; upgrade to Spring Boot 3 first");
                 } else if (SLF4J_JCL.equals(ga)) {
                     reasons.add(coordinates + " has no SLF4J 2.x release");
-                } else if (isLegacyProvider(ga, dependency.getValue()) && !module.declared.contains(ga)) {
+                } else if (isLegacyProvider(ga, dependency.getValue()) && !module.isDeclared(ga)) {
                     reasons.add(coordinates + " is a SLF4J 1.x provider whose version is not declared in this build file");
                 }
             }
@@ -234,11 +236,23 @@ class Slf4jFluentProviders {
         GroupArtifact self;
 
         final Map<GroupArtifact, String> resolved = new HashMap<>();
+        final Map<GroupArtifact, GroupArtifact> requested = new HashMap<>();
         final Set<GroupArtifact> declared = new HashSet<>();
 
         void resolved(ResolvedDependency dependency) {
-            resolved.merge(new GroupArtifact(dependency.getGroupId(), dependency.getArtifactId()), dependency.getVersion(),
-                    (a, b) -> older(a, b) ? a : b);
+            GroupArtifact ga = new GroupArtifact(dependency.getGroupId(), dependency.getArtifactId());
+            resolved.merge(ga, dependency.getVersion(), (a, b) -> older(a, b) ? a : b);
+            Dependency request = dependency.getRequested();
+            if (request.getGroupId() != null) {
+                requested.putIfAbsent(ga, new GroupArtifact(request.getGroupId(), request.getArtifactId()));
+            }
+        }
+
+        // Maven follows relocations when resolving, so a declared slf4j-log4j12 1.7.33+ resolves as slf4j-reload4j.
+        boolean isDeclared(GroupArtifact ga) {
+            return declared.contains(ga) ||
+                    declared.contains(requested.get(ga)) ||
+                    SLF4J_RELOAD4J.equals(ga) && declared.contains(SLF4J_LOG4J12);
         }
 
         void declared(@Nullable String groupId, String artifactId, @Nullable String version, Map<String, String> properties) {
