@@ -24,6 +24,7 @@ import org.openrewrite.java.dependencies.UpgradeDependencyVersion;
 import org.openrewrite.java.marker.JavaProject;
 import org.openrewrite.java.marker.JavaVersion;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.tree.*;
 
 import java.util.*;
@@ -84,19 +85,19 @@ class Slf4jFluentProviders {
                         scanner.visit(sourceFile, ctx);
                     }
                 }
-                sourceFile.getMarkers().findFirst(JavaProject.class).ifPresent(project -> record(project, sourceFile));
+                sourceFile.getMarkers().findFirst(JavaProject.class).ifPresent(project -> record(project, sourceFile, ctx));
                 return tree;
             }
         };
     }
 
-    private void record(JavaProject project, SourceFile sourceFile) {
+    private void record(JavaProject project, SourceFile sourceFile, ExecutionContext ctx) {
         if (sourceFile instanceof J.CompilationUnit) {
             sourceFile.getMarkers().findFirst(JavaVersion.class).ifPresent(version ->
                     javaVersions.merge(project, version.getMajorReleaseVersion(), Math::min));
             return;
         }
-        Optional<MavenResolutionResult> maven = sourceFile.getMarkers().findFirst(MavenResolutionResult.class);
+        Optional<MavenResolutionResult> maven = MavenExecutionContextView.view(ctx).getResolutionResult(sourceFile);
         if (maven.isPresent()) {
             Module module = modules.computeIfAbsent(project, p -> new Module());
             ResolvedPom pom = maven.get().getPom();

@@ -24,6 +24,7 @@ import org.openrewrite.gradle.marker.GradleProject;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.JavaSourceFile;
 import org.openrewrite.marker.SearchResult;
+import org.openrewrite.maven.MavenExecutionContextView;
 import org.openrewrite.maven.tree.Dependency;
 import org.openrewrite.maven.tree.MavenResolutionResult;
 import org.openrewrite.maven.tree.ResolvedDependency;
@@ -75,7 +76,7 @@ public class RepositoryOnLog4j1 extends ScanningRecipe<RepositoryOnLog4j1.Accumu
                 if (!acc.usesLog4j1Api && tree instanceof JavaSourceFile && usesLog4j1Api.visit(tree, ctx) != tree) {
                     acc.usesLog4j1Api = true;
                 }
-                tree.getMarkers().findFirst(MavenResolutionResult.class).ifPresent(mrr -> {
+                tree.getMarkers().findFirst(MavenResolutionResult.class).map(currentMrr -> MavenExecutionContextView.view(ctx).getResolutionResult(currentMrr)).ifPresent(mrr -> {
                     acc.declared |= anyDeclared(mrr.getPom().getRequestedDependencies());
                     for (ResolvedDependency dependency : mrr.findDependencies(d -> true, null)) {
                         recordResolved(acc, dependency);
