@@ -68,14 +68,12 @@ public class CatchBlockLogLevel extends Recipe {
                 if (referencesException(m, ctx)) {
                     if ("info".equals(m.getSimpleName()) || "debug".equals(m.getSimpleName()) || "trace".equals(m.getSimpleName()) || "warn".equals(m.getSimpleName())) {
                         JavaType.Method mt = m.getMethodType() == null ? null : m.getMethodType().withName("error");
-                        m = m.withName(m.getName().withSimpleName("error").withType(mt))
-                                .withMethodType(mt);
+                        m = m.withName(m.getName().withSimpleName("error").withType(mt));
                     }
                 } else {
                     if ("info".equals(m.getSimpleName()) || "debug".equals(m.getSimpleName()) || "trace".equals(m.getSimpleName())) {
                         JavaType.Method mt = m.getMethodType() == null ? null : m.getMethodType().withName("warn");
-                        m = m.withName(m.getName().withSimpleName("warn").withType(mt))
-                                .withMethodType(mt);
+                        m = m.withName(m.getName().withSimpleName("warn").withType(mt));
                     }
                 }
                 return m;
