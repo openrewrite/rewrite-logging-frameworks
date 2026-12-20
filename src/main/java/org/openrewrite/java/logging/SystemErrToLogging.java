@@ -124,7 +124,7 @@ public class SystemErrToLogging extends Recipe {
             @Override
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                 J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
-                if (systemErrPrint.matches((Expression) method)) {
+                if (systemErrPrint.matches(method)) {
                     if (getCursor().getParentOrThrow().getValue() instanceof J.Lambda) {
                         if (m.getSelect() instanceof J.FieldAccess) {
                             JavaType.Variable field = ((J.FieldAccess) m.getSelect()).getName().getFieldType();

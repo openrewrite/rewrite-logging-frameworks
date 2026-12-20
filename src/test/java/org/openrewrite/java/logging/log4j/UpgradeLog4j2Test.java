@@ -107,7 +107,7 @@ class UpgradeLog4j2Test implements RewriteTest {
     @Test
     void moduleGettingLog4j1FromAnotherModule() {
         rewriteRun(
-          spec -> log4j1Parser(spec),
+          UpgradeLog4j2Test::log4j1Parser,
           //language=xml
           pomXml(
             """
@@ -178,7 +178,7 @@ class UpgradeLog4j2Test implements RewriteTest {
     @Test
     void log4j1DeclaredInParent() {
         rewriteRun(
-          spec -> log4j1Parser(spec),
+          UpgradeLog4j2Test::log4j1Parser,
           //language=xml
           pomXml(
             """
@@ -248,7 +248,7 @@ class UpgradeLog4j2Test implements RewriteTest {
     @Test
     void log4j1CodeOnTransitiveLog4j1() {
         rewriteRun(
-          spec -> log4j1Parser(spec),
+          UpgradeLog4j2Test::log4j1Parser,
           mavenProject("project",
             srcMainJava(log4j1Logger("Library")),
             // Declares no Log4j 1.x, but its code compiles against the Log4j 1.x that ZooKeeper 3.4 brings in
@@ -280,7 +280,7 @@ class UpgradeLog4j2Test implements RewriteTest {
     @Test
     void log4j1CodeOnLog4jOverSlf4j() {
         rewriteRun(
-          spec -> log4j1Parser(spec),
+          UpgradeLog4j2Test::log4j1Parser,
           mavenProject("project",
             srcMainJava(
               // Its Log4j 1.x API calls go to SLF4J, so moving them to Log4j 2.x would change the logging backend
