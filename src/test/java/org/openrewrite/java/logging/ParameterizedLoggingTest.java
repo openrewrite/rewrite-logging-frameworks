@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -227,76 +228,6 @@ class ParameterizedLoggingTest implements RewriteTest {
         );
     }
 
-    @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/257")
-    @Test
-    void exceptionArgumentsAsConcatenatedString() {
-        rewriteRun(
-          spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger debug(..)", false)),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class Test {
-                  static void asInteger(Logger logger, String numberString) {
-                      try {
-                          Integer i = Integer.valueOf(numberString);
-                      } catch (NumberFormatException ex) {
-                          logger.debug("some big error: " + ex);
-                      }
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void exceptionArgumentsWithMultiCatch() {
-        rewriteRun(
-          spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger debug(..)", false)),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class Test {
-                  static void parseValue(Logger logger, String numberString) {
-                      try {
-                          Integer i = Integer.valueOf(numberString);
-                      } catch (NumberFormatException | IllegalArgumentException ex) {
-                          logger.debug("parsing error: " + ex);
-                      }
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void exceptionArgumentsWithOtherParametersNoChange() {
-        rewriteRun(
-          spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger debug(..)", false)),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class Test {
-                  static void asInteger(Logger logger, String numberString, String context) {
-                      try {
-                          Integer i = Integer.valueOf(numberString);
-                      } catch (NumberFormatException ex) {
-                          logger.debug("Error in context " + context + ": " + ex);
-                      }
-                  }
-              }
-              """
-          )
-        );
-    }
-
     @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/38")
     @Test
     void indexOutOfBoundsExceptionOnParseMethodArguments() {
@@ -378,49 +309,6 @@ class ParameterizedLoggingTest implements RewriteTest {
         );
     }
 
-    @Test
-    void alreadyParameterizedThrowableArguments() {
-        rewriteRun(
-          spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger warn(..)", false)),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class Test {
-                  static void asInteger(Logger logger, String numberString) {
-                      try {
-                          Integer i = Integer.valueOf(numberString);
-                      } catch (NumberFormatException ex) {
-                          logger.warn("Invalid parameter: {}", ex.getMessage(), ex);
-                      }
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/35")
-    @Test
-    void alreadyParameterizedBinaryExpressionArguments() {
-        rewriteRun(
-          spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger debug(..)", false)),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class Test {
-                  static void method(Logger logger, Long startTime, Long endTime) {
-                      logger.debug("Time taken {} for indexing taskExecution logs", endTime - startTime);
-                  }
-              }
-              """
-          )
-        );
-    }
-
     @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/26")
     @Test
     void argumentsContainingBinaryExpressions() {
@@ -443,74 +331,6 @@ class ParameterizedLoggingTest implements RewriteTest {
               class Test {
                   static void method(Logger logger, String name, double percent) {
                       logger.debug("Process [{}] is at [{}%]", name, percent * 100);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void throwableParameters() {
-        rewriteRun(
-          spec -> spec.recipe(new ParameterizedLogging("org.apache.logging.log4j.Logger error(..)", false)),
-          //language=java
-          java(
-            """
-              import org.apache.logging.log4j.Logger;
-
-              class Test {
-                  static void method(Logger logger, String numberString) {
-                      try {
-                          Integer i = Integer.valueOf(numberString);
-                      } catch (Exception e) {
-                          logger.error(e.getMessage(), e);
-                      }
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/131")
-    @Test
-    void throwableSingleParameter() {
-        rewriteRun(
-          spec -> spec.recipe(new ParameterizedLogging("org.apache.logging.log4j.Logger error(..)", false)),
-          //language=java
-          java(
-            """
-              import org.apache.logging.log4j.Logger;
-
-              class Test {
-                  static void method(Logger logger, String numberString) {
-                      try {
-                          Integer i = Integer.valueOf(numberString);
-                      } catch (Exception e) {
-                          logger.error(e);
-                      }
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/58")
-    @Test
-    void methodInvocationReturnTypeIsString() {
-        rewriteRun(
-          spec -> spec.recipe(new ParameterizedLogging("org.apache.logging.log4j.Logger info(..)", false)),
-          //language=java
-          java(
-            """
-              import org.apache.logging.log4j.Logger;
-
-              class Test {
-                  static String getMessage() {return "";}
-                  static void method(Logger logger, StringBuilder sb) {
-                      logger.info(getMessage());
                   }
               }
               """
@@ -706,29 +526,6 @@ class ParameterizedLoggingTest implements RewriteTest {
         );
     }
 
-    @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/289")
-    @Test
-    void preserveNewlinesWhenMessageAlreadyParameterized() {
-        rewriteRun(
-          spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger error(..)", false)),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class Test {
-                  static void method(Logger logger, java.util.UUID uid) {
-                      logger.error(
-                              "No SearchContext registered for database '{}'. Returning inert fallback. "
-                                      + "LibraryTab should register one via setSearchContext on open.",
-                              uid);
-                  }
-              }
-              """
-          )
-        );
-    }
-
     @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/159")
     @Test
     void concatenationWithMarker() {
@@ -803,32 +600,6 @@ class ParameterizedLoggingTest implements RewriteTest {
     }
 
     @Test
-    void noConcatenationWithMarkerAndSupplier() {
-        rewriteRun(
-          spec -> spec.recipe(new ParameterizedLogging("org.apache.logging.log4j.Logger debug(..)", false)),
-          // language=java
-          java(
-            """
-              import lombok.extern.log4j.Log4j2;
-              import org.apache.logging.log4j.Marker;
-              import org.apache.logging.log4j.MarkerManager;
-
-              import java.util.function.Supplier;
-
-              @Log4j2
-               class A {
-                  public static final Marker MY_MARKER = MarkerManager.getMarker("my-A");
-                  void foo(String bar) {
-                      Supplier supplier = () -> bar;
-                      log.debug(MY_MARKER, supplier);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void markerWithObjectParameters() {
         rewriteRun(
           spec -> spec.recipe(new ParameterizedLogging("org.apache.logging.log4j.Logger debug(..)", false)),
@@ -860,26 +631,6 @@ class ParameterizedLoggingTest implements RewriteTest {
                       log.debug(MY_MARKER, "{}", test);
                       log.debug(MY_MARKER, "{}", new Object());
                   }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void kotlinStringTemplateSkipped() {
-        rewriteRun(
-          spec -> spec
-            .recipe(new ParameterizedLogging("org.slf4j.Logger info(..)", false))
-            .parser(KotlinParser.builder().classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2")),
-          //language=kotlin
-          kotlin(
-            """
-              import org.slf4j.Logger
-
-              fun main(logger: Logger, name: String) {
-                  logger.info("Hello $name")
-                  logger.info("Hello " + name)
               }
               """
           )
@@ -1296,5 +1047,259 @@ class ParameterizedLoggingTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/257")
+        @Test
+        void exceptionArgumentsAsConcatenatedString() {
+            rewriteRun(
+              spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger debug(..)", false)),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class Test {
+                      static void asInteger(Logger logger, String numberString) {
+                          try {
+                              Integer i = Integer.valueOf(numberString);
+                          } catch (NumberFormatException ex) {
+                              logger.debug("some big error: " + ex);
+                          }
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void exceptionArgumentsWithMultiCatch() {
+            rewriteRun(
+              spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger debug(..)", false)),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class Test {
+                      static void parseValue(Logger logger, String numberString) {
+                          try {
+                              Integer i = Integer.valueOf(numberString);
+                          } catch (NumberFormatException | IllegalArgumentException ex) {
+                              logger.debug("parsing error: " + ex);
+                          }
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void exceptionArgumentsWithOtherParametersNoChange() {
+            rewriteRun(
+              spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger debug(..)", false)),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class Test {
+                      static void asInteger(Logger logger, String numberString, String context) {
+                          try {
+                              Integer i = Integer.valueOf(numberString);
+                          } catch (NumberFormatException ex) {
+                              logger.debug("Error in context " + context + ": " + ex);
+                          }
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void alreadyParameterizedThrowableArguments() {
+            rewriteRun(
+              spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger warn(..)", false)),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class Test {
+                      static void asInteger(Logger logger, String numberString) {
+                          try {
+                              Integer i = Integer.valueOf(numberString);
+                          } catch (NumberFormatException ex) {
+                              logger.warn("Invalid parameter: {}", ex.getMessage(), ex);
+                          }
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/35")
+        @Test
+        void alreadyParameterizedBinaryExpressionArguments() {
+            rewriteRun(
+              spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger debug(..)", false)),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class Test {
+                      static void method(Logger logger, Long startTime, Long endTime) {
+                          logger.debug("Time taken {} for indexing taskExecution logs", endTime - startTime);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void throwableParameters() {
+            rewriteRun(
+              spec -> spec.recipe(new ParameterizedLogging("org.apache.logging.log4j.Logger error(..)", false)),
+              //language=java
+              java(
+                """
+                  import org.apache.logging.log4j.Logger;
+
+                  class Test {
+                      static void method(Logger logger, String numberString) {
+                          try {
+                              Integer i = Integer.valueOf(numberString);
+                          } catch (Exception e) {
+                              logger.error(e.getMessage(), e);
+                          }
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/131")
+        @Test
+        void throwableSingleParameter() {
+            rewriteRun(
+              spec -> spec.recipe(new ParameterizedLogging("org.apache.logging.log4j.Logger error(..)", false)),
+              //language=java
+              java(
+                """
+                  import org.apache.logging.log4j.Logger;
+
+                  class Test {
+                      static void method(Logger logger, String numberString) {
+                          try {
+                              Integer i = Integer.valueOf(numberString);
+                          } catch (Exception e) {
+                              logger.error(e);
+                          }
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/58")
+        @Test
+        void methodInvocationReturnTypeIsString() {
+            rewriteRun(
+              spec -> spec.recipe(new ParameterizedLogging("org.apache.logging.log4j.Logger info(..)", false)),
+              //language=java
+              java(
+                """
+                  import org.apache.logging.log4j.Logger;
+
+                  class Test {
+                      static String getMessage() {return "";}
+                      static void method(Logger logger, StringBuilder sb) {
+                          logger.info(getMessage());
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/289")
+        @Test
+        void preserveNewlinesWhenMessageAlreadyParameterized() {
+            rewriteRun(
+              spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger error(..)", false)),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class Test {
+                      static void method(Logger logger, java.util.UUID uid) {
+                          logger.error(
+                                  "No SearchContext registered for database '{}'. Returning inert fallback. "
+                                          + "LibraryTab should register one via setSearchContext on open.",
+                                  uid);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void noConcatenationWithMarkerAndSupplier() {
+            rewriteRun(
+              spec -> spec.recipe(new ParameterizedLogging("org.apache.logging.log4j.Logger debug(..)", false)),
+              // language=java
+              java(
+                """
+                  import lombok.extern.log4j.Log4j2;
+                  import org.apache.logging.log4j.Marker;
+                  import org.apache.logging.log4j.MarkerManager;
+
+                  import java.util.function.Supplier;
+
+                  @Log4j2
+                   class A {
+                      public static final Marker MY_MARKER = MarkerManager.getMarker("my-A");
+                      void foo(String bar) {
+                          Supplier supplier = () -> bar;
+                          log.debug(MY_MARKER, supplier);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void kotlinStringTemplateSkipped() {
+            rewriteRun(
+              spec -> spec
+                .recipe(new ParameterizedLogging("org.slf4j.Logger info(..)", false))
+                .parser(KotlinParser.builder().classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2")),
+              //language=kotlin
+              kotlin(
+                """
+                  import org.slf4j.Logger
+
+                  fun main(logger: Logger, name: String) {
+                      logger.info("Hello $name")
+                      logger.info("Hello " + name)
+                  }
+                  """
+              )
+            );
+        }
     }
 }

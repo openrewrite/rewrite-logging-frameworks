@@ -236,7 +236,7 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
     void removedModuleInDependencyManagementPinnedToLastRelease() {
         rewriteRun(
           // The upgrade plans the property before the pin, so it only passes the removed modules' last release a cycle later
-          spec -> spec.cycles(3).expectedCyclesThatMakeChanges(2),
+          spec -> spec.expectedCyclesThatMakeChanges(2),
           //language=xml
           pomXml(
             """
@@ -448,7 +448,7 @@ class UpgradeLog4J2DependencyVersionTest implements RewriteTest {
     void scopedRemovedModuleManagedOnlyByImportedBomGetsExplicitVersion() {
         rewriteRun(
           // The BOM is first raised only as far as the removed module's last release, and to the latest a cycle later
-          spec -> spec.cycles(3).expectedCyclesThatMakeChanges(2),
+          spec -> spec.expectedCyclesThatMakeChanges(2),
           //language=xml
           pomXml(
             """

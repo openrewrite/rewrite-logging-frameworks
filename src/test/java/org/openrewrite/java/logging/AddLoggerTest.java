@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.*;
 import org.openrewrite.java.JavaIsoVisitor;
@@ -77,26 +78,6 @@ class AddLoggerTest implements RewriteTest {
               class Test {
               }
               """,
-            """
-              package test;
-
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              class Test {
-                  private static final Logger LOGGER = LoggerFactory.getLogger(Test.class);
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void notIfExistingLogger() {
-        rewriteRun(
-          spec -> spec.recipe(new MaybeAddLoggerToClass("Test")),
-          //language=java
-          java(
             """
               package test;
 
@@ -250,51 +231,6 @@ class AddLoggerTest implements RewriteTest {
     }
 
     @Test
-    void notIfExistingInheritedLogger() {
-        rewriteRun(
-          spec -> spec.recipe(new MaybeAddLoggerToClass("Test")),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              class Base {
-                  protected static final Logger LOGGER = LoggerFactory.getLogger(Base.class);
-              }
-              """
-          ),
-          java(
-            """
-              class Test extends Base {
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void notIfKotlinCompanionObjectHasLogger() {
-        rewriteRun(
-          spec -> spec.recipe(new MaybeAddLoggerToClass("Test"))
-            .parser(KotlinParser.builder().classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2")),
-          //language=kotlin
-          kotlin(
-            """
-              import org.slf4j.Logger
-              import org.slf4j.LoggerFactory
-
-              class Test {
-                  companion object {
-                      private val logger: Logger = LoggerFactory.getLogger(Test::class.java)
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void addWhereOnlyNestedClassHasLogger() {
         rewriteRun(
           spec -> spec.recipe(new MaybeAddLoggerToClass("Test")),
@@ -405,6 +341,75 @@ class AddLoggerTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void notIfExistingLogger() {
+            rewriteRun(
+              spec -> spec.recipe(new MaybeAddLoggerToClass("Test")),
+              //language=java
+              java(
+                """
+                  package test;
+
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+
+                  class Test {
+                      private static final Logger LOGGER = LoggerFactory.getLogger(Test.class);
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void notIfExistingInheritedLogger() {
+            rewriteRun(
+              spec -> spec.recipe(new MaybeAddLoggerToClass("Test")),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+
+                  class Base {
+                      protected static final Logger LOGGER = LoggerFactory.getLogger(Base.class);
+                  }
+                  """
+              ),
+              java(
+                """
+                  class Test extends Base {
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void notIfKotlinCompanionObjectHasLogger() {
+            rewriteRun(
+              spec -> spec.recipe(new MaybeAddLoggerToClass("Test"))
+                .parser(KotlinParser.builder().classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2")),
+              //language=kotlin
+              kotlin(
+                """
+                  import org.slf4j.Logger
+                  import org.slf4j.LoggerFactory
+
+                  class Test {
+                      companion object {
+                          private val logger: Logger = LoggerFactory.getLogger(Test::class.java)
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 
     @NoArgsConstructor(force = true)

@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging.slf4j;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -88,102 +89,6 @@ class LoggersNamedForEnclosingClassTest implements RewriteTest {
         );
     }
 
-    @Test
-    void shouldNotChangeCorrectLoggerName() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-              class A {
-                  Logger log = LoggerFactory.getLogger(A.class);
-              }
-              """
-          )
-        );
-    }
-
-    @SuppressWarnings("JavadocReference")
-    @Test
-    void doNotChangeJavaDoc() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              class A {
-                  /**
-                   * @see org.slf4j.LoggerFactory#getLogger(Class)
-                   */
-                  void method() {
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/101")
-    @Test
-    void doNotChangeGetClassOnNonFinalClass() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-              class A {
-                  Logger log = LoggerFactory.getLogger(getClass());
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void shouldNotReplaceLoggerInMethodForArgument() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-              class A {
-                  public Logger getLoggerFor(Class<?> clazz) {
-                      return LoggerFactory.getLogger(clazz);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void shouldNotReplaceGetBeanType() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-              class SomeProvider {
-                  Class<?> getBeanType() {
-                      return SomeProvider.class;
-                  }
-              }
-              class A {
-                  public Logger getLogger(SomeProvider provider) {
-                      return LoggerFactory.getLogger(provider.getBeanType());
-                  }
-              }
-              """
-          )
-        );
-    }
-
     @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/178")
     @Test
     void shouldRemoveUnusedImport() {
@@ -216,93 +121,6 @@ class LoggersNamedForEnclosingClassTest implements RewriteTest {
     }
 
     @Test
-    void shouldNotChangeLoggerInStaticBlock() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              package ch.qos.logback.classic;
-              public class Logger implements org.slf4j.Logger {
-                  public void setLevel(Object level) {}
-              }
-              """,
-            SourceSpec::skip
-          ),
-          java(
-            """
-              package foo;
-              public class A {}
-              """,
-            SourceSpec::skip
-          ),
-          java(
-            """
-              package foo;
-              import ch.qos.logback.classic.Logger;
-              import org.slf4j.LoggerFactory;
-              import org.slf4j.event.Level;
-              class ATest {
-                  static { // We've seen this pattern to quickly change a log level of a different class
-                      ((Logger) LoggerFactory.getLogger(A.class)).setLevel(Level.DEBUG);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void shouldNotChangeCorrectLoggerNameWithComment() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-              class A {
-                  Logger log = LoggerFactory.getLogger(A /* the class */ .class);
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void shouldNotChangeFullyQualifiedCorrectLoggerName() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              package foo;
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-              class A {
-                  Logger log = LoggerFactory.getLogger(foo.A.class);
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void shouldNotChangeNestedCorrectLoggerName() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-              class Outer {
-                  static class Inner {
-                      Logger log = LoggerFactory.getLogger(Outer.Inner.class);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void shouldRenameLoggerFromGetClassWithCommentForFinalClass() {
         //language=java
         rewriteRun(
@@ -319,24 +137,6 @@ class LoggersNamedForEnclosingClassTest implements RewriteTest {
               import org.slf4j.LoggerFactory;
               final class A {
                   Logger log = LoggerFactory.getLogger(A.class);
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void shouldNotReplaceGetClassOfOtherObjectForFinalClass() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-              final class A {
-                  Logger getLoggerFor(Object other) {
-                      return LoggerFactory.getLogger(other.getClass());
-                  }
               }
               """
           )
@@ -371,38 +171,243 @@ class LoggersNamedForEnclosingClassTest implements RewriteTest {
         );
     }
 
-    @Test
-    void groovyThisClassOnNonFinalClass() {
-        rewriteRun(
-          spec -> spec.parser(GroovyParser.builder().classpathFromResource(new InMemoryExecutionContext(), "slf4j-api-2")),
-          //language=groovy
-          groovy(
-            """
-              import org.slf4j.LoggerFactory
-              class A {
-                  void method(Exception e) {
-                      LoggerFactory.getLogger(this.class).error e.getMessage()
-                  }
-              }
-              """
-          )
-        );
-    }
+    @Nested
+    class NoChange {
 
-    @Test
-    void groovyThisClassInFieldOnNonFinalClass() {
-        rewriteRun(
-          spec -> spec.parser(GroovyParser.builder().classpathFromResource(new InMemoryExecutionContext(), "slf4j-api-2")),
-          //language=groovy
-          groovy(
-            """
-              import org.slf4j.Logger
-              import org.slf4j.LoggerFactory
-              class A {
-                  Logger log = LoggerFactory.getLogger(this.class)
-              }
-              """
-          )
-        );
+        @Test
+        void shouldNotChangeCorrectLoggerName() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  class A {
+                      Logger log = LoggerFactory.getLogger(A.class);
+                  }
+                  """
+              )
+            );
+        }
+
+        @SuppressWarnings("JavadocReference")
+        @Test
+        void doNotChangeJavaDoc() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+
+                  class A {
+                      /**
+                       * @see org.slf4j.LoggerFactory#getLogger(Class)
+                       */
+                      void method() {
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/101")
+        @Test
+        void doNotChangeGetClassOnNonFinalClass() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  class A {
+                      Logger log = LoggerFactory.getLogger(getClass());
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void shouldNotReplaceLoggerInMethodForArgument() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  class A {
+                      public Logger getLoggerFor(Class<?> clazz) {
+                          return LoggerFactory.getLogger(clazz);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void shouldNotReplaceGetBeanType() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  class SomeProvider {
+                      Class<?> getBeanType() {
+                          return SomeProvider.class;
+                      }
+                  }
+                  class A {
+                      public Logger getLogger(SomeProvider provider) {
+                          return LoggerFactory.getLogger(provider.getBeanType());
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void shouldNotChangeLoggerInStaticBlock() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  package ch.qos.logback.classic;
+                  public class Logger implements org.slf4j.Logger {
+                      public void setLevel(Object level) {}
+                  }
+                  """,
+                SourceSpec::skip
+              ),
+              java(
+                """
+                  package foo;
+                  public class A {}
+                  """,
+                SourceSpec::skip
+              ),
+              java(
+                """
+                  package foo;
+                  import ch.qos.logback.classic.Logger;
+                  import org.slf4j.LoggerFactory;
+                  import org.slf4j.event.Level;
+                  class ATest {
+                      static { // We've seen this pattern to quickly change a log level of a different class
+                          ((Logger) LoggerFactory.getLogger(A.class)).setLevel(Level.DEBUG);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void shouldNotChangeCorrectLoggerNameWithComment() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  class A {
+                      Logger log = LoggerFactory.getLogger(A /* the class */ .class);
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void shouldNotChangeFullyQualifiedCorrectLoggerName() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  package foo;
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  class A {
+                      Logger log = LoggerFactory.getLogger(foo.A.class);
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void shouldNotChangeNestedCorrectLoggerName() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  class Outer {
+                      static class Inner {
+                          Logger log = LoggerFactory.getLogger(Outer.Inner.class);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void shouldNotReplaceGetClassOfOtherObjectForFinalClass() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  final class A {
+                      Logger getLoggerFor(Object other) {
+                          return LoggerFactory.getLogger(other.getClass());
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void groovyThisClassOnNonFinalClass() {
+            rewriteRun(
+              spec -> spec.parser(GroovyParser.builder().classpathFromResource(new InMemoryExecutionContext(), "slf4j-api-2")),
+              //language=groovy
+              groovy(
+                """
+                  import org.slf4j.LoggerFactory
+                  class A {
+                      void method(Exception e) {
+                          LoggerFactory.getLogger(this.class).error e.getMessage()
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void groovyThisClassInFieldOnNonFinalClass() {
+            rewriteRun(
+              spec -> spec.parser(GroovyParser.builder().classpathFromResource(new InMemoryExecutionContext(), "slf4j-api-2")),
+              //language=groovy
+              groovy(
+                """
+                  import org.slf4j.Logger
+                  import org.slf4j.LoggerFactory
+                  class A {
+                      Logger log = LoggerFactory.getLogger(this.class)
+                  }
+                  """
+              )
+            );
+        }
     }
 }

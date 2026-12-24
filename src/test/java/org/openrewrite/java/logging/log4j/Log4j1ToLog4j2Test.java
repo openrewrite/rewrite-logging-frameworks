@@ -46,9 +46,7 @@ class Log4j1ToLog4j2Test implements RewriteTest {
           .recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build());
     }
 
-    /**
-     * The Log4j 1.x migration only runs in repositories that declare a Log4j 1.x dependency.
-     */
+    /// The Log4j 1.x migration only runs in repositories that declare a Log4j 1.x dependency.
     private static SourceSpecs log4j1Module(SourceSpecs... sources) {
         return mavenProject("project",
           //language=xml
@@ -619,9 +617,14 @@ class Log4j1ToLog4j2Test implements RewriteTest {
         rewriteRun(
           spec -> spec
             .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-              "log4j-1", "lombok-1.18.+", "slf4j-api-2"))
+              "log4j-1",
+              "lombok-1.18.+",
+              "slf4j-api-2"))
             .afterParser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-              "log4j-api-2.+", "log4j-core-2.+", "lombok-1.18.+", "slf4j-api-2")),
+              "log4j-api-2.+",
+              "log4j-core-2.+",
+              "lombok-1.18.+",
+              "slf4j-api-2")),
           log4j1Module(
             //language=java
             java(

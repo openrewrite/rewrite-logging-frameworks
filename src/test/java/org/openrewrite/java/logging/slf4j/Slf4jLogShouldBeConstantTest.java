@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging.slf4j;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -48,24 +49,6 @@ class Slf4jLogShouldBeConstantTest implements RewriteTest {
                   Logger log;
                   void method() {
                       log.info(String.format("The first argument is '%d', and the second argument is '%.2f'.", 1, 2.3333));
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void firstParameterIsNotLiteral() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              class A {
-                  Logger log;
-                  public void inconsistent(String message, Object... args) {
-                      log.warn(String.format(message, args));
                   }
               }
               """
@@ -171,45 +154,6 @@ class Slf4jLogShouldBeConstantTest implements RewriteTest {
         );
     }
 
-    @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/89")
-    @Test
-    void toStringWithoutSelect() {
-        //language=java
-        rewriteRun(
-          java(
-               """
-            import org.slf4j.Logger;
-            import org.slf4j.LoggerFactory;
-            class A {
-                private static final Logger log = LoggerFactory.getLogger(A.class);
-
-                public void foo() {
-                    log.error(toString());
-                }
-            }
-            """
-          )
-        );
-    }
-
-    @Test
-    void noChangeWithIndexSpecifier() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              class A {
-                  Logger log;
-                  void method() {
-                      log.info(String.format("The the second argument is '%2$s', and the first argument is '%1$s'.", "foo", "bar"));
-                  }
-              }
-              """
-          )
-        );
-    }
-
     @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/95")
     @Test
     void doNotUseStringFormatAndKeepPassedException() {
@@ -235,26 +179,6 @@ class Slf4jLogShouldBeConstantTest implements RewriteTest {
                   void method() {
                       Exception ex = new Exception();
                       log.warn("Unexpected exception: {}", ex.getClass().getName(), ex);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/95")
-    @Test
-    void noChangeWithCombinedSpecifier() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              class A {
-                  Logger log;
-                  void method() {
-                      Exception ex = new Exception();
-                      log.warn(String.format("Message: {} from Unexpected exception: %s", ex.getClass().getName()), ex.getMessage(), ex);
                   }
               }
               """
@@ -319,27 +243,6 @@ class Slf4jLogShouldBeConstantTest implements RewriteTest {
     }
 
     @Test
-    void notObjectToString() {
-        //language=java
-        rewriteRun(
-          java(
-               """
-            import org.slf4j.Logger;
-            import org.slf4j.LoggerFactory;
-            import java.util.Arrays;
-            class A {
-                private static final Logger log = LoggerFactory.getLogger(A.class);
-                String[] values = new String[]{"test1", "test2"};
-                public void foo() {
-                    log.error(Arrays.toString(values));
-                }
-            }
-            """
-          )
-        );
-    }
-
-    @Test
     void doNotUseToStringOnAnyClass() {
         //language=java
         rewriteRun(
@@ -361,60 +264,6 @@ class Slf4jLogShouldBeConstantTest implements RewriteTest {
                   void test() {
                       Test t = new Test();
                       log.info("{}", t);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void noChangeWithWidth() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              class A {
-                  Logger log;
-                  void method() {
-                      log.info(String.format("%10s", "test"));
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void noChangeWithLeftAlignment() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              class A {
-                  Logger log;
-                  void method() {
-                      log.info(String.format("%-10s", "test"));
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void noChangeWithPrecision() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              class A {
-                  Logger log;
-                  void method() {
-                      log.info(String.format("%.2f", 1.2345));
                   }
               }
               """
@@ -451,41 +300,197 @@ class Slf4jLogShouldBeConstantTest implements RewriteTest {
         );
     }
 
-    @Test
-    void noChangeWithPercentLiteralOrLineSeparator() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              class A {
-                  Logger log;
-                  void method(int percentage, String name) {
-                      log.info(String.format("Done %d%%", percentage));
-                      log.info(String.format("Hello %s%n", name));
-                  }
-              }
-              """
-          )
-        );
-    }
+    @Nested
+    class NoChange {
 
-    @Test
-    void noChangeWithUnsupportedConversion() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-              class A {
-                  Logger log;
-                  void method(String id, int code) {
-                      log.info(String.format("id=%s code=%x", id, code));
-                      log.info(String.format("id=%S", id));
+        @Test
+        void firstParameterIsNotLiteral() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class A {
+                      Logger log;
+                      public void inconsistent(String message, Object... args) {
+                          log.warn(String.format(message, args));
+                      }
                   }
-              }
-              """
-          )
-        );
+                  """
+              )
+            );
+        }
+
+        @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/89")
+        @Test
+        void toStringWithoutSelect() {
+            //language=java
+            rewriteRun(
+              java(
+                   """
+                import org.slf4j.Logger;
+                import org.slf4j.LoggerFactory;
+                class A {
+                    private static final Logger log = LoggerFactory.getLogger(A.class);
+
+                    public void foo() {
+                        log.error(toString());
+                    }
+                }
+                """
+              )
+            );
+        }
+
+        @Test
+        void noChangeWithIndexSpecifier() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class A {
+                      Logger log;
+                      void method() {
+                          log.info(String.format("The the second argument is '%2$s', and the first argument is '%1$s'.", "foo", "bar"));
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/95")
+        @Test
+        void noChangeWithCombinedSpecifier() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class A {
+                      Logger log;
+                      void method() {
+                          Exception ex = new Exception();
+                          log.warn(String.format("Message: {} from Unexpected exception: %s", ex.getClass().getName()), ex.getMessage(), ex);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void notObjectToString() {
+            //language=java
+            rewriteRun(
+              java(
+                   """
+                import org.slf4j.Logger;
+                import org.slf4j.LoggerFactory;
+                import java.util.Arrays;
+                class A {
+                    private static final Logger log = LoggerFactory.getLogger(A.class);
+                    String[] values = new String[]{"test1", "test2"};
+                    public void foo() {
+                        log.error(Arrays.toString(values));
+                    }
+                }
+                """
+              )
+            );
+        }
+
+        @Test
+        void noChangeWithWidth() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class A {
+                      Logger log;
+                      void method() {
+                          log.info(String.format("%10s", "test"));
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void noChangeWithLeftAlignment() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class A {
+                      Logger log;
+                      void method() {
+                          log.info(String.format("%-10s", "test"));
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void noChangeWithPrecision() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class A {
+                      Logger log;
+                      void method() {
+                          log.info(String.format("%.2f", 1.2345));
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void noChangeWithPercentLiteralOrLineSeparator() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class A {
+                      Logger log;
+                      void method(int percentage, String name) {
+                          log.info(String.format("Done %d%%", percentage));
+                          log.info(String.format("Hello %s%n", name));
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void noChangeWithUnsupportedConversion() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class A {
+                      Logger log;
+                      void method(String id, int code) {
+                          log.info(String.format("id=%s code=%x", id, code));
+                          log.info(String.format("id=%S", id));
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }

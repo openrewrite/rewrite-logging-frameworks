@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging.slf4j;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -150,64 +151,6 @@ class WrapExpensiveLogStatementsInConditionalsTest implements RewriteTest {
                           LOG.info("SomeString {}", expensiveOp());
                       }
                       System.out.println("another unrelated statement");
-                  }
-
-                  String expensiveOp() {
-                      return "expensive";
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void leaveCheapLogLines() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class A {
-                  void method(Logger LOG) {
-                      String s = "message";
-                      LOG.info("SomeString {}", "some param");
-                      LOG.info("SomeString {}", s);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void leaveLogLinesInIfWithOtherChecks() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class A {
-                  void method(Logger LOG) {
-                      String s = "message";
-                      LOG.info("SomeString {}", "some param");
-                      if(LOG.isInfoEnabled()) {
-                          LOG.info("SomeString {}", expensiveOp());
-                      }
-                      if(1 == 1 && LOG.isInfoEnabled()) {
-                          LOG.info("SomeString {}", expensiveOp());
-                      }
-                      if (LOG.isInfoEnabled() && expensiveOp().equals("test")) {
-                          LOG.info("SomeString {}", expensiveOp());
-                      }
-                      if (LOG.isInfoEnabled()) {
-                          if (expensiveOp().equals("test")) {
-                              LOG.info("SomeString {}", expensiveOp());
-                          }
-                      }
-                      LOG.info("SomeString {}", s);
                   }
 
                   String expensiveOp() {
@@ -748,55 +691,6 @@ class WrapExpensiveLogStatementsInConditionalsTest implements RewriteTest {
         );
     }
 
-    @Test
-    void dontWrapSideEffects() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class A {
-                  int count;
-
-                  void method(Logger log) {
-                      log.info("{}", String.valueOf(count++));
-                      log.info("{} {}", count += 2, notAGetter());
-                  }
-
-                  String notAGetter() {
-                      return "property";
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void dontWrapRecordComponentAccessor() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              record Track(String title, String artist) {}
-              """
-          ),
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class A {
-                  void method(Logger log, Track track) {
-                      log.info("Track: {}", track.title());
-                      log.info("Track: {} by {}", track.title(), track.artist());
-                  }
-              }
-              """
-          )
-        );
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {
       "input", // identifier alone
@@ -841,27 +735,138 @@ class WrapExpensiveLogStatementsInConditionalsTest implements RewriteTest {
         );
     }
 
-    @Test
-    void ignoreLoggerMethodReferencesInJavadoc() {
-        //language=java
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
+    @Nested
+    class NoChange {
 
-              class A {
-                  Logger log;
+        @Test
+        void leaveCheapLogLines() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
 
-                  /**
-                   * @see org.slf4j.Logger#debug(java.lang.String, java.lang.Object...)
-                   * @see org.slf4j.Logger#info(String, Object[])
-                   */
-                  void m(String s) {
-                      log.debug(s);
+                  class A {
+                      void method(Logger LOG) {
+                          String s = "message";
+                          LOG.info("SomeString {}", "some param");
+                          LOG.info("SomeString {}", s);
+                      }
                   }
-              }
-              """
-          )
-        );
+                  """
+              )
+            );
+        }
+
+        @Test
+        void leaveLogLinesInIfWithOtherChecks() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class A {
+                      void method(Logger LOG) {
+                          String s = "message";
+                          LOG.info("SomeString {}", "some param");
+                          if(LOG.isInfoEnabled()) {
+                              LOG.info("SomeString {}", expensiveOp());
+                          }
+                          if(1 == 1 && LOG.isInfoEnabled()) {
+                              LOG.info("SomeString {}", expensiveOp());
+                          }
+                          if (LOG.isInfoEnabled() && expensiveOp().equals("test")) {
+                              LOG.info("SomeString {}", expensiveOp());
+                          }
+                          if (LOG.isInfoEnabled()) {
+                              if (expensiveOp().equals("test")) {
+                                  LOG.info("SomeString {}", expensiveOp());
+                              }
+                          }
+                          LOG.info("SomeString {}", s);
+                      }
+
+                      String expensiveOp() {
+                          return "expensive";
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void dontWrapSideEffects() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class A {
+                      int count;
+
+                      void method(Logger log) {
+                          log.info("{}", String.valueOf(count++));
+                          log.info("{} {}", count += 2, notAGetter());
+                      }
+
+                      String notAGetter() {
+                          return "property";
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void dontWrapRecordComponentAccessor() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  record Track(String title, String artist) {}
+                  """
+              ),
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class A {
+                      void method(Logger log, Track track) {
+                          log.info("Track: {}", track.title());
+                          log.info("Track: {} by {}", track.title(), track.artist());
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void ignoreLoggerMethodReferencesInJavadoc() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class A {
+                      Logger log;
+
+                      /**
+                       * @see org.slf4j.Logger#debug(java.lang.String, java.lang.Object...)
+                       * @see org.slf4j.Logger#info(String, Object[])
+                       */
+                      void m(String s) {
+                          log.debug(s);
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }

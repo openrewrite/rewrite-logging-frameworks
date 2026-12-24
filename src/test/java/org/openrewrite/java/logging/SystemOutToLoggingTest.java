@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -229,38 +230,6 @@ class SystemOutToLoggingTest implements RewriteTest {
     }
 
     @Test
-    void doNotUseLoggerHiddenByParameter() {
-        rewriteRun(
-          spec -> spec.recipe(new SystemOutToLogging(null, null, null, null)),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              class Test {
-                  Logger logger;
-
-                  void test(String logger, Throwable t) {
-                      System.out.println("Oh no");
-                  }
-              }
-              """
-          ),
-          //language=java
-          java(
-            """
-              import lombok.extern.slf4j.Slf4j;
-              @Slf4j
-              class LombokTest {
-                  void test(String log, Throwable t) {
-                      System.out.println("Oh no");
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void preferLombokLoggerOverLoggerOfOuterClass() {
         rewriteRun(
           spec -> spec.recipe(new SystemOutToLogging(null, null, null, null)),
@@ -295,81 +264,6 @@ class SystemOutToLoggingTest implements RewriteTest {
                       void test() {
                           log.info("Oh no");
                       }
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void doNotUseLoggerThatCannotBeReferenced() {
-        rewriteRun(
-          spec -> spec.recipe(new SystemOutToLogging(null, null, null, null)),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              class Test {
-                  Logger logger;
-
-                  public static void main(String[] args) {
-                      System.out.println("Oh no");
-                  }
-
-                  static class Nested {
-                      void test() {
-                          System.out.println("Oh no");
-                      }
-                  }
-              }
-              """
-          ),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-              class DeclaredLater {
-                  static {
-                      System.out.println("Oh no");
-                  }
-
-                  private static final Logger LOGGER = LoggerFactory.getLogger(DeclaredLater.class);
-              }
-              """
-          ),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              class ConstructorCall {
-                  Logger logger;
-
-                  ConstructorCall(Runnable r) {
-                  }
-
-                  ConstructorCall() {
-                      this(() -> System.out.println("Oh no"));
-                  }
-              }
-              """
-          ),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              enum Level {
-                  HIGH {
-                      @Override
-                      void test() {
-                          System.out.println("Oh no");
-                      }
-                  };
-
-                  private Logger logger;
-
-                  void test() {
                   }
               }
               """
@@ -589,16 +483,127 @@ class SystemOutToLoggingTest implements RewriteTest {
         );
     }
 
-    @Test
-    void leaveScriptWithNoClassAroundTheCall() {
-        rewriteRun(
-          spec -> spec.recipe(new SystemOutToLogging(true, null, null, null)),
-          //language=groovy
-          groovy(
-            """
-              System.out.println("Oh no")
-              """
-          )
-        );
+    @Nested
+    class NoChange {
+
+        @Test
+        void doNotUseLoggerHiddenByParameter() {
+            rewriteRun(
+              spec -> spec.recipe(new SystemOutToLogging(null, null, null, null)),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class Test {
+                      Logger logger;
+
+                      void test(String logger, Throwable t) {
+                          System.out.println("Oh no");
+                      }
+                  }
+                  """
+              ),
+              //language=java
+              java(
+                """
+                  import lombok.extern.slf4j.Slf4j;
+                  @Slf4j
+                  class LombokTest {
+                      void test(String log, Throwable t) {
+                          System.out.println("Oh no");
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void doNotUseLoggerThatCannotBeReferenced() {
+            rewriteRun(
+              spec -> spec.recipe(new SystemOutToLogging(null, null, null, null)),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class Test {
+                      Logger logger;
+
+                      public static void main(String[] args) {
+                          System.out.println("Oh no");
+                      }
+
+                      static class Nested {
+                          void test() {
+                              System.out.println("Oh no");
+                          }
+                      }
+                  }
+                  """
+              ),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  class DeclaredLater {
+                      static {
+                          System.out.println("Oh no");
+                      }
+
+                      private static final Logger LOGGER = LoggerFactory.getLogger(DeclaredLater.class);
+                  }
+                  """
+              ),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class ConstructorCall {
+                      Logger logger;
+
+                      ConstructorCall(Runnable r) {
+                      }
+
+                      ConstructorCall() {
+                          this(() -> System.out.println("Oh no"));
+                      }
+                  }
+                  """
+              ),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  enum Level {
+                      HIGH {
+                          @Override
+                          void test() {
+                              System.out.println("Oh no");
+                          }
+                      };
+
+                      private Logger logger;
+
+                      void test() {
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void leaveScriptWithNoClassAroundTheCall() {
+            rewriteRun(
+              spec -> spec.recipe(new SystemOutToLogging(true, null, null, null)),
+              //language=groovy
+              groovy(
+                """
+                  System.out.println("Oh no")
+                  """
+              )
+            );
+        }
     }
 }
