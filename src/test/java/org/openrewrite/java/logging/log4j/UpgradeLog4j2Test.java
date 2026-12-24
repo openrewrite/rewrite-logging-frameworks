@@ -36,7 +36,9 @@ class UpgradeLog4j2Test implements RewriteTest {
     public void defaults(RecipeSpec spec) {
         spec.recipeFromResources("org.openrewrite.java.logging.log4j.UpgradeLog4j2")
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "log4j-api-2", "slf4j-api-2", "lombok-1.18.+"));
+            "log4j-api-2",
+            "slf4j-api-2",
+            "lombok-1.18.+"));
     }
 
     @DocumentExample
@@ -325,7 +327,9 @@ class UpgradeLog4j2Test implements RewriteTest {
         return spec
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-1"))
           .afterParser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(),
-            "log4j-1", "log4j-api-2.+", "log4j-core-2.+"))
+            "log4j-1",
+            "log4j-api-2.+",
+            "log4j-core-2.+"))
           // The migrated calls keep Log4j 1's method types
           .recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build());
     }

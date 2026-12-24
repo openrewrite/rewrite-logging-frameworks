@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -149,26 +150,6 @@ class SystemErrToLoggingTest implements RewriteTest {
                       try {
                       } catch(Throwable t) {
                           LOGGER.error("Oh no", t);
-                      }
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void dontChangePrintStackTrace() {
-        rewriteRun(
-          spec -> spec.recipe(new SystemErrToLogging(true, "LOGGER", null)),
-          // language=java
-          java(
-            """
-              class Test {
-                  void test() {
-                      try {
-                      } catch(Throwable t) {
-                          t.printStackTrace();
                       }
                   }
               }
@@ -467,38 +448,6 @@ class SystemErrToLoggingTest implements RewriteTest {
     }
 
     @Test
-    void doNotUseLoggerHiddenByParameter() {
-        rewriteRun(
-          spec -> spec.recipe(new SystemErrToLogging(null, null, null)),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              class Test {
-                  Logger logger;
-
-                  void test(String logger, Throwable t) {
-                      System.err.println("Oh no");
-                  }
-              }
-              """
-          ),
-          //language=java
-          java(
-            """
-              import lombok.extern.slf4j.Slf4j;
-              @Slf4j
-              class LombokTest {
-                  void test(String log, Throwable t) {
-                      System.err.println("Oh no");
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void useLoggerUntilLocalHidesIt() {
         rewriteRun(
           // no logger is added to a class that has one, so the converted print is kept
@@ -535,19 +484,75 @@ class SystemErrToLoggingTest implements RewriteTest {
         );
     }
 
-    @Test
-    void leaveScriptWithNoClassAroundTheCall() {
-        rewriteRun(
-          spec -> spec.recipe(new SystemErrToLogging(true, null, null)),
-          //language=groovy
-          groovy(
-            """
-              try {
-              } catch (Exception e) {
-                  System.err.println("Oh no")
-              }
-              """
-          )
-        );
+    @Nested
+    class NoChange {
+
+        @Test
+        void dontChangePrintStackTrace() {
+            rewriteRun(
+              spec -> spec.recipe(new SystemErrToLogging(true, "LOGGER", null)),
+              // language=java
+              java(
+                """
+                  class Test {
+                      void test() {
+                          try {
+                          } catch(Throwable t) {
+                              t.printStackTrace();
+                          }
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void doNotUseLoggerHiddenByParameter() {
+            rewriteRun(
+              spec -> spec.recipe(new SystemErrToLogging(null, null, null)),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class Test {
+                      Logger logger;
+
+                      void test(String logger, Throwable t) {
+                          System.err.println("Oh no");
+                      }
+                  }
+                  """
+              ),
+              //language=java
+              java(
+                """
+                  import lombok.extern.slf4j.Slf4j;
+                  @Slf4j
+                  class LombokTest {
+                      void test(String log, Throwable t) {
+                          System.err.println("Oh no");
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void leaveScriptWithNoClassAroundTheCall() {
+            rewriteRun(
+              spec -> spec.recipe(new SystemErrToLogging(true, null, null)),
+              //language=groovy
+              groovy(
+                """
+                  try {
+                  } catch (Exception e) {
+                      System.err.println("Oh no")
+                  }
+                  """
+              )
+            );
+        }
     }
 }

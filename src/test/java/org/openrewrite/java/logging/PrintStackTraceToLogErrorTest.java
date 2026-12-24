@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -65,22 +66,6 @@ class PrintStackTraceToLogErrorTest implements RewriteTest {
                           logger.error("Exception", t);
                       }
                   }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void leaveScriptWithNoClassAroundTheCall() {
-        rewriteRun(
-          spec -> spec.recipe(new PrintStackTraceToLogError(null, null, null)),
-          //language=groovy
-          groovy(
-            """
-              try {
-              } catch (Exception e) {
-                  e.printStackTrace()
               }
               """
           )
@@ -358,34 +343,6 @@ class PrintStackTraceToLogErrorTest implements RewriteTest {
         );
     }
 
-    @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/281")
-    @Test
-    void doesNotReplacePrintStackTraceWithPrintWriterArgument() {
-        rewriteRun(
-          spec -> spec.recipe(new PrintStackTraceToLogError(null, "LOGGER", null))
-            .parser(JavaParser.fromJavaVersion()
-              .classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2")),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              import java.io.PrintWriter;
-              import java.io.StringWriter;
-              class Test {
-                  Logger logger;
-
-                  String getStackTrace(Throwable t) {
-                      StringWriter sw = new StringWriter();
-                      PrintWriter pw = new PrintWriter(sw);
-                      t.printStackTrace(pw);
-                      return sw.toString();
-                  }
-              }
-              """
-          )
-        );
-    }
-
     @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/64")
     @Test
     void addLoggerTwoStaticClass() {
@@ -481,62 +438,6 @@ class PrintStackTraceToLogErrorTest implements RewriteTest {
     }
 
     @Test
-    void unqualifiedPrintStackTraceInThrowable() {
-        rewriteRun(
-          spec -> spec.recipe(new PrintStackTraceToLogError(null, "LOGGER", null))
-            .parser(JavaParser.fromJavaVersion()
-              .classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2")),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              class MyException extends RuntimeException {
-                  private static Logger logger;
-
-                  void report() {
-                      printStackTrace();
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void doNotUseLoggerHiddenByParameter() {
-        rewriteRun(
-          spec -> spec.recipe(new PrintStackTraceToLogError(null, null, null))
-            .parser(JavaParser.fromJavaVersion()
-              .classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2", "lombok-1.18.+")),
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              class Test {
-                  Logger logger;
-
-                  void test(String logger, Throwable t) {
-                      t.printStackTrace();
-                  }
-              }
-              """
-          ),
-          //language=java
-          java(
-            """
-              import lombok.extern.slf4j.Slf4j;
-              @Slf4j
-              class LombokTest {
-                  void test(String log, Throwable t) {
-                      t.printStackTrace();
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void useInheritedLoggerWhereFileNeverNamesItsType() {
         rewriteRun(
           spec -> spec.recipe(new PrintStackTraceToLogError(null, null, null))
@@ -571,5 +472,109 @@ class PrintStackTraceToLogErrorTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void leaveScriptWithNoClassAroundTheCall() {
+            rewriteRun(
+              spec -> spec.recipe(new PrintStackTraceToLogError(null, null, null)),
+              //language=groovy
+              groovy(
+                """
+                  try {
+                  } catch (Exception e) {
+                      e.printStackTrace()
+                  }
+                  """
+              )
+            );
+        }
+
+        @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/281")
+        @Test
+        void doesNotReplacePrintStackTraceWithPrintWriterArgument() {
+            rewriteRun(
+              spec -> spec.recipe(new PrintStackTraceToLogError(null, "LOGGER", null))
+                .parser(JavaParser.fromJavaVersion()
+                  .classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2")),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import java.io.PrintWriter;
+                  import java.io.StringWriter;
+                  class Test {
+                      Logger logger;
+
+                      String getStackTrace(Throwable t) {
+                          StringWriter sw = new StringWriter();
+                          PrintWriter pw = new PrintWriter(sw);
+                          t.printStackTrace(pw);
+                          return sw.toString();
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void unqualifiedPrintStackTraceInThrowable() {
+            rewriteRun(
+              spec -> spec.recipe(new PrintStackTraceToLogError(null, "LOGGER", null))
+                .parser(JavaParser.fromJavaVersion()
+                  .classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2")),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class MyException extends RuntimeException {
+                      private static Logger logger;
+
+                      void report() {
+                          printStackTrace();
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void doNotUseLoggerHiddenByParameter() {
+            rewriteRun(
+              spec -> spec.recipe(new PrintStackTraceToLogError(null, null, null))
+                .parser(JavaParser.fromJavaVersion()
+                  .classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2", "lombok-1.18.+")),
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class Test {
+                      Logger logger;
+
+                      void test(String logger, Throwable t) {
+                          t.printStackTrace();
+                      }
+                  }
+                  """
+              ),
+              //language=java
+              java(
+                """
+                  import lombok.extern.slf4j.Slf4j;
+                  @Slf4j
+                  class LombokTest {
+                      void test(String log, Throwable t) {
+                          t.printStackTrace();
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }

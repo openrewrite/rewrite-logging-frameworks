@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging.logback;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -441,100 +442,6 @@ class ConditionAttributeToConditionElementTest implements RewriteTest {
     }
 
     @Test
-    void leavesNumericComparisonsUnchanged() {
-        rewriteRun(
-          xml(//language=xml
-            """
-              <configuration>
-                  <if condition='property("port").length() != 4'>
-                      <then/>
-                  </if>
-              </configuration>
-              """,
-            spec -> spec.path("logback.xml"))
-        );
-    }
-
-    @Test
-    void leavesEscapedStringLiteralsUnchanged() {
-        rewriteRun(
-          xml(//language=xml
-            """
-              <configuration>
-                  <if condition='property("path").equals("c:\\\\logs")'>
-                      <then/>
-                  </if>
-              </configuration>
-              """,
-            spec -> spec.path("logback.xml"))
-        );
-    }
-
-    @Test
-    void leavesAlreadyMigratedConfigurationUnchanged() {
-        rewriteRun(
-          xml(//language=xml
-            """
-              <configuration>
-                  <condition class="ch.qos.logback.core.boolex.IsPropertyDefinedCondition">
-                      <key>env</key>
-                  </condition>
-                  <if>
-                      <then/>
-                  </if>
-              </configuration>
-              """,
-            spec -> spec.path("logback.xml"))
-        );
-    }
-
-    @Test
-    void leavesIfPrecededByAConditionElementUnchanged() {
-        rewriteRun(
-          xml(//language=xml
-            """
-              <configuration>
-                  <condition class="com.example.CustomCondition"/>
-                  <if condition='isDefined("env")'>
-                      <then/>
-                  </if>
-              </configuration>
-              """,
-            spec -> spec.path("logback.xml"))
-        );
-    }
-
-    @Test
-    void leavesOtherXmlFilesUnchanged() {
-        rewriteRun(
-          xml(//language=xml
-            """
-              <configuration>
-                  <if condition='isDefined("env")'>
-                      <then/>
-                  </if>
-              </configuration>
-              """,
-            spec -> spec.path("pom.xml"))
-        );
-    }
-
-    @Test
-    void leavesNonLogbackConfigurationUnchanged() {
-        rewriteRun(
-          xml(//language=xml
-            """
-              <beans>
-                  <if condition='isDefined("env")'>
-                      <then/>
-                  </if>
-              </beans>
-              """,
-            spec -> spec.path("logback-extras.xml"))
-        );
-    }
-
-    @Test
     void numericCharacterReferencesInTheAttribute() {
         rewriteRun(
           xml(//language=xml
@@ -783,5 +690,103 @@ class ConditionAttributeToConditionElementTest implements RewriteTest {
               """,
             spec -> spec.path("src/main/resources/logging/config.xml"))
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void leavesNumericComparisonsUnchanged() {
+            rewriteRun(
+              xml(//language=xml
+                """
+                  <configuration>
+                      <if condition='property("port").length() != 4'>
+                          <then/>
+                      </if>
+                  </configuration>
+                  """,
+                spec -> spec.path("logback.xml"))
+            );
+        }
+
+        @Test
+        void leavesEscapedStringLiteralsUnchanged() {
+            rewriteRun(
+              xml(//language=xml
+                """
+                  <configuration>
+                      <if condition='property("path").equals("c:\\\\logs")'>
+                          <then/>
+                      </if>
+                  </configuration>
+                  """,
+                spec -> spec.path("logback.xml"))
+            );
+        }
+
+        @Test
+        void leavesAlreadyMigratedConfigurationUnchanged() {
+            rewriteRun(
+              xml(//language=xml
+                """
+                  <configuration>
+                      <condition class="ch.qos.logback.core.boolex.IsPropertyDefinedCondition">
+                          <key>env</key>
+                      </condition>
+                      <if>
+                          <then/>
+                      </if>
+                  </configuration>
+                  """,
+                spec -> spec.path("logback.xml"))
+            );
+        }
+
+        @Test
+        void leavesIfPrecededByAConditionElementUnchanged() {
+            rewriteRun(
+              xml(//language=xml
+                """
+                  <configuration>
+                      <condition class="com.example.CustomCondition"/>
+                      <if condition='isDefined("env")'>
+                          <then/>
+                      </if>
+                  </configuration>
+                  """,
+                spec -> spec.path("logback.xml"))
+            );
+        }
+
+        @Test
+        void leavesOtherXmlFilesUnchanged() {
+            rewriteRun(
+              xml(//language=xml
+                """
+                  <configuration>
+                      <if condition='isDefined("env")'>
+                          <then/>
+                      </if>
+                  </configuration>
+                  """,
+                spec -> spec.path("pom.xml"))
+            );
+        }
+
+        @Test
+        void leavesNonLogbackConfigurationUnchanged() {
+            rewriteRun(
+              xml(//language=xml
+                """
+                  <beans>
+                      <if condition='isDefined("env")'>
+                          <then/>
+                      </if>
+                  </beans>
+                  """,
+                spec -> spec.path("logback-extras.xml"))
+            );
+        }
     }
 }

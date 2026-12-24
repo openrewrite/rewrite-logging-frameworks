@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -133,120 +134,6 @@ class ChangeLoggersToPrivateTest implements RewriteTest {
     }
 
     @Test
-    void keepExistingPrivateLogger() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              class Test {
-                  private final Logger logger = LoggerFactory.getLogger(Test.class);
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void notALoggerField() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              class Test {
-                  public String name = "test";
-                  protected int count = 0;
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void loggerInInterfaceShouldNotChange() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              interface Constants {
-                  Logger logger = LoggerFactory.getLogger(Constants.class);
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void loggerInAbstractClassShouldNotChange() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              abstract class Constants {
-                  Logger logger = LoggerFactory.getLogger(Constants.class);
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void localVariableLoggerShouldNotChange() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              class Test {
-                  public void doSomething() {
-                      Logger localLog = LoggerFactory.getLogger(Test.class);
-                      localLog.info("Hello");
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void keepLoggerUsedByOtherClasses() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              import org.slf4j.LoggerFactory;
-
-              public class Base {
-                  protected static final Logger LOG = LoggerFactory.getLogger(Base.class);
-                  public static final Logger SHARED = LoggerFactory.getLogger("shared");
-              }
-              """
-          ),
-          java(
-            """
-              class Sub extends Base {
-                  void method() {
-                      LOG.info("inherited");
-                      Base.SHARED.info("shared");
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void changeLoggerOnlyUsedByNestedClass() {
         rewriteRun(
           //language=java
@@ -281,5 +168,123 @@ class ChangeLoggersToPrivateTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void keepExistingPrivateLogger() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+
+                  class Test {
+                      private final Logger logger = LoggerFactory.getLogger(Test.class);
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void notALoggerField() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  class Test {
+                      public String name = "test";
+                      protected int count = 0;
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void loggerInInterfaceShouldNotChange() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+
+                  interface Constants {
+                      Logger logger = LoggerFactory.getLogger(Constants.class);
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void loggerInAbstractClassShouldNotChange() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+
+                  abstract class Constants {
+                      Logger logger = LoggerFactory.getLogger(Constants.class);
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void localVariableLoggerShouldNotChange() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+
+                  class Test {
+                      public void doSomething() {
+                          Logger localLog = LoggerFactory.getLogger(Test.class);
+                          localLog.info("Hello");
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void keepLoggerUsedByOtherClasses() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+
+                  public class Base {
+                      protected static final Logger LOG = LoggerFactory.getLogger(Base.class);
+                      public static final Logger SHARED = LoggerFactory.getLogger("shared");
+                  }
+                  """
+              ),
+              java(
+                """
+                  class Sub extends Base {
+                      void method() {
+                          LOG.info("inherited");
+                          Base.SHARED.info("shared");
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }

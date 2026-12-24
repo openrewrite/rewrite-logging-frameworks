@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging.slf4j;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -116,68 +117,6 @@ class WrapExpensiveLogStatementsInConditionalsSlf4j2Test implements RewriteTest 
                   }
               }
               """.formatted(level)
-          )
-        );
-    }
-
-    @Test
-    void doNotConvertWithoutExpensiveArguments() {
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class A {
-                  String simpleField = "field";
-
-                  void method(Logger logger) {
-                      logger.info("Simple message");
-                      logger.info("Message with {}", "literal");
-                      logger.info("Message with {}", simpleField);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void doNotConvertRecordComponentAccessors() {
-        rewriteRun(
-          java(
-            """
-              record Track(String title, String artist) {}
-              """
-          ),
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class A {
-                  void method(Logger logger, Track track) {
-                      logger.info("Track: {}", track.title());
-                      logger.info("Track: {} by {}", track.title(), track.artist());
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void doNotConvertAlreadyFluentApi() {
-        rewriteRun(
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class A {
-                  void method(Logger logger) {
-                      logger.atInfo().log("Some message");
-                      logger.atDebug().addArgument("arg").log("With {}");
-                  }
-              }
-              """
           )
         );
     }
@@ -533,31 +472,6 @@ class WrapExpensiveLogStatementsInConditionalsSlf4j2Test implements RewriteTest 
     }
 
     @Test
-    void doNotDeferSideEffects() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-
-              class A {
-                  int count;
-
-                  void method(Logger logger) {
-                      logger.debug("Item {}", String.valueOf(count++));
-                      logger.debug("Item {} {}", count++, calculateResult());
-                  }
-
-                  String calculateResult() {
-                      return "result";
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
     void convertInsideIfThatDoesNotCheckLogLevel() {
         rewriteRun(
           //language=java
@@ -680,5 +594,96 @@ class WrapExpensiveLogStatementsInConditionalsSlf4j2Test implements RewriteTest 
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @Test
+        void doNotConvertWithoutExpensiveArguments() {
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class A {
+                      String simpleField = "field";
+
+                      void method(Logger logger) {
+                          logger.info("Simple message");
+                          logger.info("Message with {}", "literal");
+                          logger.info("Message with {}", simpleField);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void doNotConvertRecordComponentAccessors() {
+            rewriteRun(
+              java(
+                """
+                  record Track(String title, String artist) {}
+                  """
+              ),
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class A {
+                      void method(Logger logger, Track track) {
+                          logger.info("Track: {}", track.title());
+                          logger.info("Track: {} by {}", track.title(), track.artist());
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void doNotConvertAlreadyFluentApi() {
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class A {
+                      void method(Logger logger) {
+                          logger.atInfo().log("Some message");
+                          logger.atDebug().addArgument("arg").log("With {}");
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void doNotDeferSideEffects() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+
+                  class A {
+                      int count;
+
+                      void method(Logger logger) {
+                          logger.debug("Item {}", String.valueOf(count++));
+                          logger.debug("Item {} {}", count++, calculateResult());
+                      }
+
+                      String calculateResult() {
+                          return "result";
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }

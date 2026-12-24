@@ -15,6 +15,7 @@
  */
 package org.openrewrite.java.logging;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
@@ -121,81 +122,6 @@ class ArgumentArrayToVarargsTest implements RewriteTest {
         );
     }
 
-    @SuppressWarnings("ConfusingArgumentToVarargsMethod")
-    @Test
-    void nonObjectArrayNotConverted() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              class Test {
-                  Logger logger;
-                  void method() {
-                      logger.info("Message {}", new String[]{"test"});
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void notLastArgumentNotConverted() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              class Test {
-                  Logger logger;
-                  void method() {
-                      logger.info("Message {} {}", new Object[]{"test"}, "other");
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void variableArrayNotConverted() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import org.slf4j.Logger;
-              class Test {
-                  Logger logger;
-                  void method() {
-                      Object[] args = {"old", "style", "args"};
-                      logger.info("Message {} {} {}", args);
-                  }
-              }
-              """
-          )
-        );
-    }
-
-    @Test
-    void notVarargsMethodParameterTypeNotConverted() {
-        rewriteRun(
-          //language=java
-          java(
-            """
-              import java.util.logging.Level;
-              import java.util.logging.Logger;
-              class Test {
-                  Logger logger;
-                  void method(Level level, String msg, Object o) {
-                      logger.log(level, msg, new Object[]{o});
-                  }
-              }
-              """
-          )
-        );
-    }
-
     @Test
     void changesIncorrectly() {
         rewriteRun(
@@ -212,5 +138,84 @@ class ArgumentArrayToVarargsTest implements RewriteTest {
               """
           )
         );
+    }
+
+    @Nested
+    class NoChange {
+
+        @SuppressWarnings("ConfusingArgumentToVarargsMethod")
+        @Test
+        void nonObjectArrayNotConverted() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class Test {
+                      Logger logger;
+                      void method() {
+                          logger.info("Message {}", new String[]{"test"});
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void notLastArgumentNotConverted() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class Test {
+                      Logger logger;
+                      void method() {
+                          logger.info("Message {} {}", new Object[]{"test"}, "other");
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void variableArrayNotConverted() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class Test {
+                      Logger logger;
+                      void method() {
+                          Object[] args = {"old", "style", "args"};
+                          logger.info("Message {} {} {}", args);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void notVarargsMethodParameterTypeNotConverted() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import java.util.logging.Level;
+                  import java.util.logging.Logger;
+                  class Test {
+                      Logger logger;
+                      void method(Level level, String msg, Object o) {
+                          logger.log(level, msg, new Object[]{o});
+                      }
+                  }
+                  """
+              )
+            );
+        }
     }
 }
