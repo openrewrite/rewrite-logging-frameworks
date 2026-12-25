@@ -55,7 +55,7 @@ public class ArgumentArrayToVarargs extends Recipe {
                             // Verify it's an Object[] array
                             J.NewArray arrayArg = (J.NewArray) lastArg;
                             if (arrayArg.getType() instanceof JavaType.Array &&
-                                    TypeUtils.isObject(((JavaType.Array) arrayArg.getType()).getElemType())) {
+                              TypeUtils.isObject(((JavaType.Array) arrayArg.getType()).getElemType())) {
                                 // Only make changes if the method has a varargs parameter
                                 if (mi.getMethodType() == null || mi.getMethodType().hasFlags(Flag.Varargs)) {
                                     List<Expression> arrayElements = arrayArg.getInitializer();

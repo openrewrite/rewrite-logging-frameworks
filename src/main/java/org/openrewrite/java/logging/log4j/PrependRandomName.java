@@ -55,12 +55,12 @@ public class PrependRandomName extends Recipe {
                 Object parent = getCursor().dropParentUntil(J.class::isInstance).getValue();
                 //noinspection ConstantConditions
                 if (parent instanceof J.MethodInvocation &&
-                        logStatement.matches((J.MethodInvocation) parent) &&
-                       JavaType.Primitive.String == literal.getType() &&
-                        !literal.getValue().toString().startsWith("<")) {
+                  logStatement.matches((J.MethodInvocation) parent) &&
+                  JavaType.Primitive.String == literal.getType() &&
+                  !literal.getValue().toString().startsWith("<")) {
                     String value = "<" + randomName.next() + "> " + literal.getValue().toString();
                     return literal.withValue(value)
-                            .withValueSource("\"" + value + "\"");
+                      .withValueSource("\"" + value + "\"");
                 }
                 return super.visitLiteral(literal, ctx);
             }

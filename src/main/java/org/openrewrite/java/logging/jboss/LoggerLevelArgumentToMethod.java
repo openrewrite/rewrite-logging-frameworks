@@ -49,82 +49,82 @@ public class LoggerLevelArgumentToMethod extends Recipe {
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         TreeVisitor<?, ExecutionContext> preconditions = Preconditions.and(
-                new UsesType<>("org.jboss.logging.Logger", true),
-                new UsesType<>("org.jboss.logging.Logger.Level", true),
-                Preconditions.or(
-                        new UsesMethod<>(LOG_MATCHER),
-                        new UsesMethod<>(LOGF_MATCHER),
-                        new UsesMethod<>(LOGV_MATCHER)
-                )
+          new UsesType<>("org.jboss.logging.Logger", true),
+          new UsesType<>("org.jboss.logging.Logger.Level", true),
+          Preconditions.or(
+            new UsesMethod<>(LOG_MATCHER),
+            new UsesMethod<>(LOGF_MATCHER),
+            new UsesMethod<>(LOGV_MATCHER)
+          )
         );
         return Preconditions.check(preconditions, new JavaIsoVisitor<ExecutionContext>() {
-                    @Override
-                    public J.MethodInvocation visitMethodInvocation(J.MethodInvocation mi, ExecutionContext ctx) {
-                        J.MethodInvocation m = super.visitMethodInvocation(mi, ctx);
-                        if (!(LOG_MATCHER.matches(m) || LOGF_MATCHER.matches(m) || LOGV_MATCHER.matches(m))) {
-                            return m;
-                        }
-                        List<Expression> args = m.getArguments();
-                        Expression firstArgument = args.get(0);
-                        Expression secondArgument = args.get(1);
-
-                        String logLevelName;
-                        List<Expression> updatedArguments;
-                        if (TypeUtils.isAssignableTo("org.jboss.logging.Logger.Level", firstArgument.getType())) {
-                            String suffix = "";
-                            if (LOGF_MATCHER.matches(m)) {
-                                suffix = "f";
-                            } else if (LOGV_MATCHER.matches(m)) {
-                                suffix = "v";
-                            }
-                            logLevelName = extractLogLevelName(firstArgument);
-                            if (logLevelName != null) {
-                                logLevelName += suffix;
-                            }
-                            updatedArguments = ListUtils.concat(
-                                    (Expression) secondArgument.withPrefix(secondArgument.getPrefix()
-                                            .withWhitespace(firstArgument.getPrefix().getWhitespace())),
-                                    args.subList(2, args.size()));
-                        } else if (TypeUtils.isAssignableTo("java.lang.String", firstArgument.getType()) &&
-                                TypeUtils.isAssignableTo("org.jboss.logging.Logger.Level", secondArgument.getType()) &&
-                                LOG_MATCHER.matches(m)) { // `logf(String, ..)` and `logv(String, ..)` don't have a logger.level() equivalent
-                            logLevelName = extractLogLevelName(secondArgument);
-                            updatedArguments = ListUtils.filter(args, it -> it != secondArgument);
-                        } else {
-                            return m;
-                        }
-
-                        // If we can't extract a log level name, we don't change the method call
-                        if (logLevelName == null) {
-                            return m;
-                        }
-
-                        JavaType.Method updatedMethodType = requireNonNull(m.getMethodType())
-                                .withParameterTypes(ListUtils.filter(m.getMethodType().getParameterTypes(), it -> !TypeUtils.isAssignableTo("org.jboss.logging.Logger.Level", it)))
-                                .withParameterNames(ListUtils.filter(m.getMethodType().getParameterNames(), it -> !"level".equals(it)))
-                                .withName(logLevelName.toLowerCase());
-
-                        maybeRemoveImport("org.jboss.logging.Logger.Level");
-                        return m
-                                .withArguments(updatedArguments)
-                                .withMethodType(updatedMethodType)
-                                .withName(m.getName().withSimpleName(logLevelName.toLowerCase()));
-                    }
-
-                    @Nullable
-                    String extractLogLevelName(Expression expression) {
-                        if (expression instanceof J.Identifier) {
-                            J.Identifier identifier = (J.Identifier) expression;
-                            if (identifier.getFieldType() != null &&
-                                    identifier.getFieldType().getOwner() instanceof JavaType.Class) {
-                                return identifier.getSimpleName();
-                            }
-                        } else if (expression instanceof J.FieldAccess) {
-                            return ((J.FieldAccess) expression).getSimpleName();
-                        }
-                        return null;
-                    }
+            @Override
+            public J.MethodInvocation visitMethodInvocation(J.MethodInvocation mi, ExecutionContext ctx) {
+                J.MethodInvocation m = super.visitMethodInvocation(mi, ctx);
+                if (!(LOG_MATCHER.matches(m) || LOGF_MATCHER.matches(m) || LOGV_MATCHER.matches(m))) {
+                    return m;
                 }
+                List<Expression> args = m.getArguments();
+                Expression firstArgument = args.get(0);
+                Expression secondArgument = args.get(1);
+
+                String logLevelName;
+                List<Expression> updatedArguments;
+                if (TypeUtils.isAssignableTo("org.jboss.logging.Logger.Level", firstArgument.getType())) {
+                    String suffix = "";
+                    if (LOGF_MATCHER.matches(m)) {
+                        suffix = "f";
+                    } else if (LOGV_MATCHER.matches(m)) {
+                        suffix = "v";
+                    }
+                    logLevelName = extractLogLevelName(firstArgument);
+                    if (logLevelName != null) {
+                        logLevelName += suffix;
+                    }
+                    updatedArguments = ListUtils.concat(
+                      (Expression) secondArgument.withPrefix(secondArgument.getPrefix()
+                        .withWhitespace(firstArgument.getPrefix().getWhitespace())),
+                      args.subList(2, args.size()));
+                } else if (TypeUtils.isAssignableTo("java.lang.String", firstArgument.getType()) &&
+                  TypeUtils.isAssignableTo("org.jboss.logging.Logger.Level", secondArgument.getType()) &&
+                  LOG_MATCHER.matches(m)) { // `logf(String, ..)` and `logv(String, ..)` don't have a logger.level() equivalent
+                    logLevelName = extractLogLevelName(secondArgument);
+                    updatedArguments = ListUtils.filter(args, it -> it != secondArgument);
+                } else {
+                    return m;
+                }
+
+                // If we can't extract a log level name, we don't change the method call
+                if (logLevelName == null) {
+                    return m;
+                }
+
+                JavaType.Method updatedMethodType = requireNonNull(m.getMethodType())
+                  .withParameterTypes(ListUtils.filter(m.getMethodType().getParameterTypes(), it -> !TypeUtils.isAssignableTo("org.jboss.logging.Logger.Level", it)))
+                  .withParameterNames(ListUtils.filter(m.getMethodType().getParameterNames(), it -> !"level".equals(it)))
+                  .withName(logLevelName.toLowerCase());
+
+                maybeRemoveImport("org.jboss.logging.Logger.Level");
+                return m
+                  .withArguments(updatedArguments)
+                  .withMethodType(updatedMethodType)
+                  .withName(m.getName().withSimpleName(logLevelName.toLowerCase()));
+            }
+
+            @Nullable
+            String extractLogLevelName(Expression expression) {
+                if (expression instanceof J.Identifier) {
+                    J.Identifier identifier = (J.Identifier) expression;
+                    if (identifier.getFieldType() != null &&
+                      identifier.getFieldType().getOwner() instanceof JavaType.Class) {
+                        return identifier.getSimpleName();
+                    }
+                } else if (expression instanceof J.FieldAccess) {
+                    return ((J.FieldAccess) expression).getSimpleName();
+                }
+                return null;
+            }
+        }
         );
     }
 }

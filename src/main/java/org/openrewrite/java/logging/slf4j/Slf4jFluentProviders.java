@@ -40,7 +40,7 @@ class Slf4jFluentProviders {
     private static final GroupArtifact SLF4J_LOG4J12 = new GroupArtifact("org.slf4j", "slf4j-log4j12");
     private static final GroupArtifact SLF4J_RELOAD4J = new GroupArtifact("org.slf4j", "slf4j-reload4j");
     private static final Set<String> SLF4J_BINDINGS = new HashSet<>(Arrays.asList(
-            "slf4j-simple", "slf4j-jdk14", "slf4j-nop", "slf4j-reload4j", "slf4j-log4j12"));
+      "slf4j-simple", "slf4j-jdk14", "slf4j-nop", "slf4j-reload4j", "slf4j-log4j12"));
 
     private final Step<?> slf4j;
     private final Step<?> log4j12;
@@ -58,11 +58,11 @@ class Slf4jFluentProviders {
         log4jBinding = new Step<>(new ChangeDependency(LOG4J_BINDING.getGroupId(), LOG4J_BINDING.getArtifactId(), null, "log4j-slf4j2-impl", "2.x", null, true, true), ctx);
         log4j = new Step<>(new UpgradeDependencyVersion("org.apache.logging.log4j", "log4j-*", "2.x", null, true, null), ctx);
         logbackJava8 = Arrays.asList(
-                new Step<>(new UpgradeDependencyVersion("ch.qos.logback", "logback-classic", "1.3.x", null, true, null), ctx),
-                new Step<>(new UpgradeDependencyVersion("ch.qos.logback", "logback-core", "1.3.x", null, true, null), ctx));
+          new Step<>(new UpgradeDependencyVersion("ch.qos.logback", "logback-classic", "1.3.x", null, true, null), ctx),
+          new Step<>(new UpgradeDependencyVersion("ch.qos.logback", "logback-core", "1.3.x", null, true, null), ctx));
         logback = Arrays.asList(
-                new Step<>(new UpgradeDependencyVersion("ch.qos.logback", "logback-classic", "1.5.x", null, true, null), ctx),
-                new Step<>(new UpgradeDependencyVersion("ch.qos.logback", "logback-core", "1.5.x", null, true, null), ctx));
+          new Step<>(new UpgradeDependencyVersion("ch.qos.logback", "logback-classic", "1.5.x", null, true, null), ctx),
+          new Step<>(new UpgradeDependencyVersion("ch.qos.logback", "logback-core", "1.5.x", null, true, null), ctx));
         all = new ArrayList<>(Arrays.asList(slf4j, log4j12, log4jBinding, log4j));
         all.addAll(logbackJava8);
         all.addAll(logback);
@@ -94,7 +94,7 @@ class Slf4jFluentProviders {
     private void record(JavaProject project, SourceFile sourceFile, ExecutionContext ctx) {
         if (sourceFile instanceof J.CompilationUnit) {
             sourceFile.getMarkers().findFirst(JavaVersion.class).ifPresent(version ->
-                    javaVersions.merge(project, version.getMajorReleaseVersion(), Math::min));
+              javaVersions.merge(project, version.getMajorReleaseVersion(), Math::min));
             return;
         }
         Optional<MavenResolutionResult> maven = MavenExecutionContextView.view(ctx).getResolutionResult(sourceFile);
@@ -175,7 +175,7 @@ class Slf4jFluentProviders {
 
     static boolean isBuildFile(SourceFile sourceFile) {
         return sourceFile.getMarkers().findFirst(MavenResolutionResult.class).isPresent() ||
-                sourceFile.getMarkers().findFirst(GradleProject.class).isPresent();
+          sourceFile.getMarkers().findFirst(GradleProject.class).isPresent();
     }
 
     TreeVisitor<?, ExecutionContext> visitor() {
@@ -252,8 +252,8 @@ class Slf4jFluentProviders {
         // Maven follows relocations when resolving, so a declared slf4j-log4j12 1.7.33+ resolves as slf4j-reload4j.
         boolean isDeclared(GroupArtifact ga) {
             return declared.contains(ga) ||
-                    declared.contains(requested.get(ga)) ||
-                    SLF4J_RELOAD4J.equals(ga) && declared.contains(SLF4J_LOG4J12);
+              declared.contains(requested.get(ga)) ||
+              SLF4J_RELOAD4J.equals(ga) && declared.contains(SLF4J_LOG4J12);
         }
 
         void declared(@Nullable String groupId, String artifactId, @Nullable String version, Map<String, String> properties) {

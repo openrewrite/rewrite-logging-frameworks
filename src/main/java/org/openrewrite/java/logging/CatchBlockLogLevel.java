@@ -34,9 +34,9 @@ public class CatchBlockLogLevel extends Recipe {
     String displayName = "Catch block log level";
 
     String description = "Sometimes exceptions are caught and logged at the wrong log level. This will set the log level of " +
-               "logging statements within a catch block not containing an exception to \"warn\", and the log level of " +
-               "logging statements containing an exception to \"error\". " +
-               "This supports SLF4J, Log4J1, Log4j2, and Logback.";
+      "logging statements within a catch block not containing an exception to \"warn\", and the log level of " +
+      "logging statements containing an exception to \"error\". " +
+      "This supports SLF4J, Log4J1, Log4j2, and Logback.";
 
     private static final MethodMatcher SLF4J_MATCHER = new MethodMatcher("org.slf4j.Logger *(..)");
     private static final MethodMatcher LOG4J1_MATCHER = new MethodMatcher("org.apache.log4j.Category *(..)");
@@ -46,10 +46,10 @@ public class CatchBlockLogLevel extends Recipe {
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         TreeVisitor<?, ExecutionContext> check = Preconditions.or(
-                new UsesMethod<>(SLF4J_MATCHER),
-                new UsesMethod<>(LOG4J1_MATCHER),
-                new UsesMethod<>(LOG4J2_MATCHER),
-                new UsesMethod<>(LOGBACK_MATCHER));
+          new UsesMethod<>(SLF4J_MATCHER),
+          new UsesMethod<>(LOG4J1_MATCHER),
+          new UsesMethod<>(LOG4J2_MATCHER),
+          new UsesMethod<>(LOGBACK_MATCHER));
 
         return Preconditions.check(check, new JavaIsoVisitor<ExecutionContext>() {
             @Override
@@ -59,9 +59,9 @@ public class CatchBlockLogLevel extends Recipe {
                     return m;
                 }
                 Object maybeCatch = getCursor().dropParentUntil(it ->
-                        it == Cursor.ROOT_VALUE ||
-                        it instanceof J.Try.Catch || it instanceof J.Try ||
-                        it instanceof J.MethodDeclaration || it instanceof J.Lambda || it instanceof J.ClassDeclaration).getValue();
+                  it == Cursor.ROOT_VALUE ||
+                    it instanceof J.Try.Catch || it instanceof J.Try ||
+                    it instanceof J.MethodDeclaration || it instanceof J.Lambda || it instanceof J.ClassDeclaration).getValue();
                 if (!(maybeCatch instanceof J.Try.Catch)) {
                     return m;
                 }
@@ -69,13 +69,13 @@ public class CatchBlockLogLevel extends Recipe {
                     if ("info".equals(m.getSimpleName()) || "debug".equals(m.getSimpleName()) || "trace".equals(m.getSimpleName()) || "warn".equals(m.getSimpleName())) {
                         JavaType.Method mt = m.getMethodType() == null ? null : m.getMethodType().withName("error");
                         m = m.withName(m.getName().withSimpleName("error").withType(mt))
-                                .withMethodType(mt);
+                          .withMethodType(mt);
                     }
                 } else {
                     if ("info".equals(m.getSimpleName()) || "debug".equals(m.getSimpleName()) || "trace".equals(m.getSimpleName())) {
                         JavaType.Method mt = m.getMethodType() == null ? null : m.getMethodType().withName("warn");
                         m = m.withName(m.getName().withSimpleName("warn").withType(mt))
-                                .withMethodType(mt);
+                          .withMethodType(mt);
                     }
                 }
                 return m;

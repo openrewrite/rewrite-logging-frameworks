@@ -23,8 +23,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 @RecipeDescriptor(
-        name = "Replace JUL `Level.ALL` logging with SLF4J's trace level",
-        description = "Replace `java.util.logging.Logger#log(Level.ALL, String)` with `org.slf4j.Logger#trace(String)`."
+  name = "Replace JUL `Level.ALL` logging with SLF4J's trace level",
+  description = "Replace `java.util.logging.Logger#log(Level.ALL, String)` with `org.slf4j.Logger#trace(String)`."
 )
 public class JulLevelAllToTrace {
     @BeforeTemplate

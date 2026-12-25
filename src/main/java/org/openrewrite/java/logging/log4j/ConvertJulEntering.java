@@ -51,38 +51,38 @@ public class ConvertJulEntering extends Recipe {
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return Preconditions.check(new UsesMethod<>(METHOD_MATCHER), new JavaIsoVisitor<ExecutionContext>() {
-                    @Override
-                    public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
-                        J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
-                        if (METHOD_MATCHER.matches(m)) {
-                            List<Expression> originalArgs = m.getArguments();
-                            int originalArgCount = originalArgs.size();
-                            if (3 < originalArgCount) {
-                                return m;
-                            }
-                            List<Expression> modifiedArgs = new ArrayList<>();
-                            List<JavaType> modifiedTypes = new ArrayList<>();
-                            if (2 < originalArgCount) {
-                                modifiedArgs.add(buildNullString());
-                                modifiedTypes.add(JavaType.Primitive.String);
-                                modifiedArgs.add(originalArgs.get(2));
-                                modifiedTypes.add(JavaType.buildType("java.lang.Object[]"));
-                            }
-                            JavaType.Method mt = m.getMethodType()
-                                    .withParameterTypes(modifiedTypes)
-                                    .withDeclaringType(m.getMethodType().getDeclaringType()
-                                            .withFullyQualifiedName("org.apache.logging.log4j.Logger"));
-                            return m.withMethodType(mt)
-                                    .withName(m.getName().withSimpleName("traceEntry"))
-                                    .withArguments(modifiedArgs);
-                        }
+            @Override
+            public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
+                J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
+                if (METHOD_MATCHER.matches(m)) {
+                    List<Expression> originalArgs = m.getArguments();
+                    int originalArgCount = originalArgs.size();
+                    if (3 < originalArgCount) {
                         return m;
                     }
-
-                    private J.Literal buildNullString() {
-                        return new J.Literal(randomId(), Space.EMPTY, Markers.EMPTY, null, "null", null, JavaType.Primitive.Null);
+                    List<Expression> modifiedArgs = new ArrayList<>();
+                    List<JavaType> modifiedTypes = new ArrayList<>();
+                    if (2 < originalArgCount) {
+                        modifiedArgs.add(buildNullString());
+                        modifiedTypes.add(JavaType.Primitive.String);
+                        modifiedArgs.add(originalArgs.get(2));
+                        modifiedTypes.add(JavaType.buildType("java.lang.Object[]"));
                     }
+                    JavaType.Method mt = m.getMethodType()
+                      .withParameterTypes(modifiedTypes)
+                      .withDeclaringType(m.getMethodType().getDeclaringType()
+                        .withFullyQualifiedName("org.apache.logging.log4j.Logger"));
+                    return m.withMethodType(mt)
+                      .withName(m.getName().withSimpleName("traceEntry"))
+                      .withArguments(modifiedArgs);
                 }
+                return m;
+            }
+
+            private J.Literal buildNullString() {
+                return new J.Literal(randomId(), Space.EMPTY, Markers.EMPTY, null, "null", null, JavaType.Primitive.Null);
+            }
+        }
         );
     }
 }

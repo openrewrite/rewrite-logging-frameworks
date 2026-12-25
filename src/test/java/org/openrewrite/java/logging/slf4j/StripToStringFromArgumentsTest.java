@@ -34,39 +34,39 @@ class StripToStringFromArgumentsTest implements RewriteTest {
         record TestCase(String originalArgs, String expectedArgs) {
         }
         var cases = List.of(
-                new TestCase(
-                        "",
-                        ""),
-                new TestCase(
-                        ", o1.toString()",
-                        ", o1"),
-                new TestCase(
-                        ", o1.toString(), o2.toString()",
-                        ", o1, o2"),
-                new TestCase(
-                        ", o1.toString(), o2.toString(), o3.toString()",
-                        ", o1, o2, o3"),
-                new TestCase(
-                        ", o1.toString(), o2, o3.toString(), o1, o3, o1.toString(), o2",
-                        ", o1, o2, o3, o1, o3, o1, o2"),
-                new TestCase(
-                        ", exception.toString()",
-                        ", exception.toString()"),
-                new TestCase(
-                        ", exception.toString(), o1",
-                        ", exception, o1"),
-                new TestCase(
-                        ", o1, exception.toString()",
-                        ", o1, exception.toString()")
+          new TestCase(
+            "",
+            ""),
+          new TestCase(
+            ", o1.toString()",
+            ", o1"),
+          new TestCase(
+            ", o1.toString(), o2.toString()",
+            ", o1, o2"),
+          new TestCase(
+            ", o1.toString(), o2.toString(), o3.toString()",
+            ", o1, o2, o3"),
+          new TestCase(
+            ", o1.toString(), o2, o3.toString(), o1, o3, o1.toString(), o2",
+            ", o1, o2, o3, o1, o3, o1, o2"),
+          new TestCase(
+            ", exception.toString()",
+            ", exception.toString()"),
+          new TestCase(
+            ", exception.toString(), o1",
+            ", exception, o1"),
+          new TestCase(
+            ", o1, exception.toString()",
+            ", o1, exception.toString()")
         );
 
         return Stream.of("trace", "debug", "info", "warn", "error")
-                .flatMap(method -> cases.stream().flatMap(testCase ->
-                        Stream.of(
-                                Arguments.of(method, "message" + testCase.originalArgs, "message" + testCase.expectedArgs),
-                                Arguments.of(method, "marker, message" + testCase.originalArgs, "marker, message" + testCase.expectedArgs)
-                        )
-                ));
+          .flatMap(method -> cases.stream().flatMap(testCase ->
+            Stream.of(
+              Arguments.of(method, "message" + testCase.originalArgs, "message" + testCase.expectedArgs),
+              Arguments.of(method, "marker, message" + testCase.originalArgs, "marker, message" + testCase.expectedArgs)
+            )
+          ));
     }
 
     @Override
@@ -78,15 +78,15 @@ class StripToStringFromArgumentsTest implements RewriteTest {
     @ParameterizedTest
     void stripToStringFromLogMethodArguments(String method, String arguments, String expectedArguments) {
         var testTemplate = """
-                  import org.slf4j.Logger;
-                  import org.slf4j.Marker;
+            import org.slf4j.Logger;
+            import org.slf4j.Marker;
 
-                  class A {
-                    void method(Logger log, Marker marker, String message, Object o1, Object o2, Object o3, Exception exception) {
-                        log.%s(%s);
-                    }
-                  }
-                """;
+            class A {
+              void method(Logger log, Marker marker, String message, Object o1, Object o2, Object o3, Exception exception) {
+                  log.%s(%s);
+              }
+            }
+          """;
         @Language("java") String before = testTemplate.formatted(method, arguments);
         @Language("java") String after = testTemplate.formatted(method, expectedArguments);
 

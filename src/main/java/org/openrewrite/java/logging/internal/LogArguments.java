@@ -53,7 +53,7 @@ public final class LogArguments {
         if (expression instanceof J.Ternary) {
             J.Ternary ternary = (J.Ternary) expression;
             return isExpensive(ternary.getCondition()) || isExpensive(ternary.getTruePart()) ||
-                   isExpensive(ternary.getFalsePart());
+              isExpensive(ternary.getFalsePart());
         }
         if (expression instanceof J.Unary) {
             return isExpensive(((J.Unary) expression).getExpression());
@@ -131,7 +131,7 @@ public final class LogArguments {
                 }
                 for (JavaType thrown : methodType.getThrownExceptions()) {
                     if (!TypeUtils.isAssignableTo("java.lang.RuntimeException", thrown) &&
-                        !TypeUtils.isAssignableTo("java.lang.Error", thrown)) {
+                      !TypeUtils.isAssignableTo("java.lang.Error", thrown)) {
                         found.set(true);
                     }
                 }
@@ -146,27 +146,27 @@ public final class LogArguments {
         }
         Expression select = method.getSelect();
         if (select != null && !(select.unwrap() instanceof J.Identifier ||
-                                select.unwrap() instanceof J.FieldAccess && !isExpensive(select))) {
+          select.unwrap() instanceof J.FieldAccess && !isExpensive(select))) {
             return false;
         }
         // `Supplier.get()` and the like run arbitrary code, so the bare `get` and `is` are not getter names
         String name = method.getSimpleName();
         return name.startsWith("get") && name.length() > 3 ||
-               name.startsWith("is") && name.length() > 2 ||
-               type.getDeclaringType().getKind() == JavaType.FullyQualified.Kind.Record;
+          name.startsWith("is") && name.length() > 2 ||
+          type.getDeclaringType().getKind() == JavaType.FullyQualified.Kind.Record;
     }
 
     private static boolean isConcatenation(J.Binary binary) {
         JavaType type = binary.getType();
         return binary.getOperator() == J.Binary.Type.Addition &&
-               (TypeUtils.isString(type) || !(type instanceof JavaType.Primitive));
+          (TypeUtils.isString(type) || !(type instanceof JavaType.Primitive));
     }
 
     private static boolean isLiteralConcatenation(Expression expression) {
         Expression unwrapped = expression.unwrap();
         return unwrapped instanceof J.Literal ||
-               unwrapped instanceof J.Binary &&
-               isLiteralConcatenation(((J.Binary) unwrapped).getLeft()) &&
-               isLiteralConcatenation(((J.Binary) unwrapped).getRight());
+          unwrapped instanceof J.Binary &&
+            isLiteralConcatenation(((J.Binary) unwrapped).getLeft()) &&
+            isLiteralConcatenation(((J.Binary) unwrapped).getRight());
     }
 }

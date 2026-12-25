@@ -38,22 +38,22 @@ public class SystemErrToLogging extends Recipe {
     private static final MethodMatcher printStackTrace = new MethodMatcher("java.lang.Throwable printStackTrace(..)");
 
     @Option(displayName = "Add logger",
-            description = "Add a logger field to the class if it isn't already present.",
-            required = false)
+      description = "Add a logger field to the class if it isn't already present.",
+      required = false)
     @Nullable
     Boolean addLogger;
 
     @Option(displayName = "Logger name",
-            description = "The name of the logger to use when generating a field.",
-            required = false,
-            example = "log")
+      description = "The name of the logger to use when generating a field.",
+      required = false,
+      example = "log")
     @Nullable
     String loggerName;
 
     @Option(displayName = "Logging framework",
-            description = "The logging framework to use.",
-            valid = {"SLF4J", "Log4J1", "Log4J2", "JUL", "COMMONS", "SYSTEM"},
-            required = false)
+      description = "The logging framework to use.",
+      valid = {"SLF4J", "Log4J1", "Log4J2", "JUL", "COMMONS", "SYSTEM"},
+      required = false)
     @Nullable
     String loggingFramework;
 
@@ -144,8 +144,8 @@ public class SystemErrToLogging extends Recipe {
                 if (logger != null) {
                     print = replaceMethodInvocation(printCursor, ctx, exceptionPrintStackTrace, print, logger);
                 } else if (addLogger != null && addLogger &&
-                           // A script has code with no class around it
-                           getCursor().firstEnclosing(J.ClassDeclaration.class) != null) {
+                  // A script has code with no class around it
+                  getCursor().firstEnclosing(J.ClassDeclaration.class) != null) {
                     Cursor classCursor = getCursor().dropParentUntil(J.ClassDeclaration.class::isInstance);
                     doAfterVisit(AddLogger.addLogger(classCursor.getValue(), framework, loggerName == null ? "logger" : loggerName, ctx));
                     // A class whose logger is out of reach here gets no other one
@@ -159,19 +159,19 @@ public class SystemErrToLogging extends Recipe {
             private J.MethodInvocation replaceMethodInvocation(Cursor printCursor, ExecutionContext ctx, @Nullable Expression exceptionPrintStackTrace, J.MethodInvocation print, J.Identifier computedLoggerName) {
                 if (exceptionPrintStackTrace == null) {
                     print = getErrorTemplateNoException(ctx)
-                            .apply(
-                                    printCursor,
-                                    print.getCoordinates().replace(),
-                                    computedLoggerName,
-                                    print.getArguments().get(0));
+                      .apply(
+                        printCursor,
+                        print.getCoordinates().replace(),
+                        computedLoggerName,
+                        print.getArguments().get(0));
                 } else {
                     print = framework.getErrorTemplate("#{any(String)}", ctx)
-                            .apply(
-                                    printCursor,
-                                    print.getCoordinates().replace(),
-                                    computedLoggerName,
-                                    print.getArguments().get(0),
-                                    exceptionPrintStackTrace);
+                      .apply(
+                        printCursor,
+                        print.getCoordinates().replace(),
+                        computedLoggerName,
+                        print.getArguments().get(0),
+                        exceptionPrintStackTrace);
                 }
 
                 maybeAddImport("java.util.logging.Level");
@@ -186,39 +186,39 @@ public class SystemErrToLogging extends Recipe {
                 }
 
                 return (J.MethodInvocation) new ParameterizedLogging(methodPattern, false)
-                        .getVisitor()
-                        .visitNonNull(print, ctx, printCursor);
+                  .getVisitor()
+                  .visitNonNull(print, ctx, printCursor);
             }
 
             public JavaTemplate getErrorTemplateNoException(ExecutionContext ctx) {
                 switch (framework) {
                     case SLF4J:
                         return JavaTemplate
-                                .builder("#{any(org.slf4j.Logger)}.error(#{any(String)});")
-                                .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2"))
-                                .build();
+                          .builder("#{any(org.slf4j.Logger)}.error(#{any(String)});")
+                          .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2"))
+                          .build();
                     case Log4J1:
                         return JavaTemplate
-                                .builder("#{any(org.apache.log4j.Category)}.error(#{any(String)});")
-                                .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-1.2.+"))
-                                .build();
+                          .builder("#{any(org.apache.log4j.Category)}.error(#{any(String)});")
+                          .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-1.2.+"))
+                          .build();
 
                     case Log4J2:
                         return JavaTemplate
-                                .builder("#{any(org.apache.logging.log4j.Logger)}.error(#{any(String)});")
-                                .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2.+"))
-                                .build();
+                          .builder("#{any(org.apache.logging.log4j.Logger)}.error(#{any(String)});")
+                          .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2.+"))
+                          .build();
                     case SYSTEM:
                         return JavaTemplate
-                                .builder("#{any(java.lang.System.Logger)}.log(Level.ERROR, #{any(String)});")
-                                .imports("java.lang.System.Logger.Level")
-                                .build();
+                          .builder("#{any(java.lang.System.Logger)}.log(Level.ERROR, #{any(String)});")
+                          .imports("java.lang.System.Logger.Level")
+                          .build();
                     case JUL:
                     default:
                         return JavaTemplate
-                                .builder("#{any(java.util.logging.Logger)}.log(Level.SEVERE, #{any(String)});")
-                                .imports("java.util.logging.Level")
-                                .build();
+                          .builder("#{any(java.util.logging.Logger)}.log(Level.SEVERE, #{any(String)});")
+                          .imports("java.util.logging.Level")
+                          .build();
                 }
             }
         }));

@@ -38,9 +38,9 @@ class Log4j1ToSlf4j1Test implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(Environment.builder()
-            .scanRuntimeClasspath("org.openrewrite.java.logging")
-            .build()
-            .activateRecipes("org.openrewrite.java.logging.slf4j.Log4j1ToSlf4j1"))
+          .scanRuntimeClasspath("org.openrewrite.java.logging")
+          .build()
+          .activateRecipes("org.openrewrite.java.logging.slf4j.Log4j1ToSlf4j1"))
           .parser(JavaParser.fromJavaVersion()
             .classpathFromResources(new InMemoryExecutionContext(), "log4j-1.2.+"))
           .afterParser(JavaParser.fromJavaVersion()

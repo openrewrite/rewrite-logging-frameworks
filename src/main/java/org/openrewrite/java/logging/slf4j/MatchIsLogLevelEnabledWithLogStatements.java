@@ -45,52 +45,52 @@ public class MatchIsLogLevelEnabledWithLogStatements extends Recipe {
 
     @Getter
     final String description = "Change any `if (is*Enabled())` statements that do not match the maximum log level used in the `then` " +
-            "part to use the matching `is*Enabled()` method for that log level. " +
-            "This ensures that the logging condition is consistent with the actual logging statements.";
+      "part to use the matching `is*Enabled()` method for that log level. " +
+      "This ensures that the logging condition is consistent with the actual logging statements.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         return Preconditions.check(
-                new UsesMethod<>(ENABLED_MATCHER),
-                new JavaIsoVisitor<ExecutionContext>() {
-                    @Override
-                    public J.If visitIf(J.If iff, ExecutionContext ctx) {
-                        J.If if_ = super.visitIf(iff, ctx);
-                        if (if_.getIfCondition().getTree() instanceof J.MethodInvocation && if_.getElsePart() == null) {
-                            J.MethodInvocation mi = (J.MethodInvocation) if_.getIfCondition().getTree();
-                            LogLevel conditionLogLevel = LogLevel.extractEnabledLogLevel(mi);
-                            if (conditionLogLevel != null) {
-                                LogLevel maxUsedLogLevel = findMaxUsedLogLevel(if_.getThenPart());
-                                if (maxUsedLogLevel != null && conditionLogLevel != maxUsedLogLevel) {
-                                    return if_.withIfCondition(if_.getIfCondition()
-                                            .withTree(maxUsedLogLevel.toEnabledInvocation(mi)));
-                                }
-                            }
-                        }
-                        return if_;
-                    }
+          new UsesMethod<>(ENABLED_MATCHER),
+          new JavaIsoVisitor<ExecutionContext>() {
+              @Override
+              public J.If visitIf(J.If iff, ExecutionContext ctx) {
+                  J.If if_ = super.visitIf(iff, ctx);
+                  if (if_.getIfCondition().getTree() instanceof J.MethodInvocation && if_.getElsePart() == null) {
+                      J.MethodInvocation mi = (J.MethodInvocation) if_.getIfCondition().getTree();
+                      LogLevel conditionLogLevel = LogLevel.extractEnabledLogLevel(mi);
+                      if (conditionLogLevel != null) {
+                          LogLevel maxUsedLogLevel = findMaxUsedLogLevel(if_.getThenPart());
+                          if (maxUsedLogLevel != null && conditionLogLevel != maxUsedLogLevel) {
+                              return if_.withIfCondition(if_.getIfCondition()
+                                .withTree(maxUsedLogLevel.toEnabledInvocation(mi)));
+                          }
+                      }
+                  }
+                  return if_;
+              }
 
-                    private @Nullable LogLevel findMaxUsedLogLevel(Statement statement) {
-                        return new JavaIsoVisitor<AtomicReference<@Nullable LogLevel>>() {
-                            @Override
-                            public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, AtomicReference<@Nullable LogLevel> reference) {
-                                J.MethodInvocation mi = super.visitMethodInvocation(method, reference);
-                                reference.accumulateAndGet(LogLevel.extractUsedLogLevel(mi), maxBy(nullsFirst(comparing(LogLevel::ordinal))));
-                                return mi;
-                            }
+              private @Nullable LogLevel findMaxUsedLogLevel(Statement statement) {
+                  return new JavaIsoVisitor<AtomicReference<@Nullable LogLevel>>() {
+                      @Override
+                      public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, AtomicReference<@Nullable LogLevel> reference) {
+                          J.MethodInvocation mi = super.visitMethodInvocation(method, reference);
+                          reference.accumulateAndGet(LogLevel.extractUsedLogLevel(mi), maxBy(nullsFirst(comparing(LogLevel::ordinal))));
+                          return mi;
+                      }
 
-                            @Override
-                            public J.Try.Catch visitCatch(J.Try.Catch catch_, AtomicReference<@Nullable LogLevel> logLevelAtomicReference) {
-                                return catch_;
-                            }
+                      @Override
+                      public J.Try.Catch visitCatch(J.Try.Catch catch_, AtomicReference<@Nullable LogLevel> logLevelAtomicReference) {
+                          return catch_;
+                      }
 
-                            @Override
-                            public J.MultiCatch visitMultiCatch(J.MultiCatch multiCatch, AtomicReference<@Nullable LogLevel> logLevelAtomicReference) {
-                                return multiCatch;
-                            }
-                        }.reduce(statement, new AtomicReference<>(null)).get();
-                    }
-                }
+                      @Override
+                      public J.MultiCatch visitMultiCatch(J.MultiCatch multiCatch, AtomicReference<@Nullable LogLevel> logLevelAtomicReference) {
+                          return multiCatch;
+                      }
+                  }.reduce(statement, new AtomicReference<>(null)).get();
+              }
+          }
         );
     }
 
@@ -127,15 +127,15 @@ public class MatchIsLogLevelEnabledWithLogStatements extends Recipe {
 
         public J.MethodInvocation toEnabledInvocation(J.MethodInvocation methodInvocation) {
             String enabledMethodName = String.format("is%s%sEnabled",
-                    name().substring(0, 1).toUpperCase(),
-                    name().substring(1));
+              name().substring(0, 1).toUpperCase(),
+              name().substring(1));
             JavaType.Method type = requireNonNull(methodInvocation.getMethodType())
-                    .withName(enabledMethodName);
+              .withName(enabledMethodName);
             return methodInvocation
-                    .withName(methodInvocation.getName()
-                            .withSimpleName(enabledMethodName)
-                            .withType(type))
-                    .withMethodType(type);
+              .withName(methodInvocation.getName()
+                .withSimpleName(enabledMethodName)
+                .withType(type))
+              .withMethodType(type);
         }
     }
 }

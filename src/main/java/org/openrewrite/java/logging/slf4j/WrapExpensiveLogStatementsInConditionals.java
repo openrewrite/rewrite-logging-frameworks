@@ -53,16 +53,16 @@ public class WrapExpensiveLogStatementsInConditionals extends Recipe {
     String displayName = "Optimize log statements";
 
     String description = "When trace, debug and info log statements use methods for constructing log messages, " +
-            "those methods are called regardless of whether the log level is enabled. " +
-            "This recipe optimizes these statements by either wrapping them in if-statements (SLF4J 1.x) " +
-            "or converting them to fluent API calls (SLF4J 2.0+) to ensure expensive methods are only called when necessary.";
+      "those methods are called regardless of whether the log level is enabled. " +
+      "This recipe optimizes these statements by either wrapping them in if-statements (SLF4J 1.x) " +
+      "or converting them to fluent API calls (SLF4J 2.0+) to ensure expensive methods are only called when necessary.";
 
     @Option(displayName = "Message method",
-            description = "The SLF4J 2.0+ fluent API method that takes the message template: `SET_MESSAGE` passes it to " +
-                          "`setMessage(..)` ahead of the arguments, `LOG` passes it to `log(..)` after the arguments. " +
-                          "Defaults to `LOG`.",
-            valid = {"SET_MESSAGE", "LOG"},
-            required = false)
+      description = "The SLF4J 2.0+ fluent API method that takes the message template: `SET_MESSAGE` passes it to " +
+        "`setMessage(..)` ahead of the arguments, `LOG` passes it to `log(..)` after the arguments. " +
+        "Defaults to `LOG`.",
+      valid = {"SET_MESSAGE", "LOG"},
+      required = false)
     @Nullable
     String messageMethod;
 
@@ -70,129 +70,129 @@ public class WrapExpensiveLogStatementsInConditionals extends Recipe {
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         boolean useSetMessage = "SET_MESSAGE".equals(messageMethod);
         return Preconditions.check(
-                or(new UsesMethod<>(infoMatcher), new UsesMethod<>(debugMatcher), new UsesMethod<>(traceMatcher)),
-                new JavaVisitor<ExecutionContext>() {
+          or(new UsesMethod<>(infoMatcher), new UsesMethod<>(debugMatcher), new UsesMethod<>(traceMatcher)),
+          new JavaVisitor<ExecutionContext>() {
 
-                    final Set<UUID> visitedBlocks = new HashSet<>();
+              final Set<UUID> visitedBlocks = new HashSet<>();
 
-                    @Override
-                    protected JavadocVisitor<ExecutionContext> getJavadocVisitor() {
-                        return new JavadocVisitor<ExecutionContext>(this) {
-                            @Override
-                            public Javadoc visitDocComment(Javadoc.DocComment javadoc, ExecutionContext ctx) {
-                                return javadoc;
-                            }
-                        };
-                    }
+              @Override
+              protected JavadocVisitor<ExecutionContext> getJavadocVisitor() {
+                  return new JavadocVisitor<ExecutionContext>(this) {
+                      @Override
+                      public Javadoc visitDocComment(Javadoc.DocComment javadoc, ExecutionContext ctx) {
+                          return javadoc;
+                      }
+                  };
+              }
 
-                    @Override
-                    public J visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
-                        J j = super.visitCompilationUnit(cu, ctx);
-                        if (j != cu && !visitedBlocks.isEmpty()) {
-                            doAfterVisit(new MergeLogStatementsInCheck(visitedBlocks));
-                        }
-                        return j;
-                    }
+              @Override
+              public J visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
+                  J j = super.visitCompilationUnit(cu, ctx);
+                  if (j != cu && !visitedBlocks.isEmpty()) {
+                      doAfterVisit(new MergeLogStatementsInCheck(visitedBlocks));
+                  }
+                  return j;
+              }
 
-                    @Override
-                    public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
-                        J.MethodInvocation m = (J.MethodInvocation) super.visitMethodInvocation(method, ctx);
-                        if (m.getSelect() != null &&
-                                (infoMatcher.matches(m) || debugMatcher.matches(m) || traceMatcher.matches(m)) &&
-                                !isInIfStatementWithLogLevelCheck(getCursor(), m) &&
-                                !isAlreadyUsingFluentApi(getCursor()) &&
-                                m.getArguments().stream().anyMatch(LogArguments::isExpensive) &&
-                                m.getArguments().stream().noneMatch(LogArguments::hasSideEffects)) {
+              @Override
+              public J visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
+                  J.MethodInvocation m = (J.MethodInvocation) super.visitMethodInvocation(method, ctx);
+                  if (m.getSelect() != null &&
+                    (infoMatcher.matches(m) || debugMatcher.matches(m) || traceMatcher.matches(m)) &&
+                    !isInIfStatementWithLogLevelCheck(getCursor(), m) &&
+                    !isAlreadyUsingFluentApi(getCursor()) &&
+                    m.getArguments().stream().anyMatch(LogArguments::isExpensive) &&
+                    m.getArguments().stream().noneMatch(LogArguments::hasSideEffects)) {
 
-                            // Check if we should use fluent API (SLF4J 2.0+) or if-statements (SLF4J 1.x)
-                            if (supportsFluentApi(m) && lambdasCanTakeExpensiveArguments(m)) {
-                                return convertToFluentApi(m, ctx);
-                            }
-                            // Use the traditional if-statement approach for SLF4J 1.x
-                            J container = getCursor().getParentTreeCursor().getValue();
-                            if (container instanceof J.Block) {
-                                UUID id = container.getId();
-                                J.If if_ = ((J.If) JavaTemplate
-                                        .builder("if(#{logger:any(org.slf4j.Logger)}.is#{}Enabled()) {}")
-                                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-1.+"))
-                                        .build()
-                                        .apply(getCursor(), m.getCoordinates().replace(),
-                                                m.getSelect(), StringUtils.capitalize(m.getSimpleName())))
-                                        .withThenPart(m.withPrefix(m.getPrefix().withWhitespace("\n" + m.getPrefix().getWhitespace().replace("\n", ""))))
-                                        .withPrefix(m.getPrefix().withComments(emptyList()));
-                                visitedBlocks.add(id);
-                                return if_;
-                            }
-                        }
-                        return m;
-                    }
+                      // Check if we should use fluent API (SLF4J 2.0+) or if-statements (SLF4J 1.x)
+                      if (supportsFluentApi(m) && lambdasCanTakeExpensiveArguments(m)) {
+                          return convertToFluentApi(m, ctx);
+                      }
+                      // Use the traditional if-statement approach for SLF4J 1.x
+                      J container = getCursor().getParentTreeCursor().getValue();
+                      if (container instanceof J.Block) {
+                          UUID id = container.getId();
+                          J.If if_ = ((J.If) JavaTemplate
+                            .builder("if(#{logger:any(org.slf4j.Logger)}.is#{}Enabled()) {}")
+                            .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-1.+"))
+                            .build()
+                            .apply(getCursor(), m.getCoordinates().replace(),
+                              m.getSelect(), StringUtils.capitalize(m.getSimpleName())))
+                            .withThenPart(m.withPrefix(m.getPrefix().withWhitespace("\n" + m.getPrefix().getWhitespace().replace("\n", ""))))
+                            .withPrefix(m.getPrefix().withComments(emptyList()));
+                          visitedBlocks.add(id);
+                          return if_;
+                      }
+                  }
+                  return m;
+              }
 
-                    private J.MethodInvocation convertToFluentApi(J.MethodInvocation m, ExecutionContext ctx) {
-                        List<Expression> args = m.getArguments();
-                        int messageIndex = isMarker(args.get(0)) ? 1 : 0;
-                        if (args.size() <= messageIndex) {
-                            return m;
-                        }
+              private J.MethodInvocation convertToFluentApi(J.MethodInvocation m, ExecutionContext ctx) {
+                  List<Expression> args = m.getArguments();
+                  int messageIndex = isMarker(args.get(0)) ? 1 : 0;
+                  if (args.size() <= messageIndex) {
+                      return m;
+                  }
 
-                        Expression messageTemplate = args.get(messageIndex);
-                        boolean expensiveMessage = isExpensive(messageTemplate);
-                        int lastArgument = hasTrailingCause(args, messageIndex) ? args.size() - 1 : args.size();
+                  Expression messageTemplate = args.get(messageIndex);
+                  boolean expensiveMessage = isExpensive(messageTemplate);
+                  int lastArgument = hasTrailingCause(args, messageIndex) ? args.size() - 1 : args.size();
 
-                        StringBuilder templateStr = new StringBuilder();
-                        templateStr.append("#{logger:any(org.slf4j.Logger)}.at")
-                                .append(StringUtils.capitalize(m.getSimpleName())).append("()");
-                        List<Object> templateArgs = new ArrayList<>();
-                        //noinspection DataFlowIssue
-                        templateArgs.add(m.getSelect());
-                        if (messageIndex == 1) {
-                            templateStr.append(".addMarker(#{any(org.slf4j.Marker)})");
-                            templateArgs.add(args.get(0));
-                        }
+                  StringBuilder templateStr = new StringBuilder();
+                  templateStr.append("#{logger:any(org.slf4j.Logger)}.at")
+                    .append(StringUtils.capitalize(m.getSimpleName())).append("()");
+                  List<Object> templateArgs = new ArrayList<>();
+                  //noinspection DataFlowIssue
+                  templateArgs.add(m.getSelect());
+                  if (messageIndex == 1) {
+                      templateStr.append(".addMarker(#{any(org.slf4j.Marker)})");
+                      templateArgs.add(args.get(0));
+                  }
 
-                        if (useSetMessage) {
-                            templateStr.append(expensiveMessage ? ".setMessage(() -> #{any()})" : ".setMessage(#{any()})");
-                            templateArgs.add(messageTemplate);
-                        }
+                  if (useSetMessage) {
+                      templateStr.append(expensiveMessage ? ".setMessage(() -> #{any()})" : ".setMessage(#{any()})");
+                      templateArgs.add(messageTemplate);
+                  }
 
-                        // Use a supplier lambda for expensive arguments, and the value itself for cheap ones
-                        for (int i = messageIndex + 1; i < lastArgument; i++) {
-                            Expression arg = args.get(i);
-                            templateStr.append(isExpensive(arg) ? ".addArgument(() -> #{any()})" : ".addArgument(#{any()})");
-                            templateArgs.add(arg);
-                        }
-                        if (lastArgument < args.size()) {
-                            templateStr.append(".setCause(#{any()})");
-                            templateArgs.add(args.get(args.size() - 1));
-                        }
+                  // Use a supplier lambda for expensive arguments, and the value itself for cheap ones
+                  for (int i = messageIndex + 1; i < lastArgument; i++) {
+                      Expression arg = args.get(i);
+                      templateStr.append(isExpensive(arg) ? ".addArgument(() -> #{any()})" : ".addArgument(#{any()})");
+                      templateArgs.add(arg);
+                  }
+                  if (lastArgument < args.size()) {
+                      templateStr.append(".setCause(#{any()})");
+                      templateArgs.add(args.get(args.size() - 1));
+                  }
 
-                        if (useSetMessage) {
-                            templateStr.append(".log()");
-                        } else {
-                            templateStr.append(expensiveMessage ? ".log(() -> #{any()})" : ".log(#{any()})");
-                            templateArgs.add(messageTemplate);
-                        }
+                  if (useSetMessage) {
+                      templateStr.append(".log()");
+                  } else {
+                      templateStr.append(expensiveMessage ? ".log(() -> #{any()})" : ".log(#{any()})");
+                      templateArgs.add(messageTemplate);
+                  }
 
-                        return JavaTemplate
-                                .builder(templateStr.toString())
-                                .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2.+"))
-                                .build()
-                                .apply(getCursor(), m.getCoordinates().replace(), templateArgs.toArray());
-                    }
+                  return JavaTemplate
+                    .builder(templateStr.toString())
+                    .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2.+"))
+                    .build()
+                    .apply(getCursor(), m.getCoordinates().replace(), templateArgs.toArray());
+              }
 
-                    private boolean lambdasCanTakeExpensiveArguments(J.MethodInvocation m) {
-                        Cursor cursor = updateCursor(m);
-                        List<Cursor> expensive = new ArrayList<>();
-                        for (Expression arg : m.getArguments()) {
-                            if (isExpensive(arg)) {
-                                if (mayThrowCheckedException(arg)) {
-                                    return false;
-                                }
-                                expensive.add(Scope.cursorTo(cursor, arg));
-                            }
-                        }
-                        return Scope.lambdaCanCapture(expensive);
-                    }
-                });
+              private boolean lambdasCanTakeExpensiveArguments(J.MethodInvocation m) {
+                  Cursor cursor = updateCursor(m);
+                  List<Cursor> expensive = new ArrayList<>();
+                  for (Expression arg : m.getArguments()) {
+                      if (isExpensive(arg)) {
+                          if (mayThrowCheckedException(arg)) {
+                              return false;
+                          }
+                          expensive.add(Scope.cursorTo(cursor, arg));
+                      }
+                  }
+                  return Scope.lambdaCanCapture(expensive);
+              }
+          });
     }
 
     private static boolean supportsFluentApi(J.MethodInvocation logMethod) {
@@ -208,9 +208,9 @@ public class WrapExpensiveLogStatementsInConditionals extends Recipe {
 
         // Check if the logger type has the fluent API methods (introduced in SLF4J 2.0)
         return loggerType.getMethods().stream()
-                .anyMatch(m -> "atInfo".equals(m.getName()) ||
-                              "atDebug".equals(m.getName()) ||
-                              "atTrace".equals(m.getName()));
+          .anyMatch(m -> "atInfo".equals(m.getName()) ||
+            "atDebug".equals(m.getName()) ||
+            "atTrace".equals(m.getName()));
     }
 
     /**
@@ -252,8 +252,8 @@ public class WrapExpensiveLogStatementsInConditionals extends Recipe {
             if (select instanceof J.MethodInvocation) {
                 J.MethodInvocation selectMethod = (J.MethodInvocation) select;
                 return "addArgument".equals(selectMethod.getSimpleName()) ||
-                       "addParameter".equals(selectMethod.getSimpleName()) ||
-                       selectMethod.getSimpleName().startsWith("at");
+                  "addParameter".equals(selectMethod.getSimpleName()) ||
+                  selectMethod.getSimpleName().startsWith("at");
             }
         }
         return false;
@@ -261,13 +261,13 @@ public class WrapExpensiveLogStatementsInConditionals extends Recipe {
 
     private static boolean isInIfStatementWithLogLevelCheck(Cursor cursor, J.MethodInvocation m) {
         MethodMatcher isEnabledMatcher = infoMatcher.matches(m) ? isInfoEnabledMatcher :
-                debugMatcher.matches(m) ? isDebugEnabledMatcher : isTraceEnabledMatcher;
+          debugMatcher.matches(m) ? isDebugEnabledMatcher : isTraceEnabledMatcher;
         Object child = null;
         for (Iterator<Object> path = cursor.getPath(); path.hasNext(); ) {
             Object value = path.next();
             // The condition says nothing about the level on the else branch
             if (value instanceof J.If && !(child instanceof J.If.Else) &&
-                    impliesLogLevelEnabled(((J.If) value).getIfCondition().getTree(), isEnabledMatcher)) {
+              impliesLogLevelEnabled(((J.If) value).getIfCondition().getTree(), isEnabledMatcher)) {
                 return true;
             }
             child = value;
@@ -342,7 +342,7 @@ public class WrapExpensiveLogStatementsInConditionals extends Recipe {
             if (statement instanceof J.If) {
                 J.If if_ = (J.If) statement;
                 if (if_.getThenPart() instanceof J.MethodInvocation &&
-                        isInIfStatementWithOnlyLogLevelCheck(if_, (J.MethodInvocation) if_.getThenPart())) {
+                  isInIfStatementWithOnlyLogLevelCheck(if_, (J.MethodInvocation) if_.getThenPart())) {
                     if (newKind != AccumulatorKind.NONE) {
                         if (ifCache == null) {
                             ifCache = if_;
@@ -357,8 +357,8 @@ public class WrapExpensiveLogStatementsInConditionals extends Recipe {
                 }
                 if (if_.getThenPart() instanceof J.Block) {
                     if (!((J.Block) if_.getThenPart()).getStatements().isEmpty() &&
-                            ((J.Block) if_.getThenPart()).getStatements().stream().allMatch(
-                                    s -> s instanceof J.MethodInvocation && isInIfStatementWithOnlyLogLevelCheck(if_, (J.MethodInvocation) s))) {
+                      ((J.Block) if_.getThenPart()).getStatements().stream().allMatch(
+                        s -> s instanceof J.MethodInvocation && isInIfStatementWithOnlyLogLevelCheck(if_, (J.MethodInvocation) s))) {
                         if (newKind != AccumulatorKind.NONE) {
                             ifCache = if_;
                             logStatementsCache.addAll(((J.Block) if_.getThenPart()).getStatements());
@@ -388,14 +388,14 @@ public class WrapExpensiveLogStatementsInConditionals extends Recipe {
             if (statement instanceof J.If) {
                 J.If if_ = (J.If) statement;
                 if (if_.getThenPart() instanceof J.MethodInvocation &&
-                        isInIfStatementWithOnlyLogLevelCheck(if_, (J.MethodInvocation) if_.getThenPart())) {
+                  isInIfStatementWithOnlyLogLevelCheck(if_, (J.MethodInvocation) if_.getThenPart())) {
                     J.MethodInvocation mi = (J.MethodInvocation) if_.getThenPart();
                     return AccumulatorKind.fromMethodInvocation(mi);
                 }
                 if (if_.getThenPart() instanceof J.Block &&
-                        !((J.Block) if_.getThenPart()).getStatements().isEmpty() &&
-                        ((J.Block) if_.getThenPart()).getStatements().stream().allMatch(
-                                s -> s instanceof J.MethodInvocation && isInIfStatementWithOnlyLogLevelCheck(if_, (J.MethodInvocation) s))) {
+                  !((J.Block) if_.getThenPart()).getStatements().isEmpty() &&
+                  ((J.Block) if_.getThenPart()).getStatements().stream().allMatch(
+                    s -> s instanceof J.MethodInvocation && isInIfStatementWithOnlyLogLevelCheck(if_, (J.MethodInvocation) s))) {
                     return AccumulatorKind.fromMethodInvocation((J.MethodInvocation) ((J.Block) if_.getThenPart()).getStatements().get(0));
                 }
             } else if (statement instanceof J.MethodInvocation) {
@@ -419,9 +419,9 @@ public class WrapExpensiveLogStatementsInConditionals extends Recipe {
         private boolean isInIfStatementWithOnlyLogLevelCheck(J.If if_, J.MethodInvocation m) {
             J.ControlParentheses<Expression> ifCondition = if_.getIfCondition();
             return ifCondition.getTree() instanceof J.MethodInvocation && (
-                    (infoMatcher.matches(m) && isInfoEnabledMatcher.matches(ifCondition.getTree())) ||
-                            (debugMatcher.matches(m) && isDebugEnabledMatcher.matches(ifCondition.getTree())) ||
-                            (traceMatcher.matches(m) && isTraceEnabledMatcher.matches(ifCondition.getTree())));
+              (infoMatcher.matches(m) && isInfoEnabledMatcher.matches(ifCondition.getTree())) ||
+                (debugMatcher.matches(m) && isDebugEnabledMatcher.matches(ifCondition.getTree())) ||
+                (traceMatcher.matches(m) && isTraceEnabledMatcher.matches(ifCondition.getTree())));
         }
 
         private enum AccumulatorKind {

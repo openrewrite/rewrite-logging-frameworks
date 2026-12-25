@@ -35,7 +35,7 @@ class CommonsLoggingToLog4jTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipeFromResource("/META-INF/rewrite/log4j.yml",
-            "org.openrewrite.java.logging.log4j.CommonsLoggingToLog4j")
+          "org.openrewrite.java.logging.log4j.CommonsLoggingToLog4j")
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), CLASSPATH));
     }
 

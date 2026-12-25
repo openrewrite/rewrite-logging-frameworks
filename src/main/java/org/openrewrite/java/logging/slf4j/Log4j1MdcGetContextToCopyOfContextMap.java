@@ -61,14 +61,14 @@ public class Log4j1MdcGetContextToCopyOfContextMap extends Recipe {
 
     @Getter
     final String description = "Renames Log4j 1.x `org.apache.log4j.MDC.getContext()` (returns `Hashtable`) to " +
-                               "`getCopyOfContextMap()` (returns `Map`) at every call site, and retypes any `Hashtable` " +
-                               "declaration — local variable, field, method parameter, or method return type — that " +
-                               "receives the result, whether initialized directly from the call, directly assigned it in " +
-                               "a later statement, or returning it, to `Map<String, String>`, since `Map` is not " +
-                               "assignable to `Hashtable`. Retyping a parameter or return type changes the method's " +
-                               "signature; overriding methods are left unchanged to avoid breaking the override, so they " +
-                               "need a manual fix. Does not change the `org.apache.log4j.MDC` type; compose with a " +
-                               "`ChangeType` to complete the migration.";
+      "`getCopyOfContextMap()` (returns `Map`) at every call site, and retypes any `Hashtable` " +
+      "declaration — local variable, field, method parameter, or method return type — that " +
+      "receives the result, whether initialized directly from the call, directly assigned it in " +
+      "a later statement, or returning it, to `Map<String, String>`, since `Map` is not " +
+      "assignable to `Hashtable`. Retyping a parameter or return type changes the method's " +
+      "signature; overriding methods are left unchanged to avoid breaking the override, so they " +
+      "need a manual fix. Does not change the `org.apache.log4j.MDC` type; compose with a " +
+      "`ChangeType` to complete the migration.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -109,17 +109,17 @@ public class Log4j1MdcGetContextToCopyOfContextMap extends Recipe {
                 J.VariableDeclarations mv = super.visitVariableDeclarations(multiVariable, ctx);
                 // Retype a Hashtable declaration that receives the result, since getCopyOfContextMap() returns Map.
                 if (TypeUtils.isOfClassType(mv.getType(), "java.util.Hashtable") &&
-                    !isOverriddenMethodParameter() && retypeFromGetContext(mv)) {
+                  !isOverriddenMethodParameter() && retypeFromGetContext(mv)) {
                     maybeRemoveImport("java.util.Hashtable");
                     maybeAddImport("java.util.Map");
                     // Replace only the type expression to preserve formatting, and retype each variable's attribution to Map.
                     return mv.withTypeExpression(mapStringString(mv.getTypeExpression().getPrefix()))
-                            .withVariables(ListUtils.map(mv.getVariables(), nv -> {
-                                JavaType.Variable variableType = nv.getVariableType() == null ? null :
-                                        nv.getVariableType().withType(MAP_TYPE);
-                                return nv.withVariableType(variableType)
-                                        .withName(nv.getName().withType(MAP_TYPE).withFieldType(variableType));
-                            }));
+                      .withVariables(ListUtils.map(mv.getVariables(), nv -> {
+                          JavaType.Variable variableType = nv.getVariableType() == null ? null :
+                            nv.getVariableType().withType(MAP_TYPE);
+                          return nv.withVariableType(variableType)
+                            .withName(nv.getName().withType(MAP_TYPE).withFieldType(variableType));
+                      }));
                 }
                 return mv;
             }
@@ -141,13 +141,13 @@ public class Log4j1MdcGetContextToCopyOfContextMap extends Recipe {
                 // Retype a Hashtable return type that returns getContext() to Map, except on overriding methods (covariant-return rules).
                 JavaType.Method methodType = m.getMethodType();
                 if (m.getReturnTypeExpression() != null &&
-                    TypeUtils.isOfClassType(m.getReturnTypeExpression().getType(), "java.util.Hashtable") &&
-                    methodType != null && !TypeUtils.isOverride(methodType) &&
-                    returnsGetContext(m)) {
+                  TypeUtils.isOfClassType(m.getReturnTypeExpression().getType(), "java.util.Hashtable") &&
+                  methodType != null && !TypeUtils.isOverride(methodType) &&
+                  returnsGetContext(m)) {
                     maybeRemoveImport("java.util.Hashtable");
                     maybeAddImport("java.util.Map");
                     return m.withReturnTypeExpression(mapStringString(m.getReturnTypeExpression().getPrefix()))
-                            .withMethodType(methodType.withReturnType(MAP_TYPE));
+                      .withMethodType(methodType.withReturnType(MAP_TYPE));
                 }
                 return m;
             }
@@ -162,13 +162,13 @@ public class Log4j1MdcGetContextToCopyOfContextMap extends Recipe {
                 }
                 List<Statement> parameters = m.getParameters();
                 return m.withMethodType(methodType.withParameterTypes(
-                        ListUtils.map(methodType.getParameterTypes(), (i, parameterType) -> {
-                            Statement parameter = parameters.get(i);
-                            return TypeUtils.isOfClassType(parameterType, "java.util.Hashtable") &&
-                                   parameter instanceof J.VariableDeclarations &&
-                                   TypeUtils.isOfClassType(((J.VariableDeclarations) parameter).getType(), "java.util.Map") ?
-                                    MAP_TYPE : parameterType;
-                        })));
+                  ListUtils.map(methodType.getParameterTypes(), (i, parameterType) -> {
+                      Statement parameter = parameters.get(i);
+                      return TypeUtils.isOfClassType(parameterType, "java.util.Hashtable") &&
+                        parameter instanceof J.VariableDeclarations &&
+                        TypeUtils.isOfClassType(((J.VariableDeclarations) parameter).getType(), "java.util.Map") ?
+                        MAP_TYPE : parameterType;
+                  })));
             }
 
             private boolean returnsGetContext(J.MethodDeclaration method) {
@@ -248,8 +248,8 @@ public class Log4j1MdcGetContextToCopyOfContextMap extends Recipe {
         J.Identifier firstArg = identifier("String", Space.EMPTY, STRING_TYPE);
         J.Identifier secondArg = identifier("String", Space.format(" "), STRING_TYPE);
         JContainer<Expression> typeParameters = JContainer.build(Space.EMPTY,
-                Arrays.asList(JRightPadded.build((Expression) firstArg), JRightPadded.build((Expression) secondArg)),
-                Markers.EMPTY);
+          Arrays.asList(JRightPadded.build((Expression) firstArg), JRightPadded.build((Expression) secondArg)),
+          Markers.EMPTY);
         return new J.ParameterizedType(randomId(), prefix, Markers.EMPTY, map, typeParameters, MAP_TYPE);
     }
 

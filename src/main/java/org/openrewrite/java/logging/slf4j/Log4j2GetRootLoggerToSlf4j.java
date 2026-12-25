@@ -34,8 +34,8 @@ public class Log4j2GetRootLoggerToSlf4j extends Recipe {
     String displayName = "Replace Log4j 2.x `LogManager.getRootLogger()` with SLF4J's root logger";
 
     String description = "Replace `org.apache.logging.log4j.LogManager.getRootLogger()` with " +
-            "`org.slf4j.LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)`, since SLF4J's `LoggerFactory` has no " +
-            "`getRootLogger()`.";
+      "`org.slf4j.LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)`, since SLF4J's `LoggerFactory` has no " +
+      "`getRootLogger()`.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -49,10 +49,10 @@ public class Log4j2GetRootLoggerToSlf4j extends Recipe {
                 maybeRemoveImport("org.apache.logging.log4j.LogManager");
                 maybeAddImport("org.slf4j.LoggerFactory");
                 J.MethodInvocation rootLogger = JavaTemplate.builder("LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME)")
-                        .imports("org.slf4j.LoggerFactory")
-                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2.+"))
-                        .build()
-                        .apply(getCursor(), mi.getCoordinates().replace());
+                  .imports("org.slf4j.LoggerFactory")
+                  .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2.+"))
+                  .build()
+                  .apply(getCursor(), mi.getCoordinates().replace());
                 // Where `Logger` still names Log4j's, SLF4J's stays qualified
                 doAfterVisit(ShortenFullyQualifiedTypeReferences.modifyOnly(rootLogger));
                 return rootLogger;

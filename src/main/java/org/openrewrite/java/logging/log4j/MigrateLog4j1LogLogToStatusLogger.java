@@ -49,9 +49,9 @@ public class MigrateLog4j1LogLogToStatusLogger extends Recipe {
 
     @Getter
     final String description = "Replaces the internal logging calls `LogLog.debug`, `LogLog.warn` and `LogLog.error` of " +
-                               "Log4j 1.x, with or without a `Throwable`, by the same calls on " +
-                               "`StatusLogger.getLogger()` of Log4j 2.x. `LogLog.setInternalDebugging` and " +
-                               "`LogLog.setQuietMode` have no Log4j 2.x API counterpart and are left unchanged.";
+      "Log4j 1.x, with or without a `Throwable`, by the same calls on " +
+      "`StatusLogger.getLogger()` of Log4j 2.x. `LogLog.setInternalDebugging` and " +
+      "`LogLog.setQuietMode` have no Log4j 2.x API counterpart and are left unchanged.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -63,14 +63,14 @@ public class MigrateLog4j1LogLogToStatusLogger extends Recipe {
                     return m;
                 }
                 String code = "StatusLogger.getLogger()." + m.getSimpleName() + "(#{any(java.lang.String)}" +
-                              (m.getArguments().size() == 2 ? ", #{any(java.lang.Throwable)})" : ")");
+                  (m.getArguments().size() == 2 ? ", #{any(java.lang.Throwable)})" : ")");
                 maybeRemoveImport(LOG_LOG);
                 maybeAddImport("org.apache.logging.log4j.status.StatusLogger");
                 return JavaTemplate.builder(code)
-                        .imports("org.apache.logging.log4j.status.StatusLogger")
-                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2"))
-                        .build()
-                        .apply(getCursor(), m.getCoordinates().replace(), m.getArguments().toArray());
+                  .imports("org.apache.logging.log4j.status.StatusLogger")
+                  .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2"))
+                  .build()
+                  .apply(getCursor(), m.getCoordinates().replace(), m.getArguments().toArray());
             }
         });
     }

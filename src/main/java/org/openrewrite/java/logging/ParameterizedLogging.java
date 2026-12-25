@@ -39,13 +39,13 @@ public class ParameterizedLogging extends Recipe {
     private static final MethodMatcher TO_STRING = new MethodMatcher("*..* toString()");
 
     @Option(displayName = "Method pattern",
-            description = "A method used to find matching statements to parameterize.",
-            example = "org.slf4j.Logger info(..)")
+      description = "A method used to find matching statements to parameterize.",
+      example = "org.slf4j.Logger info(..)")
     String methodPattern;
 
     @Option(displayName = "Remove `Object#toString()` invocations from logging parameters",
-            description = "Optionally remove `toString(`) method invocations from Object parameters.",
-            required = false
+      description = "Optionally remove `toString(`) method invocations from Object parameters.",
+      required = false
     )
     @Nullable
     Boolean removeToString;
@@ -53,18 +53,18 @@ public class ParameterizedLogging extends Recipe {
     String displayName = "Parameterize logging statements";
 
     String description = "Transform logging statements using concatenation for messages and variables into a parameterized format. " +
-            "For example, `logger.info(\"hi \" + userName)` becomes `logger.info(\"hi {}\", userName)`. This can " +
-            "significantly boost performance for messages that otherwise would be assembled with String concatenation. " +
-            "Particularly impactful when the log level is not enabled, as no work is done to assemble the message.";
+      "For example, `logger.info(\"hi \" + userName)` becomes `logger.info(\"hi {}\", userName)`. This can " +
+      "significantly boost performance for messages that otherwise would be assembled with String concatenation. " +
+      "Particularly impactful when the log level is not enabled, as no work is done to assemble the message.";
 
     Set<String> tags = new HashSet<>(Arrays.asList("RSPEC-S2629", "RSPEC-S3457"));
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
         TreeVisitor<?, ExecutionContext> preconditions = Preconditions.and(
-                new UsesMethod<>(methodPattern, true),
-                Preconditions.not(new KotlinFileChecker<>()),
-                Preconditions.not(new GroovyFileChecker<>()));
+          new UsesMethod<>(methodPattern, true),
+          Preconditions.not(new KotlinFileChecker<>()),
+          Preconditions.not(new GroovyFileChecker<>()));
         return Preconditions.check(preconditions, new JavaIsoVisitor<ExecutionContext>() {
             private final MethodMatcher matcher = new MethodMatcher(methodPattern, true);
 
@@ -92,7 +92,7 @@ public class ParameterizedLogging extends Recipe {
                                 MessageAndArguments literalAndArgs = concatenationToLiteral(arg, new MessageAndArguments("", new ArrayList<>()));
                                 concatenationArgs.addAll(literalAndArgs.arguments);
                             } else if (index == m.getArguments().size() - 1 &&
-                                    TypeUtils.isAssignableTo("java.lang.Throwable", arg.getType())) {
+                              TypeUtils.isAssignableTo("java.lang.Throwable", arg.getType())) {
                                 possibleThrowable = arg;
                             } else {
                                 regularArgs.add(arg);
@@ -108,7 +108,7 @@ public class ParameterizedLogging extends Recipe {
                         // Check if any of the concatenation arguments is a throwable
                         // If so, skip parameterization to preserve exception handling behavior
                         boolean hasThrowableInConcatenation = concatenationArgs.stream()
-                                .anyMatch(arg -> TypeUtils.isAssignableTo("java.lang.Throwable", arg.getType()));
+                          .anyMatch(arg -> TypeUtils.isAssignableTo("java.lang.Throwable", arg.getType()));
 
                         if (hasThrowableInConcatenation) {
                             return m; // Skip parameterization when throwables are concatenated
@@ -150,9 +150,9 @@ public class ParameterizedLogging extends Recipe {
                             messageBuilder.append(", #{any()}");
                         }
                         m = JavaTemplate.builder(escapeDollarSign(messageBuilder.toString()))
-                                .contextSensitive()
-                                .build()
-                                .apply(new Cursor(getCursor().getParent(), m), m.getCoordinates().replaceArguments(), m.getArguments().toArray());
+                          .contextSensitive()
+                          .build()
+                          .apply(new Cursor(getCursor().getParent(), m), m.getCoordinates().replaceArguments(), m.getArguments().toArray());
                     }
                     if (Boolean.TRUE.equals(removeToString)) {
                         m = m.withArguments(ListUtils.map(m.getArguments(), (index, arg) -> index > logMsgIndex ? removeToString(arg) : arg));
@@ -169,9 +169,9 @@ public class ParameterizedLogging extends Recipe {
             private boolean isMarker(Expression expression) {
                 JavaType expressionType = expression.getType();
                 return TypeUtils.isAssignableTo("org.slf4j.Marker", expressionType) ||
-                        TypeUtils.isAssignableTo("org.apache.logging.log4j.Marker", expressionType) ||
-                        TypeUtils.isAssignableTo("java.lang.System.Logger.Level", expressionType) ||
-                        TypeUtils.isAssignableTo("java.util.logging.Level", expressionType);
+                  TypeUtils.isAssignableTo("org.apache.logging.log4j.Marker", expressionType) ||
+                  TypeUtils.isAssignableTo("java.lang.System.Logger.Level", expressionType) ||
+                  TypeUtils.isAssignableTo("java.util.logging.Level", expressionType);
             }
         });
     }
@@ -188,8 +188,8 @@ public class ParameterizedLogging extends Recipe {
 
     private static boolean isStringConcatenation(Expression expression) {
         return expression instanceof J.Binary &&
-                ((J.Binary) expression).getOperator() == J.Binary.Type.Addition &&
-                TypeUtils.isString(expression.getType());
+          ((J.Binary) expression).getOperator() == J.Binary.Type.Addition &&
+          TypeUtils.isString(expression.getType());
     }
 
     /**
@@ -197,9 +197,9 @@ public class ParameterizedLogging extends Recipe {
      */
     private static boolean isNonStringMessage(@Nullable JavaType type) {
         return type != null && !(type instanceof JavaType.Unknown) &&
-               type != JavaType.Primitive.Null && type != JavaType.Primitive.None &&
-               !TypeUtils.isString(type) &&
-               !TypeUtils.isAssignableTo("java.util.function.Supplier", type);
+          type != JavaType.Primitive.Null && type != JavaType.Primitive.None &&
+          !TypeUtils.isString(type) &&
+          !TypeUtils.isAssignableTo("java.util.function.Supplier", type);
     }
 
     private static final class MessageAndArguments {
@@ -260,7 +260,7 @@ public class ParameterizedLogging extends Recipe {
     private static @Nullable Object getLiteralValue(J.Literal literal) {
         String valueSource = literal.getValueSource();
         if (valueSource == null ||
-                (literal.getType() != JavaType.Primitive.String && literal.getType() != JavaType.Primitive.Char)) {
+          (literal.getType() != JavaType.Primitive.String && literal.getType() != JavaType.Primitive.Char)) {
             return literal.getValue();
         }
         String content = valueSource.substring(1, valueSource.length() - 1);

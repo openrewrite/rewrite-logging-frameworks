@@ -49,16 +49,16 @@ public class CompleteExceptionLogging extends Recipe {
 
     @Getter
     final String description = "It is a common mistake to call `Exception.getMessage()` when passing an exception into a log method. " +
-            "Not all exception types have useful messages, and even if the message is useful this omits the stack " +
-            "trace. Including a complete stack trace of the error along with the exception message in the log " +
-            "allows developers to better understand the context of the exception and identify the source of the " +
-            "error more quickly and accurately. \n" +
-            "If the method invocation includes any call to `Exception.getMessage()` or `Exception.getLocalizedMessage()` " +
-            "and not an exception is already passed as the last parameter to the log method, then we will append " +
-            "the exception as the last parameter in the log method. " +
-            "Additionally, if an exception is passed directly as a format argument that fills a `{}` placeholder, " +
-            "the placeholder is removed so that the exception is treated as the trailing argument, ensuring the " +
-            "full stack trace is logged.";
+      "Not all exception types have useful messages, and even if the message is useful this omits the stack " +
+      "trace. Including a complete stack trace of the error along with the exception message in the log " +
+      "allows developers to better understand the context of the exception and identify the source of the " +
+      "error more quickly and accurately. \n" +
+      "If the method invocation includes any call to `Exception.getMessage()` or `Exception.getLocalizedMessage()` " +
+      "and not an exception is already passed as the last parameter to the log method, then we will append " +
+      "the exception as the last parameter in the log method. " +
+      "Additionally, if an exception is passed directly as a format argument that fills a `{}` placeholder, " +
+      "the placeholder is removed so that the exception is treated as the trailing argument, ensuring the " +
+      "full stack trace is logged.";
 
     @Getter
     final Set<String> tags = new HashSet<>(Arrays.asList("logging", "slf4j"));
@@ -75,10 +75,10 @@ public class CompleteExceptionLogging extends Recipe {
                 method = super.visitMethodInvocation(method, ctx);
 
                 if (LOGGER_DEBUG.matches(method) ||
-                    LOGGER_ERROR.matches(method) ||
-                    LOGGER_INFO.matches(method) ||
-                    LOGGER_TRACE.matches(method) ||
-                    LOGGER_WARN.matches(method)) {
+                  LOGGER_ERROR.matches(method) ||
+                  LOGGER_INFO.matches(method) ||
+                  LOGGER_TRACE.matches(method) ||
+                  LOGGER_WARN.matches(method)) {
                     // If the method invocation includes any call to `exception.getMessage()` or `exception
                     // .getLocalizedMessage()` and not an exception is already passed as the last parameter to the
                     // log method, then we will append the exception as the last parameter in the log method.
@@ -91,7 +91,7 @@ public class CompleteExceptionLogging extends Recipe {
                     Expression lastParameter = args.get(args.size() - 1);
 
                     boolean isLastParameterAnException = lastParameter instanceof J.Identifier &&
-                                                         TypeUtils.isAssignableTo("java.lang.Throwable", lastParameter.getType());
+                      TypeUtils.isAssignableTo("java.lang.Throwable", lastParameter.getType());
                     if (isLastParameterAnException) {
                         // Check if the exception is consumed by a format placeholder, e.g.
                         // log.error("An error occurred: {}", e) — the {} is filled by e.toString()
@@ -107,7 +107,7 @@ public class CompleteExceptionLogging extends Recipe {
                                     J.Literal literal = (J.Literal) firstParameter;
                                     String newContent = removeLastPlaceholder(content);
                                     String newValueSource = removeLastPlaceholder(
-                                            Objects.requireNonNull(literal.getValueSource()));
+                                      Objects.requireNonNull(literal.getValueSource()));
                                     List<Expression> newArgs = new ArrayList<>(args);
                                     newArgs.set(0, literal.withValue(newContent).withValueSource(newValueSource));
                                     return autoFormat(method.withArguments(newArgs), ctx);
@@ -119,10 +119,10 @@ public class CompleteExceptionLogging extends Recipe {
 
                     // convert `logger.error(e.getMessage());` to `logger.error("", e);`
                     if (method.getArguments().size() == 1 &&
-                        lastParameter instanceof J.MethodInvocation &&
-                        ((J.MethodInvocation) lastParameter).getSelect() != null &&
-                        (THROWABLE_GET_MESSAGE.matches(lastParameter) ||
-                         THROWABLE_GET_LOCALIZED_MESSAGE.matches(lastParameter))
+                      lastParameter instanceof J.MethodInvocation &&
+                      ((J.MethodInvocation) lastParameter).getSelect() != null &&
+                      (THROWABLE_GET_MESSAGE.matches(lastParameter) ||
+                        THROWABLE_GET_LOCALIZED_MESSAGE.matches(lastParameter))
                     ) {
                         J.MethodInvocation getMessageCall = (J.MethodInvocation) lastParameter;
                         args = ListUtils.insert(args, buildEmptyString(), 0);
@@ -135,8 +135,8 @@ public class CompleteExceptionLogging extends Recipe {
                         public J.MethodInvocation visitMethodInvocation(J.MethodInvocation m,
                                                                         List<Expression> exceptions) {
                             if (m.getSelect() != null &&
-                                (THROWABLE_GET_MESSAGE.matches(m) ||
-                                 THROWABLE_GET_LOCALIZED_MESSAGE.matches(m))) {
+                              (THROWABLE_GET_MESSAGE.matches(m) ||
+                                THROWABLE_GET_LOCALIZED_MESSAGE.matches(m))) {
                                 exceptions.add(m.getSelect());
                                 return m;
                             }
@@ -150,8 +150,8 @@ public class CompleteExceptionLogging extends Recipe {
 
                     // try to move the unnecessary trailing `exception.getMessage()` call.
                     if (lastParameter instanceof J.MethodInvocation &&
-                        (THROWABLE_GET_MESSAGE.matches(lastParameter) ||
-                         THROWABLE_GET_LOCALIZED_MESSAGE.matches(lastParameter))) {
+                      (THROWABLE_GET_MESSAGE.matches(lastParameter) ||
+                        THROWABLE_GET_LOCALIZED_MESSAGE.matches(lastParameter))) {
 
                         Expression firstParameter = method.getArguments().get(0);
                         if (isStringLiteral(firstParameter)) {
@@ -205,6 +205,6 @@ public class CompleteExceptionLogging extends Recipe {
 
     private static J.Literal buildEmptyString() {
         return new J.Literal(randomId(), Space.EMPTY, Markers.EMPTY, "",
-            "\"\"", null, JavaType.Primitive.String);
+          "\"\"", null, JavaType.Primitive.String);
     }
 }

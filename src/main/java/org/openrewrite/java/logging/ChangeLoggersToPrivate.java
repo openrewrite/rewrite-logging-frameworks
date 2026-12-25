@@ -42,8 +42,8 @@ import static org.openrewrite.java.tree.J.Modifier.Type.Abstract;
 public class ChangeLoggersToPrivate extends ScanningRecipe<Set<String>> {
 
     private static final Set<String> LOGGER_TYPES = Arrays.stream(LoggingFramework.values())
-            .map(LoggingFramework::getLoggerType)
-            .collect(toSet());
+      .map(LoggingFramework::getLoggerType)
+      .collect(toSet());
 
     String displayName = "Change logger fields to `private`";
 
@@ -88,9 +88,9 @@ public class ChangeLoggersToPrivate extends ScanningRecipe<Set<String>> {
             public J.VariableDeclarations visitVariableDeclarations(J.VariableDeclarations multiVariable, ExecutionContext ctx) {
                 J.VariableDeclarations mv = super.visitVariableDeclarations(multiVariable, ctx);
                 if (mv.getTypeExpression() == null ||
-                        !isLoggerType(mv.getTypeExpression().getType()) ||
-                        mv.hasModifier(J.Modifier.Type.Private) ||
-                        isReferencedFromOtherClasses(mv, referencedFromOtherClasses)) {
+                  !isLoggerType(mv.getTypeExpression().getType()) ||
+                  mv.hasModifier(J.Modifier.Type.Private) ||
+                  isReferencedFromOtherClasses(mv, referencedFromOtherClasses)) {
                     return mv;
                 }
 
@@ -106,26 +106,26 @@ public class ChangeLoggersToPrivate extends ScanningRecipe<Set<String>> {
 
                 J.ClassDeclaration classDeclaration = parent.getValue();
                 if (classDeclaration.getKind() == J.ClassDeclaration.Kind.Type.Interface ||
-                        classDeclaration.hasModifier(Abstract)) {
+                  classDeclaration.hasModifier(Abstract)) {
                     return mv;
                 }
 
                 List<J.Modifier> mapped = ListUtils.map(mv.getModifiers(), mod -> {
                     if (mod.getType() == J.Modifier.Type.Public ||
-                            mod.getType() == J.Modifier.Type.Protected ||
-                            mod.getType() == J.Modifier.Type.Private) {
+                      mod.getType() == J.Modifier.Type.Protected ||
+                      mod.getType() == J.Modifier.Type.Private) {
                         return mod.withType(J.Modifier.Type.Private);
                     }
                     return mod;
                 });
                 if (mapped == mv.getModifiers()) {
                     mapped = ListUtils.insert(mapped, new J.Modifier(
-                            Tree.randomId(),
-                            Space.EMPTY,
-                            Markers.EMPTY,
-                            null,
-                            J.Modifier.Type.Private,
-                            emptyList()
+                      Tree.randomId(),
+                      Space.EMPTY,
+                      Markers.EMPTY,
+                      null,
+                      J.Modifier.Type.Private,
+                      emptyList()
                     ), 0);
                 }
                 return maybeAutoFormat(mv, mv.withModifiers(mapped), mv.getTypeExpression(), ctx, getCursor().getParentTreeCursor());

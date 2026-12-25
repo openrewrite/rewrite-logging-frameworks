@@ -639,36 +639,36 @@ class Slf4jFluentToSlf4jTest implements RewriteTest {
       "logger.info().log(() -> \"{}\", values[0] = 1);",
       "logger.info().log(\"{} {}\", org.fissore.slf4j.Util.lazy(() -> values[0]), values[0] = 1);",
       """
-      logger.info().log("{}", org.fissore.slf4j.Util.lazy(
-          () -> (java.util.function.Supplier<String>) () -> "value"));
-      """,
+        logger.info().log("{}", org.fissore.slf4j.Util.lazy(
+            () -> (java.util.function.Supplier<String>) () -> "value"));
+        """,
       """
-      logger.info().log("{}", org.fissore.slf4j.Util.lazy(() -> {
-          if (values.length == 0) {
-              return "value";
-          }
-          return (java.util.function.Supplier<String>) () -> "nested";
-      }));
-      """,
+        logger.info().log("{}", org.fissore.slf4j.Util.lazy(() -> {
+            if (values.length == 0) {
+                return "value";
+            }
+            return (java.util.function.Supplier<String>) () -> "nested";
+        }));
+        """,
       """
-      java.util.function.Supplier<java.util.function.Supplier<String>> nested = () -> () -> "value";
-      logger.info().log("{}", org.fissore.slf4j.Util.lazy(nested::get));
-      """,
+        java.util.function.Supplier<java.util.function.Supplier<String>> nested = () -> () -> "value";
+        logger.info().log("{}", org.fissore.slf4j.Util.lazy(nested::get));
+        """,
       "java.util.function.Supplier<?> supplier = org.fissore.slf4j.Util.lazy(() -> 1);",
       "java.util.function.Supplier<org.fissore.slf4j.LoggerAtLevel> supplier = logger::info;",
       "Object value = (java.util.function.Supplier<String>) () -> \"value\"; logger.info().log(\"{}\", value);",
       "java.util.function.Supplier<?> nested = () -> (java.util.function.Supplier<String>) () -> \"value\"; logger.info().log(\"{}\", nested);",
       """
-      class DeferredNumber extends Number implements java.util.function.Supplier<String> {
-          public int intValue() { return 0; }
-          public long longValue() { return 0; }
-          public float floatValue() { return 0; }
-          public double doubleValue() { return 0; }
-          public String get() { return "value"; }
-      }
-      Number value = new DeferredNumber();
-      logger.info().log("{}", value);
-      """,
+        class DeferredNumber extends Number implements java.util.function.Supplier<String> {
+            public int intValue() { return 0; }
+            public long longValue() { return 0; }
+            public float floatValue() { return 0; }
+            public double doubleValue() { return 0; }
+            public String get() { return "value"; }
+        }
+        Number value = new DeferredNumber();
+        logger.info().log("{}", value);
+        """,
       "logger.info().log(\"{} {}\", values[0], 1);",
       "builder.log(\"{}\", 1);",
       "logger.info().log(\"{}\", null);"
@@ -1174,9 +1174,9 @@ class Slf4jFluentToSlf4jTest implements RewriteTest {
                 .doesNotContain("log4j-slf4j-impl")
                 .doesNotContain("2.17.1")
                 .containsPattern("(?s)<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>(2\\.\\d+\\.\\d+)</version>" +
-                                 ".*<artifactId>log4j-core</artifactId>\\s*<version>\\1</version>" +
-                                 "|<artifactId>log4j-core</artifactId>\\s*<version>(2\\.\\d+\\.\\d+)</version>" +
-                                 ".*<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>\\2</version>")
+                  ".*<artifactId>log4j-core</artifactId>\\s*<version>\\1</version>" +
+                  "|<artifactId>log4j-core</artifactId>\\s*<version>(2\\.\\d+\\.\\d+)</version>" +
+                  ".*<artifactId>log4j-slf4j2-impl</artifactId>\\s*<version>\\2</version>")
                 .actual())
             ),
             fluentUsage()

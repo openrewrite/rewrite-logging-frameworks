@@ -65,8 +65,8 @@ public class JulParameterizedArguments extends Recipe {
 
         private static @Nullable String getMethodIdentifier(Expression levelArgument) {
             String levelSimpleName = levelArgument instanceof J.FieldAccess ?
-                    (((J.FieldAccess) levelArgument).getName().getSimpleName()) :
-                    (((J.Identifier) levelArgument).getSimpleName());
+              (((J.FieldAccess) levelArgument).getName().getSimpleName()) :
+              (((J.Identifier) levelArgument).getSimpleName());
             switch (levelSimpleName) {
                 case "ALL":
                 case "FINEST":
@@ -95,12 +95,12 @@ public class JulParameterizedArguments extends Recipe {
                 Expression stringFormatArgument = originalArguments.get(2);
 
                 if (stringFormatArgument.getType() instanceof JavaType.Array &&
-                        !(stringFormatArgument instanceof J.NewArray)) {
+                  !(stringFormatArgument instanceof J.NewArray)) {
                     return method;
                 }
 
                 if (!(levelArgument instanceof J.FieldAccess || levelArgument instanceof J.Identifier) ||
-                        !isStringLiteral(messageArgument)) {
+                  !isStringLiteral(messageArgument)) {
                     return method;
                 }
                 String newName = getMethodIdentifier(levelArgument);
@@ -126,9 +126,9 @@ public class JulParameterizedArguments extends Recipe {
                 Expression updatedStringFormatArgument = stringFormatArgument;
                 if (newArray != null) {
                     updatedStringFormatArgument = newArray
-                            .withInitializer(loggedIndices.stream().map(arrayContent::get).collect(toList()))
-                            // Also unpack `new String[]{ ... }`, as `ArgumentArrayToVarargs` requires `Object[]`
-                            .withType(((JavaType.Array) requireNonNull(newArray.getType())).withElemType(JavaType.ShallowClass.build("java.lang.Object")));
+                      .withInitializer(loggedIndices.stream().map(arrayContent::get).collect(toList()))
+                      // Also unpack `new String[]{ ... }`, as `ArgumentArrayToVarargs` requires `Object[]`
+                      .withType(((JavaType.Array) requireNonNull(newArray.getType())).withElemType(JavaType.ShallowClass.build("java.lang.Object")));
                 }
 
                 String slf4jFormatString = JavaStringEscapes.escapeJavaStringContent(toSlf4jPlaceholders(originalFormatString, argumentCount));

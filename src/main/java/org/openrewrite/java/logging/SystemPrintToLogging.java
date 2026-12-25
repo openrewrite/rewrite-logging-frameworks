@@ -29,37 +29,37 @@ import java.util.List;
 @Value
 public class SystemPrintToLogging extends Recipe {
     @Option(displayName = "Add logger",
-            description = "Add a logger field to the class if it isn't already present.",
-            required = false)
+      description = "Add a logger field to the class if it isn't already present.",
+      required = false)
     @Nullable
     Boolean addLogger;
 
     @Option(displayName = "Logger name",
-            description = "The name of the logger to use when generating a field.",
-            required = false,
-            example = "log")
+      description = "The name of the logger to use when generating a field.",
+      required = false,
+      example = "log")
     @Nullable
     String loggerName;
 
     @Option(displayName = "Logging framework",
-            description = "The logging framework to use.",
-            valid = {"SLF4J", "Log4J1", "Log4J2", "JUL", "COMMONS"},
-            required = false)
+      description = "The logging framework to use.",
+      valid = {"SLF4J", "Log4J1", "Log4J2", "JUL", "COMMONS"},
+      required = false)
     @Nullable
     String loggingFramework;
 
     @Option(displayName = "Level",
-            description = "The logging level to turn `System.out` print statements into.",
-            valid = {"trace", "debug", "info"},
-            required = false)
+      description = "The logging level to turn `System.out` print statements into.",
+      valid = {"trace", "debug", "info"},
+      required = false)
     @Nullable
     String level;
 
     @Getter(lazy = true)
     List<Recipe> recipeList = Arrays.asList(
-            new SystemErrToLogging(addLogger, loggerName, loggingFramework),
-            new SystemOutToLogging(addLogger, loggerName, loggingFramework, level),
-            new PrintStackTraceToLogError(addLogger, loggerName, loggingFramework)
+      new SystemErrToLogging(addLogger, loggerName, loggingFramework),
+      new SystemOutToLogging(addLogger, loggerName, loggingFramework, level),
+      new PrintStackTraceToLogError(addLogger, loggerName, loggingFramework)
     );
 
     String displayName = "Use logger instead of system print statements";

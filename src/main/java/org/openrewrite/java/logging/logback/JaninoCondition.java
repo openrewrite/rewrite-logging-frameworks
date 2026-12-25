@@ -179,7 +179,7 @@ final class JaninoCondition {
                 skipWhitespace();
                 if (!consume(operator)) {
                     return operands.size() == 1 ? first :
-                            new JaninoCondition(type, null, null, unmodifiableList(operands));
+                      new JaninoCondition(type, null, null, unmodifiableList(operands));
                 }
                 JaninoCondition next = type == Type.OR ? parseBinary(Type.AND) : parseUnary();
                 if (next == null) {
@@ -198,7 +198,7 @@ final class JaninoCondition {
                 position++;
                 JaninoCondition operand = parseUnary();
                 return operand == null ? null :
-                        new JaninoCondition(Type.NOT, null, null, singletonList(operand));
+                  new JaninoCondition(Type.NOT, null, null, singletonList(operand));
             }
             return parsePrimary();
         }
@@ -219,7 +219,7 @@ final class JaninoCondition {
                 String key = parsePropertyLookup();
                 skipWhitespace();
                 return key == null || !consume(")") ? null :
-                        new JaninoCondition(Type.PROPERTY_EQUALS, key, literal, Collections.<JaninoCondition>emptyList());
+                  new JaninoCondition(Type.PROPERTY_EQUALS, key, literal, Collections.<JaninoCondition>emptyList());
             }
             int start = position;
             String identifier = parseIdentifier();
@@ -234,8 +234,8 @@ final class JaninoCondition {
                 String key = parseStringLiteral();
                 skipWhitespace();
                 return key == null || !consume(")") ? null :
-                        new JaninoCondition("isNull".equals(identifier) ? Type.IS_NULL : Type.IS_DEFINED, key, null,
-                                Collections.<JaninoCondition>emptyList());
+                  new JaninoCondition("isNull".equals(identifier) ? Type.IS_NULL : Type.IS_DEFINED, key, null,
+                    Collections.<JaninoCondition>emptyList());
             }
             // property("k").equals("v") or property("k").contains("v")
             position = start;
@@ -246,7 +246,7 @@ final class JaninoCondition {
             }
             String method = parseIdentifier();
             Type type = "equals".equals(method) ? Type.PROPERTY_EQUALS :
-                    "contains".equals(method) ? Type.PROPERTY_CONTAINS : null;
+              "contains".equals(method) ? Type.PROPERTY_CONTAINS : null;
             skipWhitespace();
             if (type == null || !consume("(")) {
                 return null;
@@ -254,7 +254,7 @@ final class JaninoCondition {
             String value = parseStringLiteral();
             skipWhitespace();
             return value == null || !consume(")") ? null :
-                    new JaninoCondition(type, key, value, Collections.<JaninoCondition>emptyList());
+              new JaninoCondition(type, key, value, Collections.<JaninoCondition>emptyList());
         }
 
         private @Nullable String parsePropertyLookup() {

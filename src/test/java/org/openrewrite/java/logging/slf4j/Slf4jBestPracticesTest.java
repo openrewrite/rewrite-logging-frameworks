@@ -31,9 +31,9 @@ class Slf4jBestPracticesTest implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(Environment.builder()
-            .scanRuntimeClasspath("org.openrewrite.java.logging.slf4j")
-            .build()
-            .activateRecipes("org.openrewrite.java.logging.slf4j.Slf4jBestPractices"))
+          .scanRuntimeClasspath("org.openrewrite.java.logging.slf4j")
+          .build()
+          .activateRecipes("org.openrewrite.java.logging.slf4j.Slf4jBestPractices"))
           .parser(JavaParser.fromJavaVersion()
             .classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2"));
     }

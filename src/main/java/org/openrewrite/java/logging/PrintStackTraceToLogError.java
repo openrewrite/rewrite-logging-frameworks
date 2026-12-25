@@ -30,22 +30,22 @@ import org.openrewrite.java.tree.TypeUtils;
 @Value
 public class PrintStackTraceToLogError extends Recipe {
     @Option(displayName = "Add logger",
-            description = "Add a logger field to the class if it isn't already present.",
-            required = false)
+      description = "Add a logger field to the class if it isn't already present.",
+      required = false)
     @Nullable
     Boolean addLogger;
 
     @Option(displayName = "Logger name",
-            description = "The name of the logger to use when generating a field.",
-            required = false,
-            example = "log")
+      description = "The name of the logger to use when generating a field.",
+      required = false,
+      example = "log")
     @Nullable
     String loggerName;
 
     @Option(displayName = "Logging framework",
-            description = "The logging framework to use.",
-            valid = {"SLF4J", "Log4J1", "Log4J2", "JUL", "COMMONS", "SYSTEM"},
-            required = false)
+      description = "The logging framework to use.",
+      valid = {"SLF4J", "Log4J1", "Log4J2", "JUL", "COMMONS", "SYSTEM"},
+      required = false)
     @Nullable
     String loggingFramework;
 
@@ -71,7 +71,7 @@ public class PrintStackTraceToLogError extends Recipe {
                         }
                         J.FieldAccess fa = (J.FieldAccess) arg;
                         if (!TypeUtils.isOfClassType(fa.getTarget().getType(), "java.lang.System") ||
-                            (!"err".equals(fa.getSimpleName()) && !"out".equals(fa.getSimpleName()))) {
+                          (!"err".equals(fa.getSimpleName()) && !"out".equals(fa.getSimpleName()))) {
                             return m;
                         }
                     }
@@ -92,10 +92,10 @@ public class PrintStackTraceToLogError extends Recipe {
                 maybeAddImport("java.lang.System.Logger.Level");
 
                 return framework.getErrorTemplate("\"Exception\"", ctx).apply(
-                        new Cursor(getCursor().getParent(), m),
-                        m.getCoordinates().replace(),
-                        logField,
-                        m.getSelect());
+                  new Cursor(getCursor().getParent(), m),
+                  m.getCoordinates().replace(),
+                  logField,
+                  m.getSelect());
             }
         };
         return Preconditions.check(new UsesMethod<>(printStackTrace), Repeat.repeatUntilStable(visitor));

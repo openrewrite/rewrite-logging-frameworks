@@ -21,8 +21,8 @@ import org.apache.logging.log4j.Logger;
 import org.openrewrite.java.template.RecipeDescriptor;
 
 @RecipeDescriptor(
-        name = "Log exceptions as parameters rather than as string concatenations",
-        description = "By using the exception as another parameter you get the whole stack trace."
+  name = "Log exceptions as parameters rather than as string concatenations",
+  description = "By using the exception as another parameter you get the whole stack trace."
 )
 public class LoggingExceptionConcatenation {
 

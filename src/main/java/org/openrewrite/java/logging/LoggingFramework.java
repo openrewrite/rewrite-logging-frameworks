@@ -67,12 +67,12 @@ public enum LoggingFramework {
     J.@Nullable Identifier loggerAt(Cursor cursor) {
         Scope scope = Scope.at(cursor);
         return scope.visible()
-                .filter(binding -> binding.getNamespace() == Scope.Namespace.VARIABLE &&
-                                   TypeUtils.isAssignableTo(loggerType, binding.getType()) &&
-                                   scope.canReference(binding))
-                .map(binding -> loggerReference(binding.getName(), binding.getType()))
-                .findFirst()
-                .orElseGet(() -> companionObjectLoggerAt(cursor));
+          .filter(binding -> binding.getNamespace() == Scope.Namespace.VARIABLE &&
+            TypeUtils.isAssignableTo(loggerType, binding.getType()) &&
+            scope.canReference(binding))
+          .map(binding -> loggerReference(binding.getName(), binding.getType()))
+          .findFirst()
+          .orElseGet(() -> companionObjectLoggerAt(cursor));
     }
 
     private J.@Nullable Identifier companionObjectLoggerAt(Cursor cursor) {
@@ -90,43 +90,43 @@ public enum LoggingFramework {
     private static J.Identifier loggerReference(String name, @Nullable JavaType type) {
         JavaType.Variable variable = type instanceof JavaType.Variable ? (JavaType.Variable) type : null;
         return new J.Identifier(Tree.randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), name,
-                variable == null ? null : variable.getType(), variable);
+          variable == null ? null : variable.getType(), variable);
     }
 
     public JavaTemplate getErrorTemplate(String message, ExecutionContext ctx) {
         switch (this) {
             case SLF4J:
                 return JavaTemplate
-                        .builder("#{any(org.slf4j.Logger)}.error(" + message + ", #{any(java.lang.Throwable)})")
-                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2"))
-                        .build();
+                  .builder("#{any(org.slf4j.Logger)}.error(" + message + ", #{any(java.lang.Throwable)})")
+                  .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2"))
+                  .build();
             case Log4J1:
                 return JavaTemplate
-                        .builder("#{any(org.apache.log4j.Category)}.error(" + message + ", #{any(java.lang.Throwable)})")
-                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-1.2.+"))
-                        .build();
+                  .builder("#{any(org.apache.log4j.Category)}.error(" + message + ", #{any(java.lang.Throwable)})")
+                  .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-1.2.+"))
+                  .build();
 
             case Log4J2:
                 return JavaTemplate
-                        .builder("#{any(org.apache.logging.log4j.Logger)}.error(" + message + ", #{any(java.lang.Throwable)})")
-                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2.+"))
-                        .build();
+                  .builder("#{any(org.apache.logging.log4j.Logger)}.error(" + message + ", #{any(java.lang.Throwable)})")
+                  .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2.+"))
+                  .build();
             case COMMONS:
                 return JavaTemplate
-                        .builder("#{any(org.apache.commons.logging.Log)}.error(" + message + ", #{any(java.lang.Throwable)})")
-                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "commons-logging-1"))
-                        .build();
+                  .builder("#{any(org.apache.commons.logging.Log)}.error(" + message + ", #{any(java.lang.Throwable)})")
+                  .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "commons-logging-1"))
+                  .build();
             case SYSTEM:
                 return JavaTemplate
-                        .builder("#{any(java.lang.System.Logger)}.log(Level.ERROR, " + message + ", #{any(java.lang.Throwable)})")
-                        .imports("java.lang.System.Logger.Level")
-                        .build();
+                  .builder("#{any(java.lang.System.Logger)}.log(Level.ERROR, " + message + ", #{any(java.lang.Throwable)})")
+                  .imports("java.lang.System.Logger.Level")
+                  .build();
             case JUL:
             default:
                 return JavaTemplate
-                        .builder("#{any(java.util.logging.Logger)}.log(Level.SEVERE, " + message + ", #{any(java.lang.Throwable)})")
-                        .imports("java.util.logging.Level")
-                        .build();
+                  .builder("#{any(java.util.logging.Logger)}.log(Level.SEVERE, " + message + ", #{any(java.lang.Throwable)})")
+                  .imports("java.util.logging.Level")
+                  .build();
         }
     }
 }

@@ -37,9 +37,9 @@ public class ChangeLombokLogAnnotation extends Recipe {
     final String description = "Replace Lombok annotations such as `@CommonsLog` and `@Log4j` with the target logging framework annotation, or `@Sl4fj` if not provided.";
 
     @Option(displayName = "Logging framework",
-            description = "The logging framework to use.",
-            valid = {"SLF4J", "Log4J1", "Log4J2", "JUL", "COMMONS"},
-            required = false)
+      description = "The logging framework to use.",
+      valid = {"SLF4J", "Log4J1", "Log4J2", "JUL", "COMMONS"},
+      required = false)
     @Nullable
     private String loggingFramework;
 
@@ -47,18 +47,18 @@ public class ChangeLombokLogAnnotation extends Recipe {
     public List<Recipe> getRecipeList() {
         String targetLogAnnotationType = getTargetAnnotationType(loggingFramework);
         return Stream.of(
-                        "lombok.extern.java.Log",
-                        "lombok.extern.apachecommons.CommonsLog",
-                        "lombok.extern.flogger.Flogger",
-                        "lombok.extern.jbosslog.JBossLog",
-                        "lombok.extern.log4j.Log4j",
-                        "lombok.extern.log4j.Log4j2",
-                        "lombok.extern.slf4j.Slf4j",
-                        "lombok.extern.slf4j.XSlf4j",
-                        "lombok.CustomLog")
-                .filter(annotationType -> !annotationType.equals(targetLogAnnotationType))
-                .map(annotationType -> new ChangeType(annotationType, targetLogAnnotationType, true))
-                .collect(toList());
+          "lombok.extern.java.Log",
+          "lombok.extern.apachecommons.CommonsLog",
+          "lombok.extern.flogger.Flogger",
+          "lombok.extern.jbosslog.JBossLog",
+          "lombok.extern.log4j.Log4j",
+          "lombok.extern.log4j.Log4j2",
+          "lombok.extern.slf4j.Slf4j",
+          "lombok.extern.slf4j.XSlf4j",
+          "lombok.CustomLog")
+          .filter(annotationType -> !annotationType.equals(targetLogAnnotationType))
+          .map(annotationType -> new ChangeType(annotationType, targetLogAnnotationType, true))
+          .collect(toList());
     }
 
     private static String getTargetAnnotationType(@Nullable String loggingFramework) {
