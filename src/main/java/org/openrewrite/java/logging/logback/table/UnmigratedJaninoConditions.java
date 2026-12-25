@@ -26,20 +26,20 @@ public class UnmigratedJaninoConditions extends DataTable<UnmigratedJaninoCondit
 
     public UnmigratedJaninoConditions(Recipe recipe) {
         super(recipe,
-                "Unmigrated Janino conditions",
-                "Janino conditions that have no equivalent among the conditions shipped with logback-core, " +
-                "and so have to be migrated by hand to a custom `PropertyCondition`.");
+          "Unmigrated Janino conditions",
+          "Janino conditions that have no equivalent among the conditions shipped with logback-core, " +
+            "and so have to be migrated by hand to a custom `PropertyCondition`.");
     }
 
     @Value
     public static class Row {
 
         @Column(displayName = "Source path",
-                description = "The path of the logback configuration file containing the condition.")
+          description = "The path of the logback configuration file containing the condition.")
         String sourcePath;
 
         @Column(displayName = "Condition",
-                description = "The value of the `condition` attribute that was left unchanged.")
+          description = "The value of the `condition` attribute that was left unchanged.")
         String condition;
     }
 }

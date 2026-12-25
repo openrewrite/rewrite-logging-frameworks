@@ -50,9 +50,9 @@ public class ConvertJulExiting extends Recipe {
                 J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
                 if (METHOD_MATCHER.matches(m) && m.getMethodType() != null) {
                     List<JRightPadded<Expression>> originalArgs = m.getPadding()
-                            .getArguments()
-                            .getPadding()
-                            .getElements();
+                      .getArguments()
+                      .getPadding()
+                      .getElements();
                     List<JavaType> originalTypes = m.getMethodType().getParameterTypes();
                     int originalArgCount = originalArgs.size();
                     if (3 < originalArgCount) {
@@ -65,12 +65,12 @@ public class ConvertJulExiting extends Recipe {
                         modifiedTypes.add(originalTypes.get(2));
                     }
                     JavaType.Method mt = m.getMethodType()
-                            .withParameterTypes(modifiedTypes)
-                            .withDeclaringType(m.getMethodType().getDeclaringType()
-                                    .withFullyQualifiedName("org.apache.logging.log4j.Logger"));
+                      .withParameterTypes(modifiedTypes)
+                      .withDeclaringType(m.getMethodType().getDeclaringType()
+                        .withFullyQualifiedName("org.apache.logging.log4j.Logger"));
                     return m.withMethodType(mt)
-                            .withName(m.getName().withSimpleName("traceExit"))
-                            .withArguments(modifiedArgs);
+                      .withName(m.getName().withSimpleName("traceExit"))
+                      .withArguments(modifiedArgs);
                 }
                 return m;
             }

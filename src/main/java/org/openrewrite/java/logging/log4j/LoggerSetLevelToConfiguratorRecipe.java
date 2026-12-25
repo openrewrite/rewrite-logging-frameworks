@@ -50,22 +50,22 @@ public class LoggerSetLevelToConfiguratorRecipe extends Recipe {
                 JavaTemplate.Matcher matcher;
                 if (before == null) {
                     before = JavaTemplate.builder("#{logger:any(org.apache.log4j.Logger)}.setLevel(#{level:any(org.apache.log4j.Level)});")
-                            .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-1"))
-                            .build();
+                      .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-1"))
+                      .build();
                 }
                 if ((matcher = before.matcher(getCursor())).find()) {
                     maybeRemoveImport("org.apache.log4j.Logger");
                     maybeRemoveImport("org.apache.log4j.Level");
                     if (after == null) {
                         after = JavaTemplate.builder("org.apache.logging.log4j.core.config.Configurator.setLevel(#{logger:any(org.apache.logging.log4j.Logger)}, #{level:any(org.apache.logging.log4j.Level)});")
-                                .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2", "log4j-core-2"))
-                                .build();
+                          .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2", "log4j-core-2"))
+                          .build();
                     }
                     return embed(
-                            after.apply(getCursor(), elem.getCoordinates().replace(), matcher.parameter(0), matcher.parameter(1)),
-                            getCursor(),
-                            ctx,
-                            SHORTEN_NAMES
+                      after.apply(getCursor(), elem.getCoordinates().replace(), matcher.parameter(0), matcher.parameter(1)),
+                      getCursor(),
+                      ctx,
+                      SHORTEN_NAMES
                     );
                 }
                 return super.visitMethodInvocation(elem, ctx);
@@ -73,12 +73,12 @@ public class LoggerSetLevelToConfiguratorRecipe extends Recipe {
 
         };
         return Preconditions.check(
-                Preconditions.and(
-                        new UsesType<>("org.apache.log4j.Level", true),
-                        new UsesType<>("org.apache.log4j.Logger", true),
-                        new UsesMethod<>("org.apache.log4j.Category setLevel(..)", true)
-                ),
-                javaVisitor
+          Preconditions.and(
+            new UsesType<>("org.apache.log4j.Level", true),
+            new UsesType<>("org.apache.log4j.Logger", true),
+            new UsesMethod<>("org.apache.log4j.Category setLevel(..)", true)
+          ),
+          javaVisitor
         );
     }
 }

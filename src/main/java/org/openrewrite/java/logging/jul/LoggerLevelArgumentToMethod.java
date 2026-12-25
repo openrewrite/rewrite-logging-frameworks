@@ -24,13 +24,13 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 @RecipeDescriptor(
-        name = "Replace JUL Level arguments with the corresponding method calls",
-        description = "Replace calls to `Logger.log(Level, String)` with the corresponding method calls."
+  name = "Replace JUL Level arguments with the corresponding method calls",
+  description = "Replace calls to `Logger.log(Level, String)` with the corresponding method calls."
 )
 public class LoggerLevelArgumentToMethod {
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.FINEST, String)` with `Logger.finest(String)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.FINEST, String)` with `Logger.finest(String)`."
+      name = "Replace JUL `Logger.log(Level.FINEST, String)` with `Logger.finest(String)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.FINEST, String)` with `Logger.finest(String)`."
     )
     public static class LogLevelFinestToMethod {
         @BeforeTemplate
@@ -45,8 +45,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.FINEST, Supplier<String>)` with `Logger.finest(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.FINEST, Supplier<String>)` with `Logger.finest(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.FINEST, Supplier<String>)` with `Logger.finest(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.FINEST, Supplier<String>)` with `Logger.finest(Supplier<String>)`."
     )
     public static class LogLevelFinestSupplierToMethod {
         @BeforeTemplate
@@ -61,8 +61,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.FINER, String)` with `Logger.finer(String)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.FINER, String)` with `Logger.finer(String)`."
+      name = "Replace JUL `Logger.log(Level.FINER, String)` with `Logger.finer(String)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.FINER, String)` with `Logger.finer(String)`."
     )
     public static class LogLevelFinerToMethod {
         @BeforeTemplate
@@ -78,8 +78,8 @@ public class LoggerLevelArgumentToMethod {
 
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.FINER, Supplier<String>)` with `Logger.finer(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.FINER, Supplier<String>)` with `Logger.finer(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.FINER, Supplier<String>)` with `Logger.finer(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.FINER, Supplier<String>)` with `Logger.finer(Supplier<String>)`."
     )
     public static class LogLevelFinerSupplierToMethod {
         @BeforeTemplate
@@ -94,8 +94,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.FINE, String)` with `Logger.fine(String)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.FINE, String)` with `Logger.fine(String)`."
+      name = "Replace JUL `Logger.log(Level.FINE, String)` with `Logger.fine(String)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.FINE, String)` with `Logger.fine(String)`."
     )
     public static class LogLevelFineToMethod {
         @BeforeTemplate
@@ -110,8 +110,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.FINE, Supplier<String>)` with `Logger.fine(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.FINE, Supplier<String>)` with `Logger.fine(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.FINE, Supplier<String>)` with `Logger.fine(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.FINE, Supplier<String>)` with `Logger.fine(Supplier<String>)`."
     )
     public static class LogLevelFineSupplierToMethod {
         @BeforeTemplate
@@ -126,8 +126,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.INFO, String)` with `Logger.info(String)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.INFO, String)` with `Logger.info(String)`."
+      name = "Replace JUL `Logger.log(Level.INFO, String)` with `Logger.info(String)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.INFO, String)` with `Logger.info(String)`."
     )
     public static class LogLevelInfoToMethod {
         @BeforeTemplate
@@ -142,8 +142,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.INFO, Supplier<String>)` with `Logger.info(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.INFO, Supplier<String>)` with `Logger.info(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.INFO, Supplier<String>)` with `Logger.info(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.INFO, Supplier<String>)` with `Logger.info(Supplier<String>)`."
     )
     public static class LogLevelInfoSupplierToMethod {
         @BeforeTemplate
@@ -158,8 +158,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.WARNING, String)` with `Logger.warning(String)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.WARNING, String)` with `Logger.warning(String)`."
+      name = "Replace JUL `Logger.log(Level.WARNING, String)` with `Logger.warning(String)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.WARNING, String)` with `Logger.warning(String)`."
     )
     public static class LogLevelWarningToMethod {
         @BeforeTemplate
@@ -174,8 +174,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.WARNING, Supplier<String>)` with `Logger.warning(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.WARNING, Supplier<String>)` with `Logger.warning(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.WARNING, Supplier<String>)` with `Logger.warning(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.WARNING, Supplier<String>)` with `Logger.warning(Supplier<String>)`."
     )
     public static class LogLevelWarningSupplierToMethod {
         @BeforeTemplate
@@ -190,8 +190,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.SEVERE, String)` with `Logger.severe(String)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.SEVERE, String)` with `Logger.severe(String)`."
+      name = "Replace JUL `Logger.log(Level.SEVERE, String)` with `Logger.severe(String)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.SEVERE, String)` with `Logger.severe(String)`."
     )
     public static class LogLevelSevereToMethod {
         @BeforeTemplate
@@ -206,8 +206,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.SEVERE, Supplier<String>)` with `Logger.severe(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.SEVERE, Supplier<String>)` with `Logger.severe(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.SEVERE, Supplier<String>)` with `Logger.severe(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.SEVERE, Supplier<String>)` with `Logger.severe(Supplier<String>)`."
     )
     public static class LogLevelSevereSupplierToMethod {
         @BeforeTemplate
@@ -222,8 +222,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.CONFIG, String)` with `Logger.config(String)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.CONFIG, String)` with `Logger.config(String)`."
+      name = "Replace JUL `Logger.log(Level.CONFIG, String)` with `Logger.config(String)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.CONFIG, String)` with `Logger.config(String)`."
     )
     public static class LogLevelConfigToMethod {
         @BeforeTemplate
@@ -238,8 +238,8 @@ public class LoggerLevelArgumentToMethod {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.CONFIG, Supplier<String>)` with `Logger.config(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.CONFIG, Supplier<String>)` with `Logger.config(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.CONFIG, Supplier<String>)` with `Logger.config(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.CONFIG, Supplier<String>)` with `Logger.config(Supplier<String>)`."
     )
     public static class LogLevelConfigSupplierToMethod {
         @BeforeTemplate

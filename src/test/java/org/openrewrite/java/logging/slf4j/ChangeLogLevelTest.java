@@ -40,29 +40,29 @@ class ChangeLogLevelTest implements RewriteTest {
           //language=java
           java(
             """
-            import org.slf4j.Logger;
-            import org.slf4j.LoggerFactory;
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
 
-            class Test {
-                private static final Logger log = LoggerFactory.getLogger(Test.class);
+              class Test {
+                  private static final Logger log = LoggerFactory.getLogger(Test.class);
 
-                void test() {
-                    log.info("LaunchDarkly Hello");
-                }
-            }
-            """,
+                  void test() {
+                      log.info("LaunchDarkly Hello");
+                  }
+              }
+              """,
             """
-            import org.slf4j.Logger;
-            import org.slf4j.LoggerFactory;
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
 
-            class Test {
-                private static final Logger log = LoggerFactory.getLogger(Test.class);
+              class Test {
+                  private static final Logger log = LoggerFactory.getLogger(Test.class);
 
-                void test() {
-                    log.debug("LaunchDarkly Hello");
-                }
-            }
-            """
+                  void test() {
+                      log.debug("LaunchDarkly Hello");
+                  }
+              }
+              """
           )
         );
     }
@@ -73,29 +73,29 @@ class ChangeLogLevelTest implements RewriteTest {
           //language=java
           java(
             """
-            import org.slf4j.Logger;
-            import org.slf4j.LoggerFactory;
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
 
-            class Test {
-                private static final Logger log = LoggerFactory.getLogger(Test.class);
+              class Test {
+                  private static final Logger log = LoggerFactory.getLogger(Test.class);
 
-                void test() {
-                    log.info("LaunchDarkly " + 1 + "Hello");
-                }
-            }
-            """,
+                  void test() {
+                      log.info("LaunchDarkly " + 1 + "Hello");
+                  }
+              }
+              """,
             """
-            import org.slf4j.Logger;
-            import org.slf4j.LoggerFactory;
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
 
-            class Test {
-                private static final Logger log = LoggerFactory.getLogger(Test.class);
+              class Test {
+                  private static final Logger log = LoggerFactory.getLogger(Test.class);
 
-                void test() {
-                    log.debug("LaunchDarkly " + 1 + "Hello");
-                }
-            }
-            """
+                  void test() {
+                      log.debug("LaunchDarkly " + 1 + "Hello");
+                  }
+              }
+              """
           )
         );
     }
@@ -107,25 +107,25 @@ class ChangeLogLevelTest implements RewriteTest {
           //language=java
           java(
             """
-            import org.slf4j.Logger;
+              import org.slf4j.Logger;
 
-            class Test {
-                void test(Logger log, String message, Object value) {
-                    log.info(message);
-                    log.info(String.valueOf(value));
-                }
-            }
-            """,
+              class Test {
+                  void test(Logger log, String message, Object value) {
+                      log.info(message);
+                      log.info(String.valueOf(value));
+                  }
+              }
+              """,
             """
-            import org.slf4j.Logger;
+              import org.slf4j.Logger;
 
-            class Test {
-                void test(Logger log, String message, Object value) {
-                    log.debug(message);
-                    log.debug(String.valueOf(value));
-                }
-            }
-            """
+              class Test {
+                  void test(Logger log, String message, Object value) {
+                      log.debug(message);
+                      log.debug(String.valueOf(value));
+                  }
+              }
+              """
           )
         );
     }
@@ -136,27 +136,27 @@ class ChangeLogLevelTest implements RewriteTest {
           //language=java
           java(
             """
-            import org.slf4j.Logger;
-            import org.slf4j.Marker;
+              import org.slf4j.Logger;
+              import org.slf4j.Marker;
 
-            class Test {
-                void test(Logger log, Marker marker) {
-                    log.info(marker, "LaunchDarkly Hello");
-                    log.info(marker, "Other Hello");
-                }
-            }
-            """,
+              class Test {
+                  void test(Logger log, Marker marker) {
+                      log.info(marker, "LaunchDarkly Hello");
+                      log.info(marker, "Other Hello");
+                  }
+              }
+              """,
             """
-            import org.slf4j.Logger;
-            import org.slf4j.Marker;
+              import org.slf4j.Logger;
+              import org.slf4j.Marker;
 
-            class Test {
-                void test(Logger log, Marker marker) {
-                    log.debug(marker, "LaunchDarkly Hello");
-                    log.info(marker, "Other Hello");
-                }
-            }
-            """
+              class Test {
+                  void test(Logger log, Marker marker) {
+                      log.debug(marker, "LaunchDarkly Hello");
+                      log.info(marker, "Other Hello");
+                  }
+              }
+              """
           )
         );
     }

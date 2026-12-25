@@ -76,8 +76,8 @@ public class RemoveUnnecessaryLogLevelGuards extends Recipe {
                     List<Statement> statements = extractStatements(ifStatement.getThenPart());
                     for (Statement stmt : statements) {
                         if (!(stmt instanceof J.MethodInvocation) ||
-                                !isValidLoggingCall((J.MethodInvocation) stmt) ||
-                                !isGuardedBy((J.MethodInvocation) stmt, guard)) {
+                          !isValidLoggingCall((J.MethodInvocation) stmt) ||
+                          !isGuardedBy((J.MethodInvocation) stmt, guard)) {
                             return false;
                         }
                     }
@@ -92,8 +92,8 @@ public class RemoveUnnecessaryLogLevelGuards extends Recipe {
 
             private boolean isValidLoggingCall(J.MethodInvocation logCall) {
                 if (!LOGGER_METHODS.contains(logCall.getSimpleName()) ||
-                        logCall.getSelect() == null ||
-                        !TypeUtils.isOfClassType(logCall.getSelect().getType(), "org.slf4j.Logger")) {
+                  logCall.getSelect() == null ||
+                  !TypeUtils.isOfClassType(logCall.getSelect().getType(), "org.slf4j.Logger")) {
                     return false;
                 }
                 return logCall.getArguments().stream().allMatch(this::isArgumentSafe);
@@ -103,8 +103,8 @@ public class RemoveUnnecessaryLogLevelGuards extends Recipe {
                 String guardName = guard.getSimpleName();
                 String guardLevel = guardName.substring(2, guardName.length() - "Enabled".length());
                 if (!guardLevel.equalsIgnoreCase(logCall.getSimpleName()) ||
-                        guard.getSelect() == null ||
-                        !SemanticallyEqual.areEqual(guard.getSelect(), logCall.getSelect())) {
+                  guard.getSelect() == null ||
+                  !SemanticallyEqual.areEqual(guard.getSelect(), logCall.getSelect())) {
                     return false;
                 }
                 List<Expression> guardArguments = guard.getArguments();
@@ -112,7 +112,7 @@ public class RemoveUnnecessaryLogLevelGuards extends Recipe {
                     return true;
                 }
                 return !logCall.getArguments().isEmpty() &&
-                        SemanticallyEqual.areEqual(guardArguments.get(0), logCall.getArguments().get(0));
+                  SemanticallyEqual.areEqual(guardArguments.get(0), logCall.getArguments().get(0));
             }
 
             private boolean isArgumentSafe(Expression argument) {

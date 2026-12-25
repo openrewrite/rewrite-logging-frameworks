@@ -346,7 +346,7 @@ class ParameterizedLoggingToLambdaSuppliersTest implements RewriteTest {
                           assertThat(TypeUtils.isOfClassType(type.getDeclaringType(), "org.apache.logging.log4j.Logger")).isTrue();
                           assertThat(type.getParameterTypes()).last()
                             .matches(t -> t instanceof JavaType.Array a &&
-                                          TypeUtils.isOfClassType(a.getElemType(), "org.apache.logging.log4j.util.Supplier"));
+                              TypeUtils.isOfClassType(a.getElemType(), "org.apache.logging.log4j.util.Supplier"));
                       }
                       return super.visitMethodInvocation(method, p);
                   }

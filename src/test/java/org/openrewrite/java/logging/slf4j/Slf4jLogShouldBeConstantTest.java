@@ -327,17 +327,17 @@ class Slf4jLogShouldBeConstantTest implements RewriteTest {
             //language=java
             rewriteRun(
               java(
-                   """
-                import org.slf4j.Logger;
-                import org.slf4j.LoggerFactory;
-                class A {
-                    private static final Logger log = LoggerFactory.getLogger(A.class);
-
-                    public void foo() {
-                        log.error(toString());
-                    }
-                }
                 """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  class A {
+                      private static final Logger log = LoggerFactory.getLogger(A.class);
+
+                      public void foo() {
+                          log.error(toString());
+                      }
+                  }
+                  """
               )
             );
         }
@@ -385,18 +385,18 @@ class Slf4jLogShouldBeConstantTest implements RewriteTest {
             //language=java
             rewriteRun(
               java(
-                   """
-                import org.slf4j.Logger;
-                import org.slf4j.LoggerFactory;
-                import java.util.Arrays;
-                class A {
-                    private static final Logger log = LoggerFactory.getLogger(A.class);
-                    String[] values = new String[]{"test1", "test2"};
-                    public void foo() {
-                        log.error(Arrays.toString(values));
-                    }
-                }
                 """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+                  import java.util.Arrays;
+                  class A {
+                      private static final Logger log = LoggerFactory.getLogger(A.class);
+                      String[] values = new String[]{"test1", "test2"};
+                      public void foo() {
+                          log.error(Arrays.toString(values));
+                      }
+                  }
+                  """
               )
             );
         }

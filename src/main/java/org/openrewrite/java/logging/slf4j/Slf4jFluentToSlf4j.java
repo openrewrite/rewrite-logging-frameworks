@@ -46,13 +46,13 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
     String displayName = "Migrate Fissore SLF4J Fluent to SLF4J";
 
     String description = "Migrate `org.fissore:slf4j-fluent` to `org.slf4j:slf4j-api` 2.x, preserving lazy messages, " +
-            "lazy arguments and exception causes. SLF4J 1.x providers in the migrated modules and in the modules depending on them " +
-            "are moved to their SLF4J 2.x counterparts: `org.slf4j` artifacts to 2.x, `slf4j-log4j12` to `slf4j-reload4j`, " +
-            "`log4j-slf4j-impl` to `log4j-slf4j2-impl` and Logback to 1.3.x (Java 8) or 1.5.x (Java 11+). " +
-            "Rate limiting, marker-specific level checks, reusable marker mutations, argument arrays, arguments that may hold " +
-            "a `Supplier` at runtime, side effects around suppliers, subclasses and unsupported API usages are marked for manual migration, " +
-            "as are Spring Boot 2.x, `slf4j-jcl` and SLF4J 1.x providers whose version is not declared in the module's own build file. " +
-            "If any such usages are found, source and dependency migration is withheld for the entire recipe run.";
+      "lazy arguments and exception causes. SLF4J 1.x providers in the migrated modules and in the modules depending on them " +
+      "are moved to their SLF4J 2.x counterparts: `org.slf4j` artifacts to 2.x, `slf4j-log4j12` to `slf4j-reload4j`, " +
+      "`log4j-slf4j-impl` to `log4j-slf4j2-impl` and Logback to 1.3.x (Java 8) or 1.5.x (Java 11+). " +
+      "Rate limiting, marker-specific level checks, reusable marker mutations, argument arrays, arguments that may hold " +
+      "a `Supplier` at runtime, side effects around suppliers, subclasses and unsupported API usages are marked for manual migration, " +
+      "as are Spring Boot 2.x, `slf4j-jcl` and SLF4J 1.x providers whose version is not declared in the module's own build file. " +
+      "If any such usages are found, source and dependency migration is withheld for the entire recipe run.";
 
     @Override
     public Accumulator getInitialValue(ExecutionContext ctx) {
@@ -62,9 +62,9 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
     @Override
     public TreeVisitor<?, ExecutionContext> getScanner(Accumulator acc) {
         List<TreeVisitor<?, ExecutionContext>> dependencies = Arrays.asList(
-                acc.dependency.getScanner(acc.dependencies),
-                acc.addition.getScanner(acc.additions),
-                acc.providers.scanner());
+          acc.dependency.getScanner(acc.dependencies),
+          acc.addition.getScanner(acc.additions),
+          acc.providers.scanner());
         JavaVisitor<ExecutionContext> unsupported = unsupported(() -> acc.unsupported = true);
         return new TreeVisitor<Tree, ExecutionContext>() {
             @Override
@@ -128,7 +128,7 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
                     }
                     SourceFile sourceFile = (SourceFile) tree;
                     if (Slf4jFluentProviders.isBuildFile(sourceFile) &&
-                            sourceFile.getMarkers().findFirst(JavaProject.class).map(affected::contains).orElse(false)) {
+                      sourceFile.getMarkers().findFirst(JavaProject.class).map(affected::contains).orElse(false)) {
                         tree = providers.visit(sourceFile, ctx);
                     }
                 }
@@ -153,9 +153,9 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
                 }
                 String owner = type.getDeclaringType().getFullyQualifiedName();
                 boolean supported = FACTORY.equals(owner) && "getLogger".equals(method.getSimpleName()) ||
-                        LOGGER.equals(owner) && isLevel(method.getSimpleName()) && method.getArguments().get(0) instanceof J.Empty ||
-                        BUILDER.equals(owner) && ("withCause".equals(method.getSimpleName()) || LOG.matches(method)) ||
-                        BUILDER.equals(owner) && "withMarker".equals(method.getSimpleName()) && freshBuilder(method.getSelect(), false);
+                  LOGGER.equals(owner) && isLevel(method.getSimpleName()) && method.getArguments().get(0) instanceof J.Empty ||
+                  BUILDER.equals(owner) && ("withCause".equals(method.getSimpleName()) || LOG.matches(method)) ||
+                  BUILDER.equals(owner) && "withMarker".equals(method.getSimpleName()) && freshBuilder(method.getSelect(), false);
                 if (LOG.matches(method)) {
                     List<Expression> args = method.getArguments();
                     if (args.size() == 2 && (args.get(1).getType() instanceof JavaType.Array || isNull(args.get(1)))) {
@@ -179,14 +179,14 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
                 if (LAZY.matches(method)) {
                     Object parent = getCursor().getParentTreeCursor().getValue();
                     supported = parent instanceof J.MethodInvocation && LOG.matches((J.MethodInvocation) parent) &&
-                            ((J.MethodInvocation) parent).getArguments().indexOf(method) > 0;
+                      ((J.MethodInvocation) parent).getArguments().indexOf(method) > 0;
                 }
                 return supported ? m : mark(m);
             }
 
             private boolean isUnsupportedUtilReference(TypedTree tree) {
                 if (!TypeUtils.isOfClassType(tree.getType(), "org.fissore.slf4j.Util") ||
-                        getCursor().firstEnclosing(J.Import.class) != null) {
+                  getCursor().firstEnclosing(J.Import.class) != null) {
                     return false;
                 }
                 Object parent = getCursor().getParentTreeCursor().getValue();
@@ -194,7 +194,7 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
                     return false;
                 }
                 return !(parent instanceof J.MethodInvocation && LAZY.matches((J.MethodInvocation) parent) &&
-                        tree == ((J.MethodInvocation) parent).getSelect());
+                  tree == ((J.MethodInvocation) parent).getSelect());
             }
 
             @Override
@@ -213,10 +213,10 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
             public J visitNewClass(J.NewClass newClass, ExecutionContext ctx) {
                 J.NewClass n = (J.NewClass) super.visitNewClass(newClass, ctx);
                 JavaType.FullyQualified type = TypeUtils.asFullyQualified(newClass.getClazz() == null ?
-                        newClass.getType() : newClass.getClazz().getType());
+                  newClass.getType() : newClass.getClazz().getType());
                 if (type != null && (type.getFullyQualifiedName().startsWith("org.fissore.slf4j.") ||
-                        TypeUtils.isAssignableTo(LOGGER, type) || TypeUtils.isAssignableTo(BUILDER, type)) &&
-                        (!LOGGER.equals(type.getFullyQualifiedName()) || newClass.getBody() != null)) {
+                  TypeUtils.isAssignableTo(LOGGER, type) || TypeUtils.isAssignableTo(BUILDER, type)) &&
+                  (!LOGGER.equals(type.getFullyQualifiedName()) || newClass.getBody() != null)) {
                     return mark(n);
                 }
                 return n;
@@ -226,8 +226,8 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
             public J visitClassDeclaration(J.ClassDeclaration classDecl, ExecutionContext ctx) {
                 J.ClassDeclaration c = (J.ClassDeclaration) super.visitClassDeclaration(classDecl, ctx);
                 if (classDecl.getExtends() != null &&
-                        (TypeUtils.isAssignableTo(LOGGER, classDecl.getExtends().getType()) ||
-                         TypeUtils.isAssignableTo(BUILDER, classDecl.getExtends().getType()))) {
+                  (TypeUtils.isAssignableTo(LOGGER, classDecl.getExtends().getType()) ||
+                    TypeUtils.isAssignableTo(BUILDER, classDecl.getExtends().getType()))) {
                     return mark(c);
                 }
                 return c;
@@ -238,7 +238,7 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
                 J.MemberReference m = (J.MemberReference) super.visitMemberReference(memberRef, ctx);
                 JavaType.Method type = memberRef.getMethodType();
                 if (type != null && type.getDeclaringType().getFullyQualifiedName().startsWith("org.fissore.slf4j.") &&
-                        !(FACTORY.equals(type.getDeclaringType().getFullyQualifiedName()) && "getLogger".equals(type.getName()))) {
+                  !(FACTORY.equals(type.getDeclaringType().getFullyQualifiedName()) && "getLogger".equals(type.getName()))) {
                     return mark(m);
                 }
                 return m;
@@ -249,8 +249,8 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
                 NameTree n = super.visitTypeName(name, ctx);
                 JavaType.FullyQualified type = TypeUtils.asFullyQualified(name.getType());
                 if (type != null && type.getFullyQualifiedName().startsWith("org.fissore.slf4j.") &&
-                        !LOGGER.equals(type.getFullyQualifiedName()) && !FACTORY.equals(type.getFullyQualifiedName()) &&
-                        !BUILDER.equals(type.getFullyQualifiedName()) && !"org.fissore.slf4j.Util".equals(type.getFullyQualifiedName())) {
+                  !LOGGER.equals(type.getFullyQualifiedName()) && !FACTORY.equals(type.getFullyQualifiedName()) &&
+                  !BUILDER.equals(type.getFullyQualifiedName()) && !"org.fissore.slf4j.Util".equals(type.getFullyQualifiedName())) {
                     return mark(n);
                 }
                 return n;
@@ -271,7 +271,7 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
             J.MemberReference reference = (J.MemberReference) supplier;
             JavaType.Method method = reference.getMethodType();
             return method == null || "new".equals(reference.getReference().getSimpleName()) ||
-                    mayHoldSupplier(method.getReturnType());
+              mayHoldSupplier(method.getReturnType());
         }
         if (!(supplier instanceof J.Lambda)) {
             return true;
@@ -313,8 +313,8 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
         }
         JavaType.FullyQualified declared = TypeUtils.asFullyQualified(type);
         return declared == null || declared instanceof JavaType.Unknown ||
-                TypeUtils.isAssignableTo("java.util.function.Supplier", declared) ||
-                !declared.hasFlags(Flag.Final) && declared.getKind() != JavaType.FullyQualified.Kind.Enum;
+          TypeUtils.isAssignableTo("java.util.function.Supplier", declared) ||
+          !declared.hasFlags(Flag.Final) && declared.getKind() != JavaType.FullyQualified.Kind.Enum;
     }
 
     private static boolean hasEagerEffects(Expression expression) {
@@ -371,7 +371,7 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
         }
         J.MethodInvocation m = (J.MethodInvocation) expression;
         return LEVEL.matches(m) && isLevel(m.getSimpleName()) ||
-                (WITH_CAUSE.matches(m) || markers && WITH_MARKER.matches(m)) && freshBuilder(m.getSelect(), markers);
+          (WITH_CAUSE.matches(m) || markers && WITH_MARKER.matches(m)) && freshBuilder(m.getSelect(), markers);
     }
 
     private static JavaVisitor<ExecutionContext> migrate() {
@@ -405,12 +405,12 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
                 if (LOGGER.equals(owner) && isLevel(method.getSimpleName())) {
                     String name = method.getSimpleName();
                     return template("#{any(org.slf4j.Logger)}.at" + Character.toUpperCase(name.charAt(0)) + name.substring(1) + "()", ctx)
-                            .apply(updateCursor(m), m.getCoordinates().replace(), m.getSelect());
+                      .apply(updateCursor(m), m.getCoordinates().replace(), m.getSelect());
                 }
                 if (BUILDER.equals(owner) && ("withCause".equals(method.getSimpleName()) || "withMarker".equals(method.getSimpleName()))) {
                     String name = "withCause".equals(method.getSimpleName()) ? "setCause" : "addMarker";
                     return template("#{any(org.slf4j.spi.LoggingEventBuilder)}." + name + "(#{any()})", ctx)
-                            .apply(updateCursor(m), m.getCoordinates().replace(), m.getSelect(), m.getArguments().get(0));
+                      .apply(updateCursor(m), m.getCoordinates().replace(), m.getSelect(), m.getArguments().get(0));
                 }
                 if (!LOG.matches(method)) {
                     return m;
@@ -442,8 +442,8 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
 
             private JavaTemplate template(String code, ExecutionContext ctx) {
                 return JavaTemplate.builder(code)
-                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2"))
-                        .build();
+                  .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2"))
+                  .build();
             }
         };
     }
@@ -452,7 +452,7 @@ public class Slf4jFluentToSlf4j extends ScanningRecipe<Slf4jFluentToSlf4j.Accumu
         final ChangeDependency dependency = new ChangeDependency("org.fissore", "slf4j-fluent", "org.slf4j", "slf4j-api", "2.x", null, true, true);
         final ChangeDependency.Accumulator dependencies;
         final AddDependency addition = new AddDependency("org.slf4j", "slf4j-api", "2.x", null,
-                "org.fissore.slf4j.*", null, null, null, null, null, null, null, null, false);
+          "org.fissore.slf4j.*", null, null, null, null, null, null, null, null, false);
         final AddDependency.Accumulator additions;
         final Slf4jFluentProviders providers;
         final Set<JavaProject> projects = new HashSet<>();

@@ -21,8 +21,8 @@ import org.jboss.logging.Logger;
 import org.openrewrite.java.template.RecipeDescriptor;
 
 @RecipeDescriptor(
-        name = "Replace deprecated JBoss Logging Logger formatted message invocations with the v-version of methods",
-        description = "Replace `logger.level(\"hello {0}\", arg)` with `logger.levelv(\"hello {0}\", arg)`."
+  name = "Replace deprecated JBoss Logging Logger formatted message invocations with the v-version of methods",
+  description = "Replace `logger.level(\"hello {0}\", arg)` with `logger.levelv(\"hello {0}\", arg)`."
 )
 @SuppressWarnings({"deprecation", "unused"})
 public class FormattedArgumentsToVMethod {

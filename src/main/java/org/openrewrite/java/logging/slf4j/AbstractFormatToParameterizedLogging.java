@@ -56,7 +56,7 @@ public abstract class AbstractFormatToParameterizedLogging extends Recipe {
                 J.MethodInvocation m = (J.MethodInvocation) super.visitMethodInvocation(method, ctx);
 
                 if (!LOGGER_METHODS.contains(m.getSimpleName()) || m.getSelect() == null ||
-                        !TypeUtils.isOfClassType(m.getSelect().getType(), "org.slf4j.Logger")) {
+                  !TypeUtils.isOfClassType(m.getSelect().getType(), "org.slf4j.Logger")) {
                     return m;
                 }
 
@@ -145,10 +145,10 @@ public abstract class AbstractFormatToParameterizedLogging extends Recipe {
             }
 
             private List<Expression> buildNewArguments(
-                    List<Expression> loggerArgs,
-                    int formatArgIndex,
-                    String slf4jTemplate,
-                    List<Expression> formatArgs
+              List<Expression> loggerArgs,
+              int formatArgIndex,
+              String slf4jTemplate,
+              List<Expression> formatArgs
             ) {
                 List<Expression> newArgs = new ArrayList<>();
 
@@ -158,13 +158,13 @@ public abstract class AbstractFormatToParameterizedLogging extends Recipe {
 
                 Expression originalFormatArg = loggerArgs.get(formatArgIndex);
                 J.Literal templateLiteral = new J.Literal(
-                        originalFormatArg.getId(),
-                        originalFormatArg.getPrefix(),
-                        originalFormatArg.getMarkers(),
-                        slf4jTemplate,
-                        "\"" + JavaStringEscapes.escapeJavaStringContent(slf4jTemplate) + "\"",
-                        null,
-                        JavaType.Primitive.String
+                  originalFormatArg.getId(),
+                  originalFormatArg.getPrefix(),
+                  originalFormatArg.getMarkers(),
+                  slf4jTemplate,
+                  "\"" + JavaStringEscapes.escapeJavaStringContent(slf4jTemplate) + "\"",
+                  null,
+                  JavaType.Primitive.String
                 );
                 newArgs.add(templateLiteral);
 

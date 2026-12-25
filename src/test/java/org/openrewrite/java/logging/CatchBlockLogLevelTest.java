@@ -39,7 +39,7 @@ class CatchBlockLogLevelTest implements RewriteTest {
           spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-1")),
           //language=java
           java(
-               """
+            """
               import org.apache.log4j.Logger;
 
               class A {
@@ -81,7 +81,7 @@ class CatchBlockLogLevelTest implements RewriteTest {
           spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-core-2+", "log4j-api-2+")),
           //language=java
           java(
-               """
+            """
               import org.apache.logging.log4j.LogManager;
               import org.apache.logging.log4j.Logger;
 
@@ -125,7 +125,7 @@ class CatchBlockLogLevelTest implements RewriteTest {
           spec -> spec.parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2")),
           //language=java
           java(
-               """
+            """
               import org.slf4j.Logger;
               import org.slf4j.LoggerFactory;
 
@@ -172,7 +172,7 @@ class CatchBlockLogLevelTest implements RewriteTest {
             "logback-core-1.3")),
           //language=java
           java(
-               """
+            """
               import ch.qos.logback.classic.Logger;
               import org.slf4j.LoggerFactory;
 

@@ -67,7 +67,7 @@ class ConfigureLoggerLevelTest implements RewriteTest {
     @Test
     void addNewLogger() {
         rewriteRun(
-            spec -> spec.recipe(new ConfigureLoggerLevel("com.example.MyClass", ConfigureLoggerLevel.LogLevel.off, null)),
+          spec -> spec.recipe(new ConfigureLoggerLevel("com.example.MyClass", ConfigureLoggerLevel.LogLevel.off, null)),
           xml(//language=xml
             """
               <configuration>

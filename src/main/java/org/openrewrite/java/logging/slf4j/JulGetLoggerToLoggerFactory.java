@@ -40,7 +40,7 @@ public class JulGetLoggerToLoggerFactory extends Recipe {
     String displayName = "Replace JUL Logger creation with SLF4J LoggerFactory";
 
     String description = "Replace calls to `Logger.getLogger(Some.class.getName())` and " +
-            "`Logger.getLogger(Some.class.getCanonicalName())` with `LoggerFactory.getLogger(Some.class)`.";
+      "`Logger.getLogger(Some.class.getCanonicalName())` with `LoggerFactory.getLogger(Some.class)`.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -71,10 +71,10 @@ public class JulGetLoggerToLoggerFactory extends Recipe {
                 maybeAddImport("org.slf4j.LoggerFactory");
 
                 return JavaTemplate.builder("LoggerFactory.getLogger(#{any(java.lang.Class)})")
-                        .imports("org.slf4j.LoggerFactory")
-                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2.+"))
-                        .build()
-                        .apply(getCursor(), mi.getCoordinates().replace(), classExpr);
+                  .imports("org.slf4j.LoggerFactory")
+                  .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "slf4j-api-2.+"))
+                  .build()
+                  .apply(getCursor(), mi.getCoordinates().replace(), classExpr);
             }
         });
     }

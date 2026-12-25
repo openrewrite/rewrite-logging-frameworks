@@ -39,20 +39,20 @@ public class ChangeLogLevel extends Recipe {
     String description = "Change the log level of SLF4J log statements.";
 
     @Option(displayName = "From",
-            description = "The log level to change from.",
-            example = "INFO")
+      description = "The log level to change from.",
+      example = "INFO")
     Level from;
 
     @Option(displayName = "To",
-            description = "The log level to change to.",
-            example = "DEBUG")
+      description = "The log level to change to.",
+      example = "DEBUG")
     Level to;
 
     @Option(displayName = "Starts with",
-            description = "Only change log statements that start with this string. When omitted all log statements of " +
-                          "the specified level are changed.",
-            example = "LaunchDarkly",
-            required = false)
+      description = "Only change log statements that start with this string. When omitted all log statements of " +
+        "the specified level are changed.",
+      example = "LaunchDarkly",
+      required = false)
     @Nullable
     String startsWith;
 
@@ -69,6 +69,7 @@ public class ChangeLogLevel extends Recipe {
         String methodPattern = "org.slf4j.Logger " + from.name().toLowerCase() + "(..)";
         return Preconditions.check(new UsesMethod<>(methodPattern), new JavaIsoVisitor<ExecutionContext>() {
             final MethodMatcher logMatcher = new MethodMatcher(methodPattern);
+
             @Override
             public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, ExecutionContext ctx) {
                 J.MethodInvocation m = super.visitMethodInvocation(method, ctx);
@@ -87,8 +88,8 @@ public class ChangeLogLevel extends Recipe {
                     }
                 }
                 return (J.MethodInvocation) new ChangeMethodName(methodPattern, to.name().toLowerCase(), true, null)
-                        .getVisitor()
-                        .visitNonNull(m, ctx);
+                  .getVisitor()
+                  .visitNonNull(m, ctx);
             }
         });
     }

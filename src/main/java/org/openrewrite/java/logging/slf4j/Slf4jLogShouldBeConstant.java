@@ -79,7 +79,7 @@ public class Slf4jLogShouldBeConstant extends Recipe {
                                 if (n == 0) {
                                     J.Literal str = (J.Literal) arg;
                                     return str.withValue(updatedStrFormat)
-                                            .withValueSource("\"" + JavaStringEscapes.escapeJavaStringContent(updatedStrFormat) + "\"");
+                                      .withValueSource("\"" + JavaStringEscapes.escapeJavaStringContent(updatedStrFormat) + "\"");
                                 }
                                 return arg;
                             });
@@ -90,14 +90,14 @@ public class Slf4jLogShouldBeConstant extends Recipe {
                             Expression valueOf = ((J.MethodInvocation) args.get(0)).getArguments().get(0);
                             if (TypeUtils.isAssignableTo(JavaType.ShallowClass.build("java.lang.Throwable"), valueOf.getType())) {
                                 J.MethodInvocation m = JavaTemplate.builder("\"Exception\", #{any()}").contextSensitive().build()
-                                        .apply(getCursor(), method.getCoordinates().replaceArguments(), valueOf);
+                                  .apply(getCursor(), method.getCoordinates().replaceArguments(), valueOf);
                                 return m.withSelect(method.getSelect());
                             }
                         } else if (OBJECT_TO_STRING.matches(args.get(0))) {
                             Expression toString = ((J.MethodInvocation) args.get(0)).getSelect();
                             if (toString != null) {
                                 J.MethodInvocation m = JavaTemplate.builder("\"{}\", #{any()}").contextSensitive().build()
-                                        .apply(getCursor(), method.getCoordinates().replaceArguments(), toString);
+                                  .apply(getCursor(), method.getCoordinates().replaceArguments(), toString);
                                 return m.withSelect(method.getSelect());
                             }
                         }

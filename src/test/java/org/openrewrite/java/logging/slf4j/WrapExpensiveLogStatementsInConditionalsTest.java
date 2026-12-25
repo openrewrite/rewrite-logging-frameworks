@@ -85,7 +85,7 @@ class WrapExpensiveLogStatementsInConditionalsTest implements RewriteTest {
         //language=java
         rewriteRun(
           java(
-                  """
+            """
               import org.slf4j.Logger;
 
               class A {
@@ -98,7 +98,7 @@ class WrapExpensiveLogStatementsInConditionalsTest implements RewriteTest {
                   }
               }
               """.formatted(method),
-                  """
+            """
               import org.slf4j.Logger;
 
               class A {
@@ -639,7 +639,7 @@ class WrapExpensiveLogStatementsInConditionalsTest implements RewriteTest {
         //language=java
         rewriteRun(
           java(
-                  """
+            """
               import java.nio.charset.StandardCharsets;
               import java.util.Optional;
               import org.slf4j.Logger;
@@ -662,7 +662,7 @@ class WrapExpensiveLogStatementsInConditionalsTest implements RewriteTest {
                   }
               }
               """.formatted(logArgument),
-                  """
+            """
               import java.nio.charset.StandardCharsets;
               import java.util.Optional;
               import org.slf4j.Logger;
@@ -716,7 +716,7 @@ class WrapExpensiveLogStatementsInConditionalsTest implements RewriteTest {
         //language=java
         rewriteRun(
           java(
-                  """
+            """
               import org.slf4j.Logger;
 
               class A {

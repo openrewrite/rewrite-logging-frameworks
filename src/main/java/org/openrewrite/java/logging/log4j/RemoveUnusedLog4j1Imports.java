@@ -32,8 +32,8 @@ public class RemoveUnusedLog4j1Imports extends Recipe {
     String displayName = "Remove unused Log4j 1.x imports";
 
     String description = "Removes the imports of Log4j 1.x types that a file doesn't use. Otherwise moving the Log4j 1.x " +
-                         "package to Log4j 2.x's would turn them into imports of types that don't exist there, such as " +
-                         "`org.apache.logging.log4j.ConsoleAppender`.";
+      "package to Log4j 2.x's would turn them into imports of types that don't exist there, such as " +
+      "`org.apache.logging.log4j.ConsoleAppender`.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -42,7 +42,7 @@ public class RemoveUnusedLog4j1Imports extends Recipe {
             public J.Import visitImport(J.Import anImport, ExecutionContext ctx) {
                 String packageName = anImport.getPackageName();
                 if (!anImport.isStatic() &&
-                    ("org.apache.log4j".equals(packageName) || packageName.startsWith("org.apache.log4j."))) {
+                  ("org.apache.log4j".equals(packageName) || packageName.startsWith("org.apache.log4j."))) {
                     maybeRemoveImport(anImport.getTypeName());
                 }
                 return anImport;

@@ -22,14 +22,14 @@ import org.apache.logging.log4j.Logger;
 import org.openrewrite.java.template.RecipeDescriptor;
 
 @RecipeDescriptor(
-        name = "Replace Log4j 2.x active Level check with corresponding SLF4J method calls",
-        description = "Replace calls to `Logger.isEnabled(Level)` with the corresponding SLF4J method calls."
+  name = "Replace Log4j 2.x active Level check with corresponding SLF4J method calls",
+  description = "Replace calls to `Logger.isEnabled(Level)` with the corresponding SLF4J method calls."
 )
 public class Log4j2IsEnabledToSlf4j {
     @RecipeDescriptor(
-            name = "Replace Log4j 2.x `Logger.isEnabled(Level.TRACE)` with SLF4J's `Logger.isTraceEnabled()`",
-            description = "Replace calls to `org.apache.logging.log4j.Logger.isEnabled(Level.TRACE)` (or `Level.ALL`) with `org.slf4j.Logger.isTraceEnabled()`, " +
-                          "since SLF4J has no `ALL` level."
+      name = "Replace Log4j 2.x `Logger.isEnabled(Level.TRACE)` with SLF4J's `Logger.isTraceEnabled()`",
+      description = "Replace calls to `org.apache.logging.log4j.Logger.isEnabled(Level.TRACE)` (or `Level.ALL`) with `org.slf4j.Logger.isTraceEnabled()`, " +
+        "since SLF4J has no `ALL` level."
     )
     public static class LoggerIsEnabledLevelTrace {
         @BeforeTemplate
@@ -49,8 +49,8 @@ public class Log4j2IsEnabledToSlf4j {
     }
 
     @RecipeDescriptor(
-            name = "Replace Log4j 2.x `Logger.isEnabled(Level.DEBUG)` with SLF4J's `Logger.isDebugEnabled()`",
-            description = "Replace calls to `org.apache.logging.log4j.Logger.isEnabled(Level.DEBUG)` with `org.slf4j.Logger.isDebugEnabled()`."
+      name = "Replace Log4j 2.x `Logger.isEnabled(Level.DEBUG)` with SLF4J's `Logger.isDebugEnabled()`",
+      description = "Replace calls to `org.apache.logging.log4j.Logger.isEnabled(Level.DEBUG)` with `org.slf4j.Logger.isDebugEnabled()`."
     )
     public static class LoggerIsEnabledLevelDebug {
         @BeforeTemplate
@@ -65,8 +65,8 @@ public class Log4j2IsEnabledToSlf4j {
     }
 
     @RecipeDescriptor(
-            name = "Replace Log4j 2.x `Logger.isEnabled(Level.INFO)` with SLF4J's `Logger.isInfoEnabled()`",
-            description = "Replace calls to `org.apache.logging.log4j.Logger.isEnabled(Level.INFO)` with `org.slf4j.Logger.isInfoEnabled()`."
+      name = "Replace Log4j 2.x `Logger.isEnabled(Level.INFO)` with SLF4J's `Logger.isInfoEnabled()`",
+      description = "Replace calls to `org.apache.logging.log4j.Logger.isEnabled(Level.INFO)` with `org.slf4j.Logger.isInfoEnabled()`."
     )
     public static class LoggerIsEnabledLevelInfo {
         @BeforeTemplate
@@ -81,8 +81,8 @@ public class Log4j2IsEnabledToSlf4j {
     }
 
     @RecipeDescriptor(
-            name = "Replace Log4j 2.x `Logger.isEnabled(Level.WARN)` with SLF4J's `Logger.isWarnEnabled()`",
-            description = "Replace calls to `org.apache.logging.log4j.Logger.isEnabled(Level.WARN)` with `org.slf4j.Logger.isWarnEnabled()`."
+      name = "Replace Log4j 2.x `Logger.isEnabled(Level.WARN)` with SLF4J's `Logger.isWarnEnabled()`",
+      description = "Replace calls to `org.apache.logging.log4j.Logger.isEnabled(Level.WARN)` with `org.slf4j.Logger.isWarnEnabled()`."
     )
     public static class LoggerIsEnabledLevelWarn {
         @BeforeTemplate
@@ -97,9 +97,9 @@ public class Log4j2IsEnabledToSlf4j {
     }
 
     @RecipeDescriptor(
-            name = "Replace Log4j 2.x `Logger.isEnabled(Level.ERROR)` with SLF4J's `Logger.isErrorEnabled()`",
-            description = "Replace calls to `org.apache.logging.log4j.Logger.isEnabled(Level.ERROR)` (or `Level.FATAL`) with `org.slf4j.Logger.isErrorEnabled()`, " +
-                          "since SLF4J has no `FATAL` level."
+      name = "Replace Log4j 2.x `Logger.isEnabled(Level.ERROR)` with SLF4J's `Logger.isErrorEnabled()`",
+      description = "Replace calls to `org.apache.logging.log4j.Logger.isEnabled(Level.ERROR)` (or `Level.FATAL`) with `org.slf4j.Logger.isErrorEnabled()`, " +
+        "since SLF4J has no `FATAL` level."
     )
     public static class LoggerIsEnabledLevelError {
         @BeforeTemplate

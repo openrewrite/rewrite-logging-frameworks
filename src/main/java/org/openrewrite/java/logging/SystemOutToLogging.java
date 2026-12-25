@@ -34,29 +34,29 @@ public class SystemOutToLogging extends Recipe {
     private static final MethodMatcher systemOutPrint = new MethodMatcher("java.io.PrintStream print*(String)");
 
     @Option(displayName = "Add logger",
-            description = "Add a logger field to the class if it isn't already present.",
-            required = false)
+      description = "Add a logger field to the class if it isn't already present.",
+      required = false)
     @Nullable
     Boolean addLogger;
 
     @Option(displayName = "Logger name",
-            description = "The name of the logger to use when generating a field.",
-            required = false,
-            example = "log")
+      description = "The name of the logger to use when generating a field.",
+      required = false,
+      example = "log")
     @Nullable
     String loggerName;
 
     @Option(displayName = "Logging framework",
-            description = "The logging framework to use.",
-            valid = {"SLF4J", "Log4J1", "Log4J2", "JUL", "COMMONS", "SYSTEM"},
-            required = false)
+      description = "The logging framework to use.",
+      valid = {"SLF4J", "Log4J1", "Log4J2", "JUL", "COMMONS", "SYSTEM"},
+      required = false)
     @Nullable
     String loggingFramework;
 
     @Option(displayName = "Level",
-            description = "The logging level to turn `System.out` print statements into.",
-            valid = {"trace", "debug", "info"},
-            required = false)
+      description = "The logging level to turn `System.out` print statements into.",
+      valid = {"trace", "debug", "info"},
+      required = false)
     @Nullable
     String level;
 
@@ -99,10 +99,10 @@ public class SystemOutToLogging extends Recipe {
 
             private J.MethodInvocation replaceMethodInvocation(Cursor printCursor, ExecutionContext ctx, J.MethodInvocation print, J.Identifier computedLoggerName) {
                 print = getInfoTemplate(ctx).apply(
-                        printCursor,
-                        print.getCoordinates().replace(),
-                        computedLoggerName,
-                        print.getArguments().get(0));
+                  printCursor,
+                  print.getCoordinates().replace(),
+                  computedLoggerName,
+                  print.getArguments().get(0));
 
                 String methodPattern;
                 if (framework == LoggingFramework.SYSTEM) {
@@ -111,8 +111,8 @@ public class SystemOutToLogging extends Recipe {
                     methodPattern = framework.getLoggerType() + " " + getLevel() + "(..)";
                 }
                 print = (J.MethodInvocation) new ParameterizedLogging(methodPattern, false)
-                        .getVisitor()
-                        .visitNonNull(print, ctx, printCursor);
+                  .getVisitor()
+                  .visitNonNull(print, ctx, printCursor);
 
                 maybeAddImport("java.util.logging.Level");
 
@@ -126,34 +126,34 @@ public class SystemOutToLogging extends Recipe {
                 switch (framework) {
                     case SLF4J:
                         return JavaTemplate
-                                .builder("#{any(org.slf4j.Logger)}." + levelOrDefault + "(#{any(String)})")
-                                .javaParser(JavaParser.fromJavaVersion()
-                                        .classpathFromResources(ctx, "slf4j-api-2"))
-                                .build();
+                          .builder("#{any(org.slf4j.Logger)}." + levelOrDefault + "(#{any(String)})")
+                          .javaParser(JavaParser.fromJavaVersion()
+                            .classpathFromResources(ctx, "slf4j-api-2"))
+                          .build();
                     case Log4J1:
                         return JavaTemplate
-                                .builder("#{any(org.apache.log4j.Category)}." + levelOrDefault + "(#{any(String)})")
-                                .javaParser(JavaParser.fromJavaVersion()
-                                        .classpathFromResources(ctx, "log4j-1.2.+"))
-                                .build();
+                          .builder("#{any(org.apache.log4j.Category)}." + levelOrDefault + "(#{any(String)})")
+                          .javaParser(JavaParser.fromJavaVersion()
+                            .classpathFromResources(ctx, "log4j-1.2.+"))
+                          .build();
 
                     case Log4J2:
                         return JavaTemplate
-                                .builder("#{any(org.apache.logging.log4j.Logger)}." + levelOrDefault + "(#{any(String)})")
-                                .javaParser(JavaParser.fromJavaVersion()
-                                        .classpathFromResources(ctx, "log4j-api-2.+"))
-                                .build();
+                          .builder("#{any(org.apache.logging.log4j.Logger)}." + levelOrDefault + "(#{any(String)})")
+                          .javaParser(JavaParser.fromJavaVersion()
+                            .classpathFromResources(ctx, "log4j-api-2.+"))
+                          .build();
                     case SYSTEM:
                         return JavaTemplate
-                                .builder("#{any(java.lang.System.Logger)}.log(Level." + levelOrDefault.toUpperCase() + ", #{any(String)})")
-                                .imports("java.lang.System.Logger.Level")
-                                .build();
+                          .builder("#{any(java.lang.System.Logger)}.log(Level." + levelOrDefault.toUpperCase() + ", #{any(String)})")
+                          .imports("java.lang.System.Logger.Level")
+                          .build();
                     case JUL:
                     default:
                         return JavaTemplate
-                                .builder("#{any(java.util.logging.Logger)}.log(Level." + levelOrDefault + ", #{any(String)})")
-                                .imports("java.util.logging.Level")
-                                .build();
+                          .builder("#{any(java.util.logging.Logger)}.log(Level." + levelOrDefault + ", #{any(String)})")
+                          .imports("java.util.logging.Level")
+                          .build();
                 }
             }
 

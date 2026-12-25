@@ -35,10 +35,10 @@ public class Log4jAppenderToLogback extends Recipe {
 
     @Getter
     final String description = "Migrates custom Log4j 2.x Appender components to `logback-classic`. This recipe operates on the following assumptions: " +
-            "1.) The contents of the `append()` method remains unchanged. " +
-            "2.) The `requiresLayout()` method is not used in logback and can be removed. " +
-            "3.) In logback, the `stop()` method is the equivalent of log4j's close() method. " +
-            "For more details, see this page from logback: [`Migration from log4j`](http://logback.qos.ch/manual/migrationFromLog4j.html).";
+      "1.) The contents of the `append()` method remains unchanged. " +
+      "2.) The `requiresLayout()` method is not used in logback and can be removed. " +
+      "3.) In logback, the `stop()` method is the equivalent of log4j's close() method. " +
+      "For more details, see this page from logback: [`Migration from log4j`](http://logback.qos.ch/manual/migrationFromLog4j.html).";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -66,10 +66,10 @@ public class Log4jAppenderToLogback extends Recipe {
                         doAfterVisit(new ChangeType("org.apache.log4j.Layout", "ch.qos.logback.core.LayoutBase", null).getVisitor());
 
                         cd = JavaTemplate.builder("AppenderBase<ILoggingEvent>")
-                                .imports("ch.qos.logback.core.AppenderBase", "ch.qos.logback.classic.spi.ILoggingEvent")
-                                .javaParser(logbackParser(ctx))
-                                .build()
-                                .apply(new Cursor(getCursor().getParent(), cd), cd.getCoordinates().replaceExtendsClause());
+                          .imports("ch.qos.logback.core.AppenderBase", "ch.qos.logback.classic.spi.ILoggingEvent")
+                          .javaParser(logbackParser(ctx))
+                          .build()
+                          .apply(new Cursor(getCursor().getParent(), cd), cd.getCoordinates().replaceExtendsClause());
 
                         if (usesLayout) {
                             cd = addLayout(cd, ctx);
@@ -103,18 +103,18 @@ public class Log4jAppenderToLogback extends Recipe {
             private J.ClassDeclaration addLayout(J.ClassDeclaration cd, ExecutionContext ctx) {
                 maybeAddImport("ch.qos.logback.core.LayoutBase");
                 cd = JavaTemplate.builder("protected LayoutBase<ILoggingEvent> layout;")
-                        .imports("ch.qos.logback.core.LayoutBase", "ch.qos.logback.classic.spi.ILoggingEvent")
-                        .javaParser(logbackParser(ctx))
-                        .build()
-                        .apply(new Cursor(getCursor().getParent(), cd), cd.getBody().getCoordinates().firstStatement());
+                  .imports("ch.qos.logback.core.LayoutBase", "ch.qos.logback.classic.spi.ILoggingEvent")
+                  .javaParser(logbackParser(ctx))
+                  .build()
+                  .apply(new Cursor(getCursor().getParent(), cd), cd.getBody().getCoordinates().firstStatement());
                 cd = cd.withBody(cd.getBody().withStatements(ListUtils.map(cd.getBody().getStatements(), (i, statement) ->
-                        i == 1 && !statement.getPrefix().getWhitespace().startsWith("\n\n") ?
-                                statement.withPrefix(statement.getPrefix().withWhitespace("\n" + statement.getPrefix().getWhitespace())) :
-                                statement)));
+                  i == 1 && !statement.getPrefix().getWhitespace().startsWith("\n\n") ?
+                    statement.withPrefix(statement.getPrefix().withWhitespace("\n" + statement.getPrefix().getWhitespace())) :
+                    statement)));
                 cd = accessorTemplate("public LayoutBase<ILoggingEvent> getLayout() {\n    return layout;\n}", ctx)
-                        .apply(new Cursor(getCursor().getParent(), cd), cd.getBody().getCoordinates().lastStatement());
+                  .apply(new Cursor(getCursor().getParent(), cd), cd.getBody().getCoordinates().lastStatement());
                 return accessorTemplate("public void setLayout(LayoutBase<ILoggingEvent> layout) {\n    this.layout = layout;\n}", ctx)
-                        .apply(new Cursor(getCursor().getParent(), cd), cd.getBody().getCoordinates().lastStatement());
+                  .apply(new Cursor(getCursor().getParent(), cd), cd.getBody().getCoordinates().lastStatement());
             }
         });
     }
@@ -125,7 +125,7 @@ public class Log4jAppenderToLogback extends Recipe {
             public J.Identifier visitIdentifier(J.Identifier identifier, AtomicBoolean uses) {
                 JavaType.Variable field = identifier.getFieldType();
                 if ("layout".equals(identifier.getSimpleName()) && field != null &&
-                    TypeUtils.isOfClassType(field.getOwner(), "org.apache.log4j.AppenderSkeleton")) {
+                  TypeUtils.isOfClassType(field.getOwner(), "org.apache.log4j.AppenderSkeleton")) {
                     uses.set(true);
                 }
                 return identifier;
@@ -144,10 +144,10 @@ public class Log4jAppenderToLogback extends Recipe {
     // Context-sensitive, so that the accessors' `layout` is typed as the field added before them
     private static JavaTemplate accessorTemplate(String code, ExecutionContext ctx) {
         return JavaTemplate.builder(code)
-                .contextSensitive()
-                .imports("ch.qos.logback.core.LayoutBase", "ch.qos.logback.classic.spi.ILoggingEvent")
-                .javaParser(logbackParser(ctx))
-                .build();
+          .contextSensitive()
+          .imports("ch.qos.logback.core.LayoutBase", "ch.qos.logback.classic.spi.ILoggingEvent")
+          .javaParser(logbackParser(ctx))
+          .build();
     }
 
     static JavaParser.Builder<?, ?> logbackParser(ExecutionContext ctx) {

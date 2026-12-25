@@ -44,18 +44,18 @@ public class ConditionAttributeToConditionElement extends Recipe {
     String displayName = "Replace the Logback `condition` attribute with the `condition` element";
 
     String description = "Logback 1.5.37 removed the Janino based `<if condition=\"...\">` attribute that 1.5.20 deprecated, " +
-                         "so configuration files still using it fail to select the intended appenders. " +
-                         "Replaces the attribute with the `<condition class=\"...\"/>` element that precedes `<if>`, using the " +
-                         "conditions shipped in `ch.qos.logback.core.boolex`. " +
-                         "Conditions that require custom Java logic are left unchanged and reported in a data table.";
+      "so configuration files still using it fail to select the intended appenders. " +
+      "Replaces the attribute with the `<condition class=\"...\"/>` element that precedes `<if>`, using the " +
+      "conditions shipped in `ch.qos.logback.core.boolex`. " +
+      "Conditions that require custom Java logic are left unchanged and reported in a data table.";
 
     @Option(displayName = "File pattern",
-            description = "A glob expression that can be used to constrain which directories or source files should be searched. " +
-                          "Multiple patterns may be specified, separated by a semicolon `;`. " +
-                          "If multiple patterns are supplied any of the patterns matching will be interpreted as a match. " +
-                          "When not set, `**/logback*.xml` is used.",
-            required = false,
-            example = "**/logback-spring.xml")
+      description = "A glob expression that can be used to constrain which directories or source files should be searched. " +
+        "Multiple patterns may be specified, separated by a semicolon `;`. " +
+        "If multiple patterns are supplied any of the patterns matching will be interpreted as a match. " +
+        "When not set, `**/logback*.xml` is used.",
+      required = false,
+      example = "**/logback-spring.xml")
     @Nullable
     String filePattern;
 
@@ -83,15 +83,15 @@ public class ConditionAttributeToConditionElement extends Recipe {
                     JaninoCondition parsed = JaninoCondition.parse(expression);
                     if (parsed == null) {
                         unmigratedConditions.insertRow(ctx, new UnmigratedJaninoConditions.Row(
-                                getCursor().firstEnclosingOrThrow(Xml.Document.class).getSourcePath().toString(),
-                                expression));
+                          getCursor().firstEnclosingOrThrow(Xml.Document.class).getSourcePath().toString(),
+                          expression));
                         return child;
                     }
                     Xml.Tag ifTag = (Xml.Tag) child;
                     return Arrays.asList(
-                            conditionElement(parsed, ctx).withPrefix(ifTag.getPrefix()),
-                            ifTag.withAttributes(ListUtils.filter(ifTag.getAttributes(), a -> a != condition))
-                                    .withPrefix(lastLineOf(ifTag.getPrefix())));
+                      conditionElement(parsed, ctx).withPrefix(ifTag.getPrefix()),
+                      ifTag.withAttributes(ListUtils.filter(ifTag.getAttributes(), a -> a != condition))
+                        .withPrefix(lastLineOf(ifTag.getPrefix())));
                 }));
             }
 
@@ -122,21 +122,21 @@ public class ConditionAttributeToConditionElement extends Recipe {
                 switch (condition.getType()) {
                     case PROPERTY_EQUALS:
                         element.append("PropertyEqualityCondition\">")
-                                .append("<key>").append(escape(condition.getKey())).append("</key>")
-                                .append("<value>").append(escape(condition.getValue())).append("</value>");
+                          .append("<key>").append(escape(condition.getKey())).append("</key>")
+                          .append("<value>").append(escape(condition.getValue())).append("</value>");
                         break;
                     case IS_DEFINED:
                         element.append("IsPropertyDefinedCondition\">")
-                                .append("<key>").append(escape(condition.getKey())).append("</key>");
+                          .append("<key>").append(escape(condition.getKey())).append("</key>");
                         break;
                     case IS_NULL:
                         element.append("IsPropertyNullCondition\">")
-                                .append("<key>").append(escape(condition.getKey())).append("</key>");
+                          .append("<key>").append(escape(condition.getKey())).append("</key>");
                         break;
                     default:
                         // Only the expression language covers `contains` and the boolean operators.
                         element.append("ExpressionPropertyCondition\">")
-                                .append("<expression>").append(escape(condition.toExpression())).append("</expression>");
+                          .append("<expression>").append(escape(condition.toExpression())).append("</expression>");
                         break;
                 }
                 return autoFormat(Xml.Tag.build(element.append("</condition>").toString()), ctx, getCursor());

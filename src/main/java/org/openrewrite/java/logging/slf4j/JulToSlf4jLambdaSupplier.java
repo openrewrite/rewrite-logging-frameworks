@@ -24,13 +24,13 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 @RecipeDescriptor(
-        name = "Replace JUL active Level check with corresponding SLF4J method calls",
-        description = "Replace calls to `Logger.isLoggable(Level)` with the corresponding SLF4J method calls."
+  name = "Replace JUL active Level check with corresponding SLF4J method calls",
+  description = "Replace calls to `Logger.isLoggable(Level)` with the corresponding SLF4J method calls."
 )
 public class JulToSlf4jLambdaSupplier {
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.finest(Supplier<String>)` with SLF4J's `Logger.atTrace().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.finest(Supplier<String>)` with `org.slf4j.Logger.atTrace().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.finest(Supplier<String>)` with SLF4J's `Logger.atTrace().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.finest(Supplier<String>)` with `org.slf4j.Logger.atTrace().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierFinest {
         @BeforeTemplate
@@ -45,8 +45,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.finer(Supplier<String>)` with SLF4J's `Logger.atTrace().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.finer(Supplier<String>)` with `org.slf4j.Logger.atTrace().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.finer(Supplier<String>)` with SLF4J's `Logger.atTrace().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.finer(Supplier<String>)` with `org.slf4j.Logger.atTrace().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierFiner {
         @BeforeTemplate
@@ -61,8 +61,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.fine(Supplier<String>)` with SLF4J's `Logger.atDebug().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.fine(Supplier<String>)` with `org.slf4j.Logger.atDebug().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.fine(Supplier<String>)` with SLF4J's `Logger.atDebug().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.fine(Supplier<String>)` with `org.slf4j.Logger.atDebug().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierFine {
         @BeforeTemplate
@@ -77,8 +77,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.config(Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.config(Supplier<String>)` with `org.slf4j.Logger.atInfo().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.config(Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.config(Supplier<String>)` with `org.slf4j.Logger.atInfo().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierConfig {
         @BeforeTemplate
@@ -93,8 +93,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.info(Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.info(Supplier<String>)` with `org.slf4j.Logger.atInfo().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.info(Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.info(Supplier<String>)` with `org.slf4j.Logger.atInfo().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierInfo {
         @BeforeTemplate
@@ -109,8 +109,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.warning(Supplier<String>)` with SLF4J's `Logger.atWarn().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.warning(Supplier<String>)` with `org.slf4j.Logger.atWarn().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.warning(Supplier<String>)` with SLF4J's `Logger.atWarn().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.warning(Supplier<String>)` with `org.slf4j.Logger.atWarn().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierWarning {
         @BeforeTemplate
@@ -125,8 +125,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.severe(Supplier<String>)` with SLF4J's `Logger.atError().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.severe(Supplier<String>)` with `org.slf4j.Logger.atError().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.severe(Supplier<String>)` with SLF4J's `Logger.atError().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.severe(Supplier<String>)` with `org.slf4j.Logger.atError().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierSevere {
         @BeforeTemplate
@@ -141,8 +141,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.FINEST, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.FINEST, Supplier<String>)` with `org.slf4j.Logger.atTrace().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.FINEST, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.FINEST, Supplier<String>)` with `org.slf4j.Logger.atTrace().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierLogFinest {
         @BeforeTemplate
@@ -157,8 +157,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.FINER, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.FINER, Supplier<String>)` with `org.slf4j.Logger.atTrace().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.FINER, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.FINER, Supplier<String>)` with `org.slf4j.Logger.atTrace().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierLogFiner {
         @BeforeTemplate
@@ -173,8 +173,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.FINE, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.FINE, Supplier<String>)` with `org.slf4j.Logger.atDebug().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.FINE, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.FINE, Supplier<String>)` with `org.slf4j.Logger.atDebug().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierLogFine {
         @BeforeTemplate
@@ -189,8 +189,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.CONFIG, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.CONFIG, Supplier<String>)` with `org.slf4j.Logger.atInfo().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.CONFIG, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.CONFIG, Supplier<String>)` with `org.slf4j.Logger.atInfo().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierLogConfig {
         @BeforeTemplate
@@ -205,8 +205,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.INFO, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.INFO, Supplier<String>)` with `org.slf4j.Logger.atInfo().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.INFO, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.INFO, Supplier<String>)` with `org.slf4j.Logger.atInfo().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierLogInfo {
         @BeforeTemplate
@@ -221,8 +221,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.WARNING, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.WARNING, Supplier<String>)` with `org.slf4j.Logger.atWarn().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.WARNING, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.WARNING, Supplier<String>)` with `org.slf4j.Logger.atWarn().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierLogWarning {
         @BeforeTemplate
@@ -237,8 +237,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.SEVERE, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.SEVERE, Supplier<String>)` with `org.slf4j.Logger.atError().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.SEVERE, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.SEVERE, Supplier<String>)` with `org.slf4j.Logger.atError().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierLogSevere {
         @BeforeTemplate
@@ -253,8 +253,8 @@ public class JulToSlf4jLambdaSupplier {
     }
 
     @RecipeDescriptor(
-            name = "Replace JUL `Logger.log(Level.ALL, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
-            description = "Replace calls to `java.util.logging.Logger.log(Level.ALL, Supplier<String>)` with `org.slf4j.Logger.atTrace().log(Supplier<String>)`."
+      name = "Replace JUL `Logger.log(Level.ALL, Supplier<String>)` with SLF4J's `Logger.atInfo().log(Supplier<String>)`",
+      description = "Replace calls to `java.util.logging.Logger.log(Level.ALL, Supplier<String>)` with `org.slf4j.Logger.atTrace().log(Supplier<String>)`."
     )
     public static class JulToSlf4jSupplierLogAll {
         @BeforeTemplate

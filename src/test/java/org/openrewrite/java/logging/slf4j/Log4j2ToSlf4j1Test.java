@@ -34,9 +34,9 @@ class Log4j2ToSlf4j1Test implements RewriteTest {
     @Override
     public void defaults(RecipeSpec spec) {
         spec.recipe(Environment.builder()
-            .scanRuntimeClasspath("org.openrewrite.java.logging")
-            .build()
-            .activateRecipes("org.openrewrite.java.logging.slf4j.Log4j2ToSlf4j1"))
+          .scanRuntimeClasspath("org.openrewrite.java.logging")
+          .build()
+          .activateRecipes("org.openrewrite.java.logging.slf4j.Log4j2ToSlf4j1"))
           .parser(JavaParser.fromJavaVersion()
             .classpathFromResources(new InMemoryExecutionContext(),
               "log4j-api-2.+",
@@ -84,37 +84,37 @@ class Log4j2ToSlf4j1Test implements RewriteTest {
         rewriteRun(
           java(
             """
-             import org.apache.logging.log4j.Logger;
-             import org.apache.logging.log4j.LogManager;
+              import org.apache.logging.log4j.Logger;
+              import org.apache.logging.log4j.LogManager;
 
-             class Test {
-                 private static final Logger LOGGER = LogManager.getLogger(Test.class);
-                 private static final Logger ROOT_LOGGER = LogManager.getRootLogger();
+              class Test {
+                  private static final Logger LOGGER = LogManager.getLogger(Test.class);
+                  private static final Logger ROOT_LOGGER = LogManager.getRootLogger();
 
-                 public static void main(String[] args) {
-                     if (LOGGER.isDebugEnabled()) {
-                         LOGGER.debug("logger message");
-                     }
-                     ROOT_LOGGER.info("root logger message");
-                 }
-             }
-             """,
+                  public static void main(String[] args) {
+                      if (LOGGER.isDebugEnabled()) {
+                          LOGGER.debug("logger message");
+                      }
+                      ROOT_LOGGER.info("root logger message");
+                  }
+              }
+              """,
             """
-             import org.slf4j.Logger;
-             import org.slf4j.LoggerFactory;
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
 
-             class Test {
-                 private static final Logger LOGGER = LoggerFactory.getLogger(Test.class);
-                 private static final Logger ROOT_LOGGER = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+              class Test {
+                  private static final Logger LOGGER = LoggerFactory.getLogger(Test.class);
+                  private static final Logger ROOT_LOGGER = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
 
-                 public static void main(String[] args) {
-                     if (LOGGER.isDebugEnabled()) {
-                         LOGGER.debug("logger message");
-                     }
-                     ROOT_LOGGER.info("root logger message");
-                 }
-             }
-             """
+                  public static void main(String[] args) {
+                      if (LOGGER.isDebugEnabled()) {
+                          LOGGER.debug("logger message");
+                      }
+                      ROOT_LOGGER.info("root logger message");
+                  }
+              }
+              """
           )
         );
     }
@@ -219,12 +219,12 @@ class Log4j2ToSlf4j1Test implements RewriteTest {
           // The recipe types the call as info(String, String, String), which SLF4J doesn't declare
           spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
           java(
-               """
-            package foo;
-            public class LogConstants {
-                public static final String CONSTANT = "constant";
-            }
             """
+              package foo;
+              public class LogConstants {
+                  public static final String CONSTANT = "constant";
+              }
+              """
           ),
           java(
             """

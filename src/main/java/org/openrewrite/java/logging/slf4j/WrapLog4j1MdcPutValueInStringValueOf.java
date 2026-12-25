@@ -47,10 +47,10 @@ public class WrapLog4j1MdcPutValueInStringValueOf extends Recipe {
 
     @Getter
     final String description = "SLF4J `MDC.put(String, String)` requires a `String` value, but Log4j 1.x " +
-                               "`MDC.put(String, Object)` accepts any object. Wrap non-`String` values in " +
-                               "`String.valueOf(...)`, skipping values already typed `String`, `null` literals, and " +
-                               "existing `String.valueOf(...)` calls. Does not change the `org.apache.log4j.MDC` type; " +
-                               "compose with a `ChangeType` to complete the migration to `org.slf4j.MDC`.";
+      "`MDC.put(String, Object)` accepts any object. Wrap non-`String` values in " +
+      "`String.valueOf(...)`, skipping values already typed `String`, `null` literals, and " +
+      "existing `String.valueOf(...)` calls. Does not change the `org.apache.log4j.MDC` type; " +
+      "compose with a `ChangeType` to complete the migration to `org.slf4j.MDC`.";
 
     @Override
     public TreeVisitor<?, ExecutionContext> getVisitor() {
@@ -61,12 +61,12 @@ public class WrapLog4j1MdcPutValueInStringValueOf extends Recipe {
                 if (PUT.matches(m)) {
                     Expression value = m.getArguments().get(1);
                     boolean alreadyOk =
-                            TypeUtils.isString(value.getType()) ||
-                            J.Literal.isLiteralValue(value, null) ||
-                            (value instanceof J.MethodInvocation && STRING_VALUE_OF.matches((J.MethodInvocation) value));
+                      TypeUtils.isString(value.getType()) ||
+                        J.Literal.isLiteralValue(value, null) ||
+                        (value instanceof J.MethodInvocation && STRING_VALUE_OF.matches((J.MethodInvocation) value));
                     if (!alreadyOk) {
                         Expression wrapped = JavaTemplate.apply("String.valueOf(#{any()})", new Cursor(getCursor(), value), value.getCoordinates().replace(), value)
-                                .withPrefix(value.getPrefix());
+                          .withPrefix(value.getPrefix());
                         return m.withArguments(ListUtils.mapLast(m.getArguments(), arg -> wrapped));
                     }
                 }

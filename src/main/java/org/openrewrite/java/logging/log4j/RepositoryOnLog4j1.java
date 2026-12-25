@@ -42,11 +42,11 @@ public class RepositoryOnLog4j1 extends ScanningRecipe<RepositoryOnLog4j1.Accumu
     String displayName = "Find repositories on Log4j 1.x";
 
     String description = "Marks every file of a repository in which a Maven or Gradle module declares `log4j:log4j`, " +
-                         "`ch.qos.reload4j:reload4j`, `org.slf4j:slf4j-log4j12` or `org.slf4j:slf4j-reload4j` as a direct " +
-                         "dependency, including through a parent pom, or in which Java code uses the Log4j 1.x API and " +
-                         "a module gets `log4j:log4j` or `ch.qos.reload4j:reload4j` transitively. A transitive Log4j 1.x " +
-                         "alone doesn't count, so a project already on Log4j 2.x is left alone, and neither does one " +
-                         "alongside `org.slf4j:log4j-over-slf4j`, whose Log4j 1.x API calls go to SLF4J.";
+      "`ch.qos.reload4j:reload4j`, `org.slf4j:slf4j-log4j12` or `org.slf4j:slf4j-reload4j` as a direct " +
+      "dependency, including through a parent pom, or in which Java code uses the Log4j 1.x API and " +
+      "a module gets `log4j:log4j` or `ch.qos.reload4j:reload4j` transitively. A transitive Log4j 1.x " +
+      "alone doesn't count, so a project already on Log4j 2.x is left alone, and neither does one " +
+      "alongside `org.slf4j:log4j-over-slf4j`, whose Log4j 1.x API calls go to SLF4J.";
 
     public static class Accumulator {
         boolean declared;
@@ -112,7 +112,7 @@ public class RepositoryOnLog4j1 extends ScanningRecipe<RepositoryOnLog4j1.Accumu
         String groupId = dependency.getGroupId();
         String artifactId = dependency.getArtifactId();
         if ("log4j".equals(groupId) && "log4j".equals(artifactId) ||
-            "ch.qos.reload4j".equals(groupId) && "reload4j".equals(artifactId)) {
+          "ch.qos.reload4j".equals(groupId) && "reload4j".equals(artifactId)) {
             acc.resolved = true;
         } else if ("org.slf4j".equals(groupId) && "log4j-over-slf4j".equals(artifactId)) {
             acc.resolvesLog4jOverSlf4j = true;

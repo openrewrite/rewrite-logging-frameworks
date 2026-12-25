@@ -60,19 +60,18 @@ class MigrateLog4j1BridgeCodeToLog4j2ApiTest implements RewriteTest {
     }
 
     private static final String BRIDGE = """
-              <dependency>
-                  <groupId>org.apache.logging.log4j</groupId>
-                  <artifactId>log4j-1.2-api</artifactId>
-                  <version>2.17.1</version>
-              </dependency>""";
+      <dependency>
+          <groupId>org.apache.logging.log4j</groupId>
+          <artifactId>log4j-1.2-api</artifactId>
+          <version>2.17.1</version>
+      </dependency>""";
 
     private static final String LOG4J_CORE = """
-
-              <dependency>
-                  <groupId>org.apache.logging.log4j</groupId>
-                  <artifactId>log4j-core</artifactId>
-                  <version>2.17.1</version>
-              </dependency>""";
+      <dependency>
+          <groupId>org.apache.logging.log4j</groupId>
+          <artifactId>log4j-core</artifactId>
+          <version>2.17.1</version>
+      </dependency>""";
 
     //language=java
     private static final String SET_LEVEL = """
@@ -205,11 +204,11 @@ class MigrateLog4j1BridgeCodeToLog4j2ApiTest implements RewriteTest {
               mavenProject("project",
                 srcMainJava(java(LOG4J1_LOGGER)),
                 pom("""
-                          <dependency>
-                              <groupId>org.apache.logging.log4j</groupId>
-                              <artifactId>log4j-api</artifactId>
-                              <version>2.17.1</version>
-                          </dependency>""")
+                  <dependency>
+                      <groupId>org.apache.logging.log4j</groupId>
+                      <artifactId>log4j-api</artifactId>
+                      <version>2.17.1</version>
+                  </dependency>""")
               )
             );
         }
@@ -220,12 +219,11 @@ class MigrateLog4j1BridgeCodeToLog4j2ApiTest implements RewriteTest {
               mavenProject("project",
                 srcMainJava(java(LOG4J1_LOGGER)),
                 pom(BRIDGE + """
-
-                          <dependency>
-                              <groupId>log4j</groupId>
-                              <artifactId>log4j</artifactId>
-                              <version>1.2.17</version>
-                          </dependency>""")
+                  <dependency>
+                      <groupId>log4j</groupId>
+                      <artifactId>log4j</artifactId>
+                      <version>1.2.17</version>
+                  </dependency>""")
               )
             );
         }

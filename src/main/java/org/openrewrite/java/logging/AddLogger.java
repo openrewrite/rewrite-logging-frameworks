@@ -73,55 +73,55 @@ public class AddLogger extends JavaIsoVisitor<ExecutionContext> {
 
     public static AddLogger addSlf4jLogger(J.ClassDeclaration scope, String loggerName, ExecutionContext ctx) {
         return new AddLogger(scope, "org.slf4j.Logger", "org.slf4j.LoggerFactory", loggerName, type ->
-                JavaTemplate
-                        .builder(getModifiers(scope) + " " + type + " #{} = LoggerFactory.getLogger(#{}.class);")
-                        .contextSensitive()
-                        .imports("org.slf4j.Logger", "org.slf4j.LoggerFactory")
-                        .javaParser(JavaParser.fromJavaVersion()
-                                .classpathFromResources(ctx, "slf4j-api-2"))
-                        .build()
+          JavaTemplate
+            .builder(getModifiers(scope) + " " + type + " #{} = LoggerFactory.getLogger(#{}.class);")
+            .contextSensitive()
+            .imports("org.slf4j.Logger", "org.slf4j.LoggerFactory")
+            .javaParser(JavaParser.fromJavaVersion()
+              .classpathFromResources(ctx, "slf4j-api-2"))
+            .build()
         );
     }
 
     public static AddLogger addJulLogger(J.ClassDeclaration scope, String loggerName, @SuppressWarnings("unused") ExecutionContext ctx) {
         return new AddLogger(scope, "java.util.logging.Logger", "java.util.logging.LogManager", loggerName, type ->
-                JavaTemplate
-                        .builder(getModifiers(scope) + " " + type + " #{} = LogManager.getLogManager().getLogger(\"#{}\");")
-                        .contextSensitive()
-                        .imports("java.util.logging.Logger", "java.util.logging.LogManager")
-                        .build()
+          JavaTemplate
+            .builder(getModifiers(scope) + " " + type + " #{} = LogManager.getLogManager().getLogger(\"#{}\");")
+            .contextSensitive()
+            .imports("java.util.logging.Logger", "java.util.logging.LogManager")
+            .build()
         );
     }
 
     public static AddLogger addSystemLogger(J.ClassDeclaration scope, String loggerName, @SuppressWarnings("unused") ExecutionContext ctx) {
         return new AddLogger(scope, "java.lang.System.Logger", "java.lang.System", loggerName, type ->
-                JavaTemplate
-                        .builder(getModifiers(scope) + " " + type + " #{} = System.getLogger(\"#{}\");")
-                        .contextSensitive()
-                        .imports("java.lang.System.Logger")
-                        .build()
+          JavaTemplate
+            .builder(getModifiers(scope) + " " + type + " #{} = System.getLogger(\"#{}\");")
+            .contextSensitive()
+            .imports("java.lang.System.Logger")
+            .build()
         );
     }
 
     public static AddLogger addLog4j1Logger(J.ClassDeclaration scope, String loggerName, ExecutionContext ctx) {
         return new AddLogger(scope, "org.apache.log4j.Logger", "org.apache.log4j.LogManager", loggerName, type ->
-                JavaTemplate
-                        .builder(getModifiers(scope) + " " + type + " #{} = LogManager.getLogger(#{}.class);")
-                        .contextSensitive()
-                        .imports("org.apache.log4j.Logger", "org.apache.log4j.LogManager")
-                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-1.2.+"))
-                        .build()
+          JavaTemplate
+            .builder(getModifiers(scope) + " " + type + " #{} = LogManager.getLogger(#{}.class);")
+            .contextSensitive()
+            .imports("org.apache.log4j.Logger", "org.apache.log4j.LogManager")
+            .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-1.2.+"))
+            .build()
         );
     }
 
     public static AddLogger addLog4j2Logger(J.ClassDeclaration scope, String loggerName, ExecutionContext ctx) {
         return new AddLogger(scope, "org.apache.logging.log4j.Logger", "org.apache.logging.log4j.LogManager", loggerName, type ->
-                JavaTemplate
-                        .builder(getModifiers(scope) + " " + type + " #{} = LogManager.getLogger(#{}.class);")
-                        .contextSensitive()
-                        .imports("org.apache.logging.log4j.Logger", "org.apache.logging.log4j.LogManager")
-                        .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2.+"))
-                        .build()
+          JavaTemplate
+            .builder(getModifiers(scope) + " " + type + " #{} = LogManager.getLogger(#{}.class);")
+            .contextSensitive()
+            .imports("org.apache.logging.log4j.Logger", "org.apache.logging.log4j.LogManager")
+            .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api-2.+"))
+            .build()
         );
     }
 
@@ -136,8 +136,8 @@ public class AddLogger extends JavaIsoVisitor<ExecutionContext> {
      */
     static boolean hasLogger(Cursor classCursor, String loggerType) {
         return Scope.at(classCursor).getBindings().stream().anyMatch(binding ->
-                binding.getNamespace() == Scope.Namespace.VARIABLE && TypeUtils.isAssignableTo(loggerType, binding.getType())) ||
-               companionObjectLogger(classCursor.getValue(), loggerType) != null;
+          binding.getNamespace() == Scope.Namespace.VARIABLE && TypeUtils.isAssignableTo(loggerType, binding.getType())) ||
+          companionObjectLogger(classCursor.getValue(), loggerType) != null;
     }
 
     /**
@@ -180,12 +180,12 @@ public class AddLogger extends JavaIsoVisitor<ExecutionContext> {
             Scope body = Scope.at(new Cursor(getCursor(), cd.getBody()));
             // A name that code only refers to is kept, as a caller may have written those references for this field
             boolean bound = body.lookup(loggerName).isPresent() || Scope.declaredWithin(getCursor()).anyMatch(binding ->
-                    binding.getNamespace() == Scope.Namespace.VARIABLE && binding.getName().equals(loggerName));
+              binding.getNamespace() == Scope.Namespace.VARIABLE && binding.getName().equals(loggerName));
             String name = bound ? body.freeName(loggerName) : loggerName;
             String simpleName = loggerType.substring(loggerType.lastIndexOf('.') + 1);
             boolean qualified = namesAnotherType(simpleName, body);
             String type = !qualified ? simpleName :
-                    loggerType.startsWith("java.lang.") ? loggerType.substring("java.lang.".length()) : loggerType;
+              loggerType.startsWith("java.lang.") ? loggerType.substring("java.lang.".length()) : loggerType;
             cd = template.apply(type).apply(updateCursor(cd), cd.getBody().getCoordinates().addStatement(firstAfterEnumValueSet), name, cd.getSimpleName());
 
             // ensure the appropriate number of blank lines on next statement after new field

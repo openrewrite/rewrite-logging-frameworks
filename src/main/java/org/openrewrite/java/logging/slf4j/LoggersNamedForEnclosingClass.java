@@ -39,7 +39,7 @@ import static org.openrewrite.Tree.randomId;
 public class LoggersNamedForEnclosingClass extends Recipe {
 
     private static final MethodMatcher LOGGERFACTORY_GETLOGGER = new MethodMatcher(
-            "org.slf4j.LoggerFactory getLogger(Class)");
+      "org.slf4j.LoggerFactory getLogger(Class)");
 
     @Getter
     final String displayName = "Loggers should be named for their enclosing classes";
@@ -89,7 +89,7 @@ public class LoggersNamedForEnclosingClass extends Recipe {
                         return replaceMethodArgument(mi, firstEnclosingClass);
                     }
                 } else if (isClassLiteral(firstArgument) &&
-                           !isEnclosingClass(((J.FieldAccess) firstArgument).getTarget(), firstEnclosingClass)) {
+                  !isEnclosingClass(((J.FieldAccess) firstArgument).getTarget(), firstEnclosingClass)) {
                     if (firstArgument.getType() instanceof JavaType.Parameterized) {
                         maybeRemoveImport(((JavaType.Parameterized) firstArgument.getType()).getTypeParameters().get(0).toString());
                     }
@@ -106,8 +106,8 @@ public class LoggersNamedForEnclosingClass extends Recipe {
                 J.MethodInvocation getClass = (J.MethodInvocation) argument;
                 Expression select = getClass.getSelect();
                 return "getClass".equals(getClass.getSimpleName()) &&
-                       getClass.getArguments().stream().allMatch(J.Empty.class::isInstance) &&
-                       (select == null || select instanceof J.Identifier && "this".equals(((J.Identifier) select).getSimpleName()));
+                  getClass.getArguments().stream().allMatch(J.Empty.class::isInstance) &&
+                  (select == null || select instanceof J.Identifier && "this".equals(((J.Identifier) select).getSimpleName()));
             }
 
             private boolean isClassLiteral(Expression argument) {
@@ -120,29 +120,29 @@ public class LoggersNamedForEnclosingClass extends Recipe {
                     return TypeUtils.isOfClassType(enclosingClass.getType(), targetType.getFullyQualifiedName());
                 }
                 String targetName = target instanceof J.Identifier ? ((J.Identifier) target).getSimpleName() :
-                        target instanceof J.FieldAccess ? ((J.FieldAccess) target).getSimpleName() : null;
+                  target instanceof J.FieldAccess ? ((J.FieldAccess) target).getSimpleName() : null;
                 return enclosingClass.getSimpleName().equals(targetName);
             }
 
             private boolean isThisClass(Expression argument) {
                 return argument instanceof J.FieldAccess &&
-                       "class".equals(((J.FieldAccess) argument).getSimpleName()) &&
-                       ((J.FieldAccess) argument).getTarget() instanceof J.Identifier &&
-                       "this".equals(((J.Identifier) ((J.FieldAccess) argument).getTarget()).getSimpleName());
+                  "class".equals(((J.FieldAccess) argument).getSimpleName()) &&
+                  ((J.FieldAccess) argument).getTarget() instanceof J.Identifier &&
+                  "this".equals(((J.Identifier) ((J.FieldAccess) argument).getTarget()).getSimpleName());
             }
 
             private J.MethodInvocation replaceMethodArgument(J.MethodInvocation mi, J.ClassDeclaration enclosingClass) {
                 JavaType.FullyQualified classType = enclosingClass.getType();
                 JavaType classLiteralType = classType == null ? null :
-                        new JavaType.Parameterized(null, JavaType.ShallowClass.build("java.lang.Class"), singletonList(classType));
+                  new JavaType.Parameterized(null, JavaType.ShallowClass.build("java.lang.Class"), singletonList(classType));
                 Expression argument = mi.getArguments().get(0);
                 J.FieldAccess classLiteral = new J.FieldAccess(
-                        randomId(),
-                        argument.getPrefix(),
-                        Markers.EMPTY,
-                        new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), enclosingClass.getSimpleName(), classType, null),
-                        JLeftPadded.build(new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), "class", classLiteralType, null)),
-                        classLiteralType);
+                  randomId(),
+                  argument.getPrefix(),
+                  Markers.EMPTY,
+                  new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), enclosingClass.getSimpleName(), classType, null),
+                  JLeftPadded.build(new J.Identifier(randomId(), Space.EMPTY, Markers.EMPTY, emptyList(), "class", classLiteralType, null)),
+                  classLiteralType);
                 return mi.withArguments(singletonList(classLiteral));
             }
         });

@@ -34,13 +34,13 @@ public class Log4jLayoutToLogback extends Recipe {
 
     @Getter
     final String description = "Migrates custom Log4j 2.x Layout components to `logback-classic`. This recipe operates on the following assumptions: " +
-            "1. A logback-classic layout must extend the `LayoutBase<ILoggingEvent>` class. " +
-            "2. log4j's `format()` is renamed to `doLayout()` in a logback-classic layout. " +
-            "3. LoggingEvent `getRenderedMessage()` is converted to LoggingEvent `getMessage()`. " +
-            "4. The log4j ignoresThrowable() method is not needed and has no equivalent in logback-classic. " +
-            "5. The activateOptions() method merits further discussion. In log4j, a layout will have its activateOptions() method invoked by log4j configurators, that is PropertyConfigurator or DOMConfigurator just after all the options of the layout have been set. Thus, the layout will have an opportunity to check that its options are coherent and if so, proceed to fully initialize itself. " +
-            "6. In logback-classic, layouts must implement the LifeCycle interface which includes a method called start(). The start() method is the equivalent of log4j's activateOptions() method. " +
-            "For more details, see this page from logback: [`Migration from log4j`](http://logback.qos.ch/manual/migrationFromLog4j.html).";
+      "1. A logback-classic layout must extend the `LayoutBase<ILoggingEvent>` class. " +
+      "2. log4j's `format()` is renamed to `doLayout()` in a logback-classic layout. " +
+      "3. LoggingEvent `getRenderedMessage()` is converted to LoggingEvent `getMessage()`. " +
+      "4. The log4j ignoresThrowable() method is not needed and has no equivalent in logback-classic. " +
+      "5. The activateOptions() method merits further discussion. In log4j, a layout will have its activateOptions() method invoked by log4j configurators, that is PropertyConfigurator or DOMConfigurator just after all the options of the layout have been set. Thus, the layout will have an opportunity to check that its options are coherent and if so, proceed to fully initialize itself. " +
+      "6. In logback-classic, layouts must implement the LifeCycle interface which includes a method called start(). The start() method is the equivalent of log4j's activateOptions() method. " +
+      "For more details, see this page from logback: [`Migration from log4j`](http://logback.qos.ch/manual/migrationFromLog4j.html).";
 
     @Getter
     final Duration estimatedEffortPerOccurrence = Duration.ofMinutes(15);
@@ -70,10 +70,10 @@ public class Log4jLayoutToLogback extends Recipe {
                         doAfterVisit(new ChangeType("org.apache.log4j.spi.LoggingEvent", "ch.qos.logback.classic.spi.ILoggingEvent", null).getVisitor());
 
                         cd = JavaTemplate.builder("LayoutBase<ILoggingEvent>")
-                                .imports("ch.qos.logback.core.LayoutBase", "ch.qos.logback.classic.spi.ILoggingEvent")
-                                .javaParser(Log4jAppenderToLogback.logbackParser(ctx))
-                                .build()
-                                .apply(new Cursor(getCursor().getParent(), cd), cd.getCoordinates().replaceExtendsClause());
+                          .imports("ch.qos.logback.core.LayoutBase", "ch.qos.logback.classic.spi.ILoggingEvent")
+                          .javaParser(Log4jAppenderToLogback.logbackParser(ctx))
+                          .build()
+                          .apply(new Cursor(getCursor().getParent(), cd), cd.getCoordinates().replaceExtendsClause());
 
                         // should be covered by maybeAddImport, todo
                         doAfterVisit(new AddImport<>("ch.qos.logback.core.LayoutBase", null, false));
