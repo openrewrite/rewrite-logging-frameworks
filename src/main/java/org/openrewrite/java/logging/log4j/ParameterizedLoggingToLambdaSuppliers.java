@@ -117,6 +117,7 @@ public class ParameterizedLoggingToLambdaSuppliers extends Recipe {
                             return m;
                         }
 
+                        // The logger may be declared elsewhere, as with `@Log4j2`, so its type is given instead of read from the context
                         StringJoiner template = new StringJoiner(", ", "#{any(" + LOGGER + ")}." + m.getSimpleName() + "(", ")");
                         for (int i = 0; i < messageIndex; i++) {
                             template.add("#{any(" + (TypeUtils.isAssignableTo(LEVEL, args.get(i).getType()) ? LEVEL : MARKER) + ")}");
@@ -132,13 +133,10 @@ public class ParameterizedLoggingToLambdaSuppliers extends Recipe {
                                 template.add("() -> #{any()}");
                             }
                         }
-                        List<Object> templateArgs = new ArrayList<>(args.size() + 1);
-                        templateArgs.add(m.getSelect());
-                        templateArgs.addAll(args);
                         J.MethodInvocation converted = JavaTemplate.builder(template.toString())
                                 .javaParser(JavaParser.fromJavaVersion().classpathFromResources(ctx, "log4j-api"))
                                 .build()
-                                .apply(getCursor(), m.getCoordinates().replace(), templateArgs.toArray());
+                                .apply(getCursor(), m.getCoordinates().replace(), ListUtils.concat(m.getSelect(), args).toArray());
                         // Keep the line breaks and comments around the arguments of the original call
                         JContainer<Expression> originalArgs = m.getPadding().getArguments();
                         return m.withMethodType(converted.getMethodType())

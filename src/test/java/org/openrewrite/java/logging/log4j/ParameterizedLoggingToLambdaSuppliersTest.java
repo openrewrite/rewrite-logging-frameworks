@@ -335,9 +335,9 @@ class ParameterizedLoggingToLambdaSuppliersTest implements RewriteTest {
     @Test
     void callsSupplierOverload() {
         rewriteRun(
-          spec -> spec.afterRecipe(run -> {
-              var cu = (J.CompilationUnit) run.getChangeset().getAllResults().getFirst().getAfter();
-              new JavaIsoVisitor<Integer>() {
+          spec -> spec
+            .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-api", "lombok"))
+            .afterRecipe(run -> run.getChangeset().getAllResults().forEach(result -> new JavaIsoVisitor<Integer>() {
                   @Override
                   public J.MethodInvocation visitMethodInvocation(J.MethodInvocation method, Integer p) {
                       if ("debug".equals(method.getSimpleName())) {
@@ -350,8 +350,7 @@ class ParameterizedLoggingToLambdaSuppliersTest implements RewriteTest {
                       }
                       return super.visitMethodInvocation(method, p);
                   }
-              }.visit(cu, 0);
-          }),
+              }.visit(result.getAfter(), 0))),
           //language=java
           java(
             """
@@ -373,6 +372,37 @@ class ParameterizedLoggingToLambdaSuppliersTest implements RewriteTest {
               class Test {
                   void test(Logger logger) {
                       logger.debug("{}", () -> compute());
+                  }
+
+                  String compute() {
+                      return "";
+                  }
+              }
+              """
+          ),
+          //language=java
+          java(
+            """
+              import lombok.extern.log4j.Log4j2;
+
+              @Log4j2
+              class GeneratedLogger {
+                  void test() {
+                      log.debug("{}", compute());
+                  }
+
+                  String compute() {
+                      return "";
+                  }
+              }
+              """,
+            """
+              import lombok.extern.log4j.Log4j2;
+
+              @Log4j2
+              class GeneratedLogger {
+                  void test() {
+                      log.debug("{}", () -> compute());
                   }
 
                   String compute() {
