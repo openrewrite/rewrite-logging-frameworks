@@ -304,6 +304,26 @@ class Slf4jLogShouldBeConstantTest implements RewriteTest {
     class NoChange {
 
         @Test
+        void valueOfOrToStringWithMoreArguments() {
+            //language=java
+            rewriteRun(
+              java(
+                """
+                  import org.slf4j.Logger;
+                  class A {
+                      Logger log;
+                      void method(Exception e, Object obj, String s) {
+                          log.warn(String.valueOf(e), s);
+                          log.info(obj.toString(), s);
+                          log.info(obj.toString(), s, e);
+                      }
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
         void firstParameterIsNotLiteral() {
             //language=java
             rewriteRun(
