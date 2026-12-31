@@ -287,4 +287,140 @@ class ChangeLoggersToPrivateTest implements RewriteTest {
             );
         }
     }
+
+    @Test
+    void keepLoggerInheritedByNestedClass() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+
+              class Test {
+                  static Logger log = LoggerFactory.getLogger("outer");
+
+                  static class Base {
+                      Logger log = LoggerFactory.getLogger("base");
+                  }
+
+                  static class Child extends Base {
+                      void method() {
+                          log.info("logs as base");
+                      }
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+
+              class Test {
+                  private static Logger log = LoggerFactory.getLogger("outer");
+
+                  static class Base {
+                      Logger log = LoggerFactory.getLogger("base");
+                  }
+
+                  static class Child extends Base {
+                      void method() {
+                          log.info("logs as base");
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepLoggerInheritedByInnerOrAnonymousClass() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+
+              class Test {
+                  Logger log;
+
+                  Test(String name) {
+                      log = LoggerFactory.getLogger(name);
+                  }
+
+                  class Child extends Test {
+                      Child() {
+                          super("child");
+                      }
+
+                      void method() {
+                          log.info("logs as child");
+                      }
+                  }
+              }
+              """
+          ),
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+
+              class Other {
+                  Logger log = LoggerFactory.getLogger("other");
+
+                  Other child() {
+                      return new Other() {
+                          void method() {
+                              log.info("a logger of its own");
+                          }
+                      };
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void changeLoggerReachedThroughItsOwnClass() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+
+              class Test {
+                  static Logger log = LoggerFactory.getLogger(Test.class);
+
+                  static class Child extends Test {
+                      void method(Test test) {
+                          log.info("the static field of the enclosing class");
+                          super.log.info("by its own type");
+                          test.log.info("by its own type");
+                      }
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+
+              class Test {
+                  private static Logger log = LoggerFactory.getLogger(Test.class);
+
+                  static class Child extends Test {
+                      void method(Test test) {
+                          log.info("the static field of the enclosing class");
+                          super.log.info("by its own type");
+                          test.log.info("by its own type");
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
 }
