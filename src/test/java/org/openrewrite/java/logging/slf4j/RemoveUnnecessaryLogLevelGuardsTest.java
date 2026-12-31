@@ -246,4 +246,75 @@ class RemoveUnnecessaryLogLevelGuardsTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepGuardWhereAnArgumentMayFailOrRunCode() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  Test next;
+                  String name;
+
+                  Exception failure() {
+                      return new IllegalStateException();
+                  }
+
+                  void test(Logger log, Test other, String[] names) {
+                      if (log.isDebugEnabled()) {
+                          log.debug("Name: {}", other.name);
+                      }
+                      if (log.isDebugEnabled()) {
+                          log.debug("Name: {}", this.next.name);
+                      }
+                      if (log.isDebugEnabled()) {
+                          log.debug("Count: {}", names.length);
+                      }
+                      if (log.isDebugEnabled()) {
+                          log.debug("Failure: {}", failure().getMessage());
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void removeGuardAroundFieldsThatCannotFail() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  static final String NAME = "name";
+                  String name;
+
+                  void test(Logger log) {
+                      if (log.isDebugEnabled()) {
+                          log.debug("Name: {} {} {}", this.name, Test.NAME, Test.class);
+                      }
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  static final String NAME = "name";
+                  String name;
+
+                  void test(Logger log) {
+                      log.debug("Name: {} {} {}", this.name, Test.NAME, Test.class);
+                  }
+              }
+              """
+          )
+        );
+    }
 }

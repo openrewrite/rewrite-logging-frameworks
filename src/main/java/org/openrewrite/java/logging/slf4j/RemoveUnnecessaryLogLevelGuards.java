@@ -116,8 +116,11 @@ public class RemoveUnnecessaryLogLevelGuards extends Recipe {
             }
 
             private boolean isArgumentSafe(Expression argument) {
-                if (argument instanceof J.Literal || argument instanceof J.Identifier || argument instanceof J.FieldAccess) {
+                if (argument instanceof J.Literal || argument instanceof J.Identifier) {
                     return true;
+                }
+                if (argument instanceof J.FieldAccess) {
+                    return isFieldAccessSafe((J.FieldAccess) argument);
                 }
 
                 if (argument instanceof J.Parentheses) {
@@ -128,7 +131,31 @@ public class RemoveUnnecessaryLogLevelGuards extends Recipe {
                     return false;
                 }
 
-                return GET_MESSAGE_MATCHER.matches(argument);
+                if (GET_MESSAGE_MATCHER.matches(argument)) {
+                    Expression select = ((J.MethodInvocation) argument).getSelect();
+                    return select == null || isArgumentSafe(select);
+                }
+                return false;
+            }
+
+            /**
+             * Reading a field of another object fails when that object is `null`, which the guard hides while the level is off.
+             */
+            private boolean isFieldAccessSafe(J.FieldAccess fieldAccess) {
+                if ("class".equals(fieldAccess.getSimpleName()) || "this".equals(fieldAccess.getSimpleName())) {
+                    return true;
+                }
+                Expression target = fieldAccess.getTarget();
+                if (!(target instanceof J.Identifier || target instanceof J.FieldAccess)) {
+                    return false;
+                }
+                JavaType.Variable field = fieldAccess.getName().getFieldType();
+                if (field != null && field.hasFlags(Flag.Static)) {
+                    return true;
+                }
+                String targetName = target instanceof J.Identifier ?
+                        ((J.Identifier) target).getSimpleName() : ((J.FieldAccess) target).getSimpleName();
+                return "this".equals(targetName) || "super".equals(targetName);
             }
         });
     }

@@ -62,6 +62,9 @@ public class ArgumentArrayToVarargs extends Recipe {
                                     if (arrayElements == null || arrayElements.isEmpty() || arrayElements.get(0) instanceof J.Empty) {
                                         return null; // Remove empty array argument
                                     }
+                                    if (arrayElements.size() == 1 && wouldBecomeTheArray(arrayElements.get(0))) {
+                                        return lastArg;
+                                    }
                                     return ListUtils.mapFirst(arrayElements, first -> first.withPrefix(lastArg.getPrefix()));
                                 }
                             }
@@ -70,6 +73,15 @@ public class ArgumentArrayToVarargs extends Recipe {
                     }));
                 }
                 return mi;
+            }
+
+            /**
+             * A single array of objects, or a `null`, is passed as the varargs array itself rather than as its only element.
+             */
+            private boolean wouldBecomeTheArray(Expression element) {
+                JavaType type = element.getType();
+                return type == JavaType.Primitive.Null ||
+                       type instanceof JavaType.Array && !(((JavaType.Array) type).getElemType() instanceof JavaType.Primitive);
             }
         });
     }

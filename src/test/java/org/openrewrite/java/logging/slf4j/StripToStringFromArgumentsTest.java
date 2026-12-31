@@ -16,6 +16,7 @@
 package org.openrewrite.java.logging.slf4j;
 
 import org.intellij.lang.annotations.Language;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -96,5 +97,24 @@ class StripToStringFromArgumentsTest implements RewriteTest {
         } else {
             rewriteRun(java(before, after));
         }
+    }
+
+    @Test
+    void keepToStringOnArray() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+
+              class A {
+                  void method(Logger log, Object[] values, int[] numbers) {
+                      log.info("Values: {}", values.toString());
+                      log.info("Numbers: {}", numbers.toString());
+                  }
+              }
+              """
+          )
+        );
     }
 }

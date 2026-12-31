@@ -114,6 +114,13 @@ public class ParameterizedLogging extends Recipe {
                             return m; // Skip parameterization when throwables are concatenated
                         }
 
+                        int otherArguments = regularArgs.size() - logMsgIndex;
+                        if (!placeholdersKeepTheirArguments(logMsg, otherArguments) ||
+                                otherArguments == 0 && possibleThrowable == null &&
+                                concatenationArgs.size() == 1 && isObjectArray(concatenationArgs.get(0))) {
+                            return m;
+                        }
+
                         // Build the message template
                         for (int index = 0; index < m.getArguments().size(); index++) {
                             if (index > 0) {
@@ -179,7 +186,8 @@ public class ParameterizedLogging extends Recipe {
     private static Expression removeToString(Expression arg) {
         if (arg instanceof J.MethodInvocation && TO_STRING.matches((J.MethodInvocation) arg)) {
             Expression select = ((J.MethodInvocation) arg).getSelect();
-            if (select != null && !TypeUtils.isAssignableTo("java.lang.Throwable", select.getType())) {
+            if (select != null && !TypeUtils.isAssignableTo("java.lang.Throwable", select.getType()) &&
+                !(select.getType() instanceof JavaType.Array)) {
                 return select.withPrefix(arg.getPrefix());
             }
         }
@@ -190,6 +198,58 @@ public class ParameterizedLogging extends Recipe {
         return expression instanceof J.Binary &&
                 ((J.Binary) expression).getOperator() == J.Binary.Type.Addition &&
                 TypeUtils.isString(expression.getType());
+    }
+
+    /**
+     * An array that a varargs parameter takes as all of its arguments, rather than as one of them.
+     */
+    private static boolean isObjectArray(Expression expression) {
+        return expression.getType() instanceof JavaType.Array &&
+               !(((JavaType.Array) expression.getType()).getElemType() instanceof JavaType.Primitive);
+    }
+
+    /**
+     * Whether each {@code {}} already in the message still takes the argument it took before. The concatenated values
+     * are passed after the other arguments, so all of those need their placeholders ahead of the first concatenated value.
+     * A backslash in front of a new {@code {}} would escape it.
+     */
+    private static boolean placeholdersKeepTheirArguments(Expression message, int otherArguments) {
+        List<Expression> operands = new ArrayList<>();
+        addOperands(message, operands);
+        int placeholders = 0;
+        boolean afterValue = false;
+        StringBuilder text = new StringBuilder();
+        for (Expression operand : operands) {
+            if (operand instanceof J.Literal) {
+                text.append(((J.Literal) operand).getValue());
+                continue;
+            }
+            int found = countPlaceholders(text);
+            if (text.toString().endsWith("\\") || afterValue && found > 0) {
+                return false;
+            }
+            placeholders += found;
+            afterValue = true;
+            text.setLength(0);
+        }
+        return placeholders == otherArguments && countPlaceholders(text) == 0;
+    }
+
+    private static void addOperands(Expression expression, List<Expression> operands) {
+        if (expression instanceof J.Binary && isStringConcatenation(expression)) {
+            addOperands(((J.Binary) expression).getLeft(), operands);
+            addOperands(((J.Binary) expression).getRight(), operands);
+        } else {
+            operands.add(expression);
+        }
+    }
+
+    private static int countPlaceholders(CharSequence text) {
+        int count = 0;
+        for (int i = text.toString().indexOf("{}"); i >= 0; i = text.toString().indexOf("{}", i + 2)) {
+            count++;
+        }
+        return count;
     }
 
     /**
