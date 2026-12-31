@@ -25,6 +25,7 @@ import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.logging.internal.JavaStringEscapes;
+import org.openrewrite.java.search.SemanticallyEqual;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
@@ -86,6 +87,10 @@ public class Slf4jLogShouldBeConstant extends Recipe {
                             List<Expression> originalArgsWithoutMessage = args.subList(1, args.size());
                             return method.withArguments(ListUtils.concatAll(stringFormatWithArgs, originalArgsWithoutMessage));
                         }
+                        if (args.size() > 1 && !isValueOfLoggedThrowable(args)) {
+                            // The rewrites below replace the whole argument list, which would drop the remaining arguments
+                            return super.visitMethodInvocation(method, ctx);
+                        }
                         if (STRING_VALUE_OF.matches(args.get(0))) {
                             Expression valueOf = ((J.MethodInvocation) args.get(0)).getArguments().get(0);
                             if (TypeUtils.isAssignableTo(JavaType.ShallowClass.build("java.lang.Throwable"), valueOf.getType())) {
@@ -106,6 +111,14 @@ public class Slf4jLogShouldBeConstant extends Recipe {
                 return super.visitMethodInvocation(method, ctx);
             }
         });
+    }
+
+    private static boolean isValueOfLoggedThrowable(List<Expression> args) {
+        if (args.size() != 2 || !STRING_VALUE_OF.matches(args.get(0))) {
+            return false;
+        }
+        Expression valueOf = ((J.MethodInvocation) args.get(0)).getArguments().get(0);
+        return valueOf instanceof J.Identifier && SemanticallyEqual.areEqual(valueOf, args.get(1));
     }
 
     private static boolean isConvertibleFormat(String format, int argumentCount) {
