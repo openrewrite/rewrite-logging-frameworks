@@ -46,7 +46,7 @@ public class FormattedArgumentsToVMethod {
 
         @AfterTemplate
         void after(Logger logger, String message, Object[] args, Throwable t) {
-            logger.tracev(message, args, t);
+            logger.tracev(t, message, args);
         }
     }
 
@@ -70,7 +70,7 @@ public class FormattedArgumentsToVMethod {
 
         @AfterTemplate
         void after(Logger logger, String message, Object[] args, Throwable t) {
-            logger.debugv(message, args, t);
+            logger.debugv(t, message, args);
         }
     }
 
@@ -94,7 +94,7 @@ public class FormattedArgumentsToVMethod {
 
         @AfterTemplate
         void after(Logger logger, String message, Object[] args, Throwable t) {
-            logger.infov(message, args, t);
+            logger.infov(t, message, args);
         }
     }
 
@@ -118,7 +118,7 @@ public class FormattedArgumentsToVMethod {
 
         @AfterTemplate
         void after(Logger logger, String message, Object[] args, Throwable t) {
-            logger.warnv(message, args, t);
+            logger.warnv(t, message, args);
         }
     }
 
@@ -142,7 +142,7 @@ public class FormattedArgumentsToVMethod {
 
         @AfterTemplate
         void after(Logger logger, String message, Object[] args, Throwable t) {
-            logger.errorv(message, args, t);
+            logger.errorv(t, message, args);
         }
     }
 
@@ -166,7 +166,7 @@ public class FormattedArgumentsToVMethod {
 
         @AfterTemplate
         void after(Logger logger, String message, Object[] args, Throwable t) {
-            logger.fatalv(message, args, t);
+            logger.fatalv(t, message, args);
         }
     }
 }

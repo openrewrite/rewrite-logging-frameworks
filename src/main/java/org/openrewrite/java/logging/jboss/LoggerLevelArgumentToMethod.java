@@ -114,15 +114,19 @@ public class LoggerLevelArgumentToMethod extends Recipe {
                     @Nullable
                     String extractLogLevelName(Expression expression) {
                         if (expression instanceof J.Identifier) {
-                            J.Identifier identifier = (J.Identifier) expression;
-                            if (identifier.getFieldType() != null &&
-                                    identifier.getFieldType().getOwner() instanceof JavaType.Class) {
-                                return identifier.getSimpleName();
-                            }
+                            return extractLogLevelName((J.Identifier) expression);
                         } else if (expression instanceof J.FieldAccess) {
-                            return ((J.FieldAccess) expression).getSimpleName();
+                            return extractLogLevelName(((J.FieldAccess) expression).getName());
                         }
                         return null;
+                    }
+
+                    // Another field that holds a level doesn't name a method of the logger
+                    @Nullable
+                    String extractLogLevelName(J.Identifier identifier) {
+                        return identifier.getFieldType() != null &&
+                               TypeUtils.isOfClassType(identifier.getFieldType().getOwner(), "org.jboss.logging.Logger.Level") ?
+                                identifier.getSimpleName() : null;
                     }
                 }
         );

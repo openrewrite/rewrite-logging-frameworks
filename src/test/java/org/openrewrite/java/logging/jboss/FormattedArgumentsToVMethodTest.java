@@ -58,7 +58,7 @@ class FormattedArgumentsToVMethodTest implements RewriteTest {
                   void test(Logger logger, String msg, Throwable t, Object[] formatArgs, Object o) {
                       logger.infov(msg, formatArgs);
                       logger.infov(msg, new Object[]{o});
-                      logger.infov(msg, formatArgs, t);
+                      logger.infov(t, msg, formatArgs);
                       logger.info(o, formatArgs, t);
                   }
               }
@@ -90,7 +90,7 @@ class FormattedArgumentsToVMethodTest implements RewriteTest {
               class Test {
                   void test(Logger logger, String msg, Throwable t, Object[] formatArgs, Object o) {
                       logger.%1$sv(msg, formatArgs);
-                      logger.%1$sv(msg, formatArgs, t);
+                      logger.%1$sv(t, msg, formatArgs);
                       logger.%1$s(o, formatArgs, t);
                   }
               }
