@@ -254,4 +254,28 @@ class LoggerLevelArgumentToMethodTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void noChangeIfLevelIsAnotherField() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.jboss.logging.Logger;
+
+              class Test {
+                  static final Logger.Level DEFAULT = Logger.Level.INFO;
+                  Logger.Level current = Logger.Level.DEBUG;
+
+                  void test(Logger logger, String msg) {
+                      logger.log(DEFAULT, msg);
+                      logger.log(Test.DEFAULT, msg);
+                      logger.log(this.current, msg);
+                      logger.logf(current, msg);
+                  }
+              }
+              """
+          )
+        );
+    }
 }
