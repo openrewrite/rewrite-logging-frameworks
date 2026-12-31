@@ -25,6 +25,7 @@ import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.TypeUtils;
 
 public class StripToStringFromArguments extends Recipe {
@@ -75,6 +76,8 @@ public class StripToStringFromArguments extends Recipe {
                                 J.MethodInvocation toStringInvocation = (J.MethodInvocation) arg;
                                 if (TO_STRING_MATCHER.matches(toStringInvocation.getMethodType()) &&
                                     toStringInvocation.getSelect() != null &&
+                                    // SLF4J prints the elements of an array, and takes a sole array of objects as the arguments
+                                    !(toStringInvocation.getSelect().getType() instanceof JavaType.Array) &&
                                     !(index == lastArgIndex && TypeUtils.isAssignableTo("java.lang.Throwable", toStringInvocation.getSelect().getType()))) {
                                     // Strip the `.toString()` call
                                     return toStringInvocation.getSelect().withPrefix(toStringInvocation.getPrefix());

@@ -218,4 +218,23 @@ class ArgumentArrayToVarargsTest implements RewriteTest {
             );
         }
     }
+
+    @Test
+    void singleElementThatWouldBecomeTheArray() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+              class Test {
+                  void method(Logger logger, String[] ids, Object[] values) {
+                      logger.warn("Ids: {}", new Object[]{ids});
+                      logger.warn("Values: {}", new Object[]{values});
+                      logger.warn("Null: {}", new Object[]{null});
+                  }
+              }
+              """
+          )
+        );
+    }
 }

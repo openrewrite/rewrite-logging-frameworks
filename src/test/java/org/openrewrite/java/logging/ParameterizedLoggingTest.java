@@ -1302,4 +1302,46 @@ class ParameterizedLoggingTest implements RewriteTest {
             );
         }
     }
+
+    @Test
+    void concatenationWhosePlaceholdersWouldTakeOtherArguments() {
+        rewriteRun(
+          spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger info(..)", false)),
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  static void method(Logger logger, String a, String b) {
+                      logger.info("Literal {} and " + a);
+                      logger.info(a + " and {}", b);
+                      logger.info("No placeholder " + a, b);
+                      logger.info("Dir C:\\\\" + a);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void arrayThatWouldBecomeTheArguments() {
+        rewriteRun(
+          spec -> spec.recipe(new ParameterizedLogging("org.slf4j.Logger info(..)", true)),
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  static void method(Logger logger, String[] ids) {
+                      logger.info("Ids " + ids);
+                      logger.info("Ids {}", ids.toString());
+                  }
+              }
+              """
+          )
+        );
+    }
 }
