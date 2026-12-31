@@ -124,6 +124,33 @@ class Slf4jLogShouldBeConstantTest implements RewriteTest {
         );
     }
 
+    @Test
+    void doNotUseValueOfExceptionThatIsAlsoPassed() {
+        //language=java
+        rewriteRun(
+          java(
+            """
+              import org.slf4j.Logger;
+              class Test {
+                  Logger log;
+                  void test(Exception e) {
+                      log.warn(String.valueOf(e), e);
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+              class Test {
+                  Logger log;
+                  void test(Exception e) {
+                      log.warn("Exception", e);
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/41")
     @Test
     void doNotUseToString() {
@@ -312,8 +339,9 @@ class Slf4jLogShouldBeConstantTest implements RewriteTest {
                   import org.slf4j.Logger;
                   class A {
                       Logger log;
-                      void method(Exception e, Object obj, String s) {
+                      void method(Exception e, Exception other, Object obj, String s) {
                           log.warn(String.valueOf(e), s);
+                          log.warn(String.valueOf(e), other);
                           log.info(obj.toString(), s);
                           log.info(obj.toString(), s, e);
                       }
