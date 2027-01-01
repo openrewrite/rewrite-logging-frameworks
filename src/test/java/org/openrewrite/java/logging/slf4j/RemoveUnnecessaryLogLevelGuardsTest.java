@@ -317,4 +317,56 @@ class RemoveUnnecessaryLogLevelGuardsTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepCommentsInsideGuard() {
+        //language=java
+        rewriteRun(
+          java(
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  void test(Logger log, String name) {
+                      // before the guard
+                      if (log.isDebugEnabled()) { // beside the guard
+                          // above the first
+                          log.debug("First: {}", name); // beside the first
+                          /* above the second */
+                          log.debug("Second: {}", name);
+                      }
+                      if (log.isInfoEnabled()) {
+                          log.info("Third: {}", name);
+                          // log.info("Not now");
+                      }
+                      if (log.isWarnEnabled()) {
+                          // nothing yet
+                      }
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  void test(Logger log, String name) {
+                      // before the guard
+                      // beside the guard
+                      // above the first
+                      log.debug("First: {}", name); // beside the first
+                      /* above the second */
+                      log.debug("Second: {}", name);
+                      if (log.isInfoEnabled()) {
+                          log.info("Third: {}", name);
+                          // log.info("Not now");
+                      }
+                      if (log.isWarnEnabled()) {
+                          // nothing yet
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
 }
