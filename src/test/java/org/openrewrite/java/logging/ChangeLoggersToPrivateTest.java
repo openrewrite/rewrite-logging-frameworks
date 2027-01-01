@@ -223,6 +223,23 @@ class ChangeLoggersToPrivateTest implements RewriteTest {
         }
 
         @Test
+        void loggerInAnnotationTypeShouldNotChange() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+
+                  @interface Audited {
+                      Logger logger = LoggerFactory.getLogger(Audited.class);
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
         void loggerInAbstractClassShouldNotChange() {
             rewriteRun(
               //language=java
