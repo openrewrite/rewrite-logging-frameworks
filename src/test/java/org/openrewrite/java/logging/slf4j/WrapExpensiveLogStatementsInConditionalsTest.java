@@ -869,4 +869,61 @@ class WrapExpensiveLogStatementsInConditionalsTest implements RewriteTest {
             );
         }
     }
+
+    @Test
+    void checkLevelWhereArrayElementsAreTheArguments() {
+        //language=java
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2.+")),
+          java(
+            """
+              import org.slf4j.Logger;
+
+              class A {
+                  void method(Logger log, Object[] values) {
+                      log.info("{} {}", values());
+                      log.info(message(), values);
+                  }
+
+                  void oneValue(Logger log, Object[] values) {
+                      log.info(message(), (Object) values);
+                  }
+
+                  Object[] values() {
+                      return new Object[]{"a", "b"};
+                  }
+
+                  String message() {
+                      return "{} {}";
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+
+              class A {
+                  void method(Logger log, Object[] values) {
+                      if (log.isInfoEnabled()) {
+                          log.info("{} {}", values());
+                          log.info(message(), values);
+                      }
+                  }
+
+                  void oneValue(Logger log, Object[] values) {
+                      log.atInfo().addArgument((Object) values).log(() -> message());
+                  }
+
+                  Object[] values() {
+                      return new Object[]{"a", "b"};
+                  }
+
+                  String message() {
+                      return "{} {}";
+                  }
+              }
+              """
+          )
+        );
+    }
 }
