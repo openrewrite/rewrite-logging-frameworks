@@ -66,7 +66,9 @@ public class ArgumentArrayToVarargs extends Recipe {
                                     if (arrayElements == null || arrayElements.isEmpty() || arrayElements.get(0) instanceof J.Empty) {
                                         return null; // Remove empty array argument
                                     }
-                                    if (arrayElements.size() == 1 && wouldBecomeTheArray(arrayElements.get(0))) {
+                                    if (arrayElements.size() == 1 &&
+                                        (wouldBecomeTheArray(arrayElements.get(0)) ||
+                                         wouldBecomeTheThrowable(arrayElements.get(0), mi.getMethodType()))) {
                                         return lastArg;
                                     }
                                     return ListUtils.mapFirst(arrayElements, first -> first.withPrefix(lastArg.getPrefix()));
@@ -100,6 +102,19 @@ public class ArgumentArrayToVarargs extends Recipe {
                     }
                 }
                 return false;
+            }
+
+            /**
+             * Passed on its own, an exception selects `error(String, Throwable)` instead of `error(String, Object...)`.
+             * Log4j then no longer replaces a placeholder with the exception. SLF4J logs the same either way, because it takes
+             * an exception at the end of the array for the one to log.
+             */
+            private boolean wouldBecomeTheThrowable(Expression element, JavaType.@Nullable Method method) {
+                if (method != null && TypeUtils.isAssignableTo("org.slf4j.Logger", method.getDeclaringType())) {
+                    return false;
+                }
+                JavaType type = element.unwrap().getType();
+                return type instanceof JavaType.MultiCatch || TypeUtils.isAssignableTo("java.lang.Throwable", type);
             }
 
             /**

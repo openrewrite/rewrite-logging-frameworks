@@ -286,4 +286,94 @@ class ArgumentArrayToVarargsTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void singleThrowableIsKeptForLog4j() {
+        rewriteRun(
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+            .classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2")),
+          //language=java
+          java(
+            """
+              import org.apache.logging.log4j.Level;
+              import org.apache.logging.log4j.Logger;
+              import org.apache.logging.log4j.Marker;
+
+              class Test {
+                  void method(Logger logger, Marker marker, RuntimeException e) {
+                      logger.error("Failed: {}", new Object[]{e});
+                      logger.error("Failed: {}", new Object[]{(e)});
+                      logger.error(marker, "Failed: {}", new Object[]{e});
+                      logger.log(Level.ERROR, "Failed: {}", new Object[]{e});
+                      try {
+                          method(logger, marker, e);
+                      } catch (IllegalArgumentException | IllegalStateException both) {
+                          logger.error("Failed: {}", new Object[]{both});
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void throwableAfterAnotherElementForLog4j() {
+        rewriteRun(
+          // the call keeps `error(String, Object...)` once the array is unpacked, where javac picks `error(String, Object, Object)`
+          spec -> spec.parser(JavaParser.fromJavaVersion()
+              .classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2"))
+            .recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          //language=java
+          java(
+            """
+              import org.apache.logging.log4j.Logger;
+
+              class Test {
+                  void method(Logger logger, RuntimeException e) {
+                      logger.error("Failed {}: {}", new Object[]{"a", e});
+                  }
+              }
+              """,
+            """
+              import org.apache.logging.log4j.Logger;
+
+              class Test {
+                  void method(Logger logger, RuntimeException e) {
+                      logger.error("Failed {}: {}", "a", e);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void singleThrowableForSlf4j() {
+        rewriteRun(
+          // the call keeps `error(String, Object...)` once the array is unpacked, where javac picks `error(String, Throwable)`
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  void method(Logger logger, RuntimeException e) {
+                      logger.error("Failed: {}", new Object[]{e});
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  void method(Logger logger, RuntimeException e) {
+                      logger.error("Failed: {}", e);
+                  }
+              }
+              """
+          )
+        );
+    }
 }
