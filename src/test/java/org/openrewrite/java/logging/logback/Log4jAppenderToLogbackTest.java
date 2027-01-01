@@ -139,4 +139,68 @@ class Log4jAppenderToLogbackTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepMethodsOfOtherClasses() {
+        //language=java
+        rewriteRun(
+          java(
+            """
+              import org.apache.log4j.AppenderSkeleton;
+              import org.apache.log4j.spi.LoggingEvent;
+
+              import java.io.FilterOutputStream;
+              import java.io.OutputStream;
+
+              class TrivialAppender extends AppenderSkeleton {
+                  @Override
+                  protected void append(LoggingEvent event) {
+                  }
+
+                  @Override
+                  public void close() {
+                  }
+
+                  @Override
+                  public boolean requiresLayout() {
+                      return false;
+                  }
+
+                  static class KeepsOpen extends FilterOutputStream {
+                      KeepsOpen(OutputStream out) {
+                          super(out);
+                      }
+
+                      @Override
+                      public void close() {
+                      }
+                  }
+              }
+              """,
+            """
+              import ch.qos.logback.classic.spi.ILoggingEvent;
+              import ch.qos.logback.core.AppenderBase;
+
+              import java.io.FilterOutputStream;
+              import java.io.OutputStream;
+
+              class TrivialAppender extends AppenderBase<ILoggingEvent> {
+                  @Override
+                  protected void append(ILoggingEvent event) {
+                  }
+
+                  static class KeepsOpen extends FilterOutputStream {
+                      KeepsOpen(OutputStream out) {
+                          super(out);
+                      }
+
+                      @Override
+                      public void close() {
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
 }
