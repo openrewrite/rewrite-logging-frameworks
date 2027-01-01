@@ -117,4 +117,32 @@ class StripToStringFromArgumentsTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepToStringOfSuper() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  Logger log;
+
+                  @Override
+                  public String toString() {
+                      log.debug("Base: {}", super.toString());
+                      return "Test";
+                  }
+
+                  class Inner {
+                      void test() {
+                          log.debug("Base of outer: {}", Test.super.toString());
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
 }

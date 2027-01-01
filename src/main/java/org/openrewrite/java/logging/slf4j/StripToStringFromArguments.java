@@ -24,6 +24,7 @@ import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.UsesMethod;
+import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.TypeUtils;
@@ -76,6 +77,7 @@ public class StripToStringFromArguments extends Recipe {
                                 J.MethodInvocation toStringInvocation = (J.MethodInvocation) arg;
                                 if (TO_STRING_MATCHER.matches(toStringInvocation.getMethodType()) &&
                                     toStringInvocation.getSelect() != null &&
+                                    !isSuper(toStringInvocation.getSelect()) &&
                                     // SLF4J prints the elements of an array, and takes a sole array of objects as the arguments
                                     !(toStringInvocation.getSelect().getType() instanceof JavaType.Array) &&
                                     !(index == lastArgIndex && TypeUtils.isAssignableTo("java.lang.Throwable", toStringInvocation.getSelect().getType()))) {
@@ -85,6 +87,15 @@ public class StripToStringFromArguments extends Recipe {
                             }
                             return arg;
                         }));
+                    }
+
+                    /**
+                     * `super` is no value of its own, and passing `this` would log what an override returns.
+                     */
+                    private boolean isSuper(Expression select) {
+                        J.Identifier name = select instanceof J.FieldAccess ? ((J.FieldAccess) select).getName() :
+                                select instanceof J.Identifier ? (J.Identifier) select : null;
+                        return name != null && "super".equals(name.getSimpleName());
                     }
                 });
     }
