@@ -22,6 +22,8 @@ import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
+import org.openrewrite.java.tree.JavaType;
+import org.openrewrite.java.tree.TypeUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -93,7 +95,19 @@ public class MessageFormatToParameterizedLogging extends AbstractFormatToParamet
         }
 
         int maxIndex = indices.last();
-        return formatArgs.size() == maxIndex + 2;
+        return formatArgs.size() == maxIndex + 2 &&
+               formatArgs.stream().skip(1).noneMatch(MessageFormatToParameterizedLogging::isFormattedForLocale);
+    }
+
+    /**
+     * `MessageFormat` prints a number or date in the format of the locale, such as `12,345`, where SLF4J prints `12345`.
+     */
+    private static boolean isFormattedForLocale(Expression argument) {
+        JavaType type = argument.getType();
+        if (type instanceof JavaType.Primitive) {
+            return ((JavaType.Primitive) type).isNumeric() && type != JavaType.Primitive.Char;
+        }
+        return TypeUtils.isAssignableTo("java.lang.Number", type) || TypeUtils.isAssignableTo("java.util.Date", type);
     }
 
     @Override

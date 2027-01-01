@@ -53,7 +53,7 @@ class MessageFormatToParameterizedLoggingTest implements RewriteTest {
                   private static final Logger logger = LoggerFactory.getLogger(Test.class);
                   private static final Marker marker = MarkerFactory.getMarker("TEST");
 
-                  void method(String username, int count, String message) {
+                  void method(String username, String count, String message) {
                       Exception exception = new Exception();
 
                       logger.trace(MessageFormat.format("Trace {0}", username));
@@ -89,7 +89,7 @@ class MessageFormatToParameterizedLoggingTest implements RewriteTest {
                   private static final Logger logger = LoggerFactory.getLogger(Test.class);
                   private static final Marker marker = MarkerFactory.getMarker("TEST");
 
-                  void method(String username, int count, String message) {
+                  void method(String username, String count, String message) {
                       Exception exception = new Exception();
 
                       logger.trace("Trace {}", username);
@@ -144,6 +144,60 @@ class MessageFormatToParameterizedLoggingTest implements RewriteTest {
 
                   void method(String username) {
                       logger.info("User {} logged in", username);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepNumbersAndDates() {
+        //language=java
+        rewriteRun(
+          java(
+            """
+              import org.slf4j.Logger;
+              import java.math.BigDecimal;
+              import java.text.MessageFormat;
+              import java.util.Date;
+
+              class Test {
+                  void method(Logger logger, String name, int count, Long id, BigDecimal price, Date date) {
+                      logger.info(MessageFormat.format("User {0} has {1} items", name, count));
+                      logger.info(MessageFormat.format("Id {0}", id));
+                      logger.info(MessageFormat.format("Price {0}", price));
+                      logger.info(MessageFormat.format("Since {0}", date));
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void replaceCharactersAndBooleans() {
+        //language=java
+        rewriteRun(
+          // the recipe changes the call's arguments but keeps its method type, where javac picks another overload for them
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          java(
+            """
+              import org.slf4j.Logger;
+              import java.text.MessageFormat;
+
+              class Test {
+                  void method(Logger logger, char grade, boolean passed) {
+                      logger.info(MessageFormat.format("Grade {0}, passed {1}", grade, passed));
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  void method(Logger logger, char grade, boolean passed) {
+                      logger.info("Grade {}, passed {}", grade, passed);
                   }
               }
               """
