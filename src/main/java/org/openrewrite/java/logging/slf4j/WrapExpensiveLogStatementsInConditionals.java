@@ -105,7 +105,7 @@ public class WrapExpensiveLogStatementsInConditionals extends Recipe {
                                 m.getArguments().stream().noneMatch(LogArguments::hasSideEffects)) {
 
                             // Check if we should use fluent API (SLF4J 2.0+) or if-statements (SLF4J 1.x)
-                            if (supportsFluentApi(m) && lambdasCanTakeExpensiveArguments(m)) {
+                            if (supportsFluentApi(m) && !passesArgumentsAsArray(m) && lambdasCanTakeExpensiveArguments(m)) {
                                 return convertToFluentApi(m, ctx);
                             }
                             // Use the traditional if-statement approach for SLF4J 1.x
@@ -211,6 +211,20 @@ public class WrapExpensiveLogStatementsInConditionals extends Recipe {
                 .anyMatch(m -> "atInfo".equals(m.getName()) ||
                               "atDebug".equals(m.getName()) ||
                               "atTrace".equals(m.getName()));
+    }
+
+    /**
+     * The logger takes the elements of such an array as its arguments, where {@code addArgument} adds one argument.
+     */
+    private static boolean passesArgumentsAsArray(J.MethodInvocation logMethod) {
+        JavaType.Method type = logMethod.getMethodType();
+        List<Expression> args = logMethod.getArguments();
+        if (type == null || args.size() != type.getParameterTypes().size() ||
+            !(type.getParameterTypes().get(args.size() - 1) instanceof JavaType.Array)) {
+            return false;
+        }
+        JavaType last = args.get(args.size() - 1).getType();
+        return last instanceof JavaType.Array && !(((JavaType.Array) last).getElemType() instanceof JavaType.Primitive);
     }
 
     /**
