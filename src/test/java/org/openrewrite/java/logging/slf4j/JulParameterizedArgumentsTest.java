@@ -415,6 +415,40 @@ class JulParameterizedArgumentsTest implements RewriteTest {
         );
     }
 
+    @Test
+    void placeholderWithFormatLeadsToPartialConversion() {
+        rewriteRun(
+          // SLF4J has no placeholder with a format, so the call is left for a person to finish
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().compilableOutput(false).build()),
+          // language=java
+          java(
+            """
+              import java.util.logging.Level;
+              import java.util.logging.Logger;
+
+              class Test {
+                  void method(Logger logger, int count) {
+                      logger.log(Level.INFO, "Count {0,number,#}", count);
+                      logger.log(Level.INFO, "Count {0} of {1, number}", new Object[]{count, 5});
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+
+              import java.util.logging.Level;
+
+              class Test {
+                  void method(Logger logger, int count) {
+                      logger.log(Level.INFO, "Count {0,number,#}", count);
+                      logger.log(Level.INFO, "Count {0} of {1, number}", new Object[]{count, 5});
+                  }
+              }
+              """
+          )
+        );
+    }
+
     @Issue("https://github.com/openrewrite/rewrite-logging-frameworks/issues/273")
     @Nested
     class EscapedCharactersInFormatString {
