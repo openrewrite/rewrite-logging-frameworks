@@ -553,6 +553,12 @@ recipeList:
       methodPattern: org.slf4j.MDC get(..)
       fullyQualifiedTargetTypeName: org.apache.logging.log4j.ThreadContext
   - org.openrewrite.java.ChangeMethodTargetToStatic:
+      methodPattern: org.slf4j.MDC getCopyOfContextMap()
+      fullyQualifiedTargetTypeName: org.apache.logging.log4j.ThreadContext
+  - org.openrewrite.java.ChangeMethodName:
+      methodPattern: org.apache.logging.log4j.ThreadContext getCopyOfContextMap()
+      newMethodName: getContext
+  - org.openrewrite.java.ChangeMethodTargetToStatic:
       methodPattern: org.slf4j.MDC remove(..)
       fullyQualifiedTargetTypeName: org.apache.logging.log4j.ThreadContext
   # Method name changes:
@@ -564,6 +570,9 @@ recipeList:
   - org.openrewrite.java.ChangeMethodName:
       methodPattern: org.slf4j.spi.LoggingEventBuilder setCause(..)
       newMethodName: withThrowable
+  - org.openrewrite.java.ReplaceConstantWithAnotherConstant:
+      existingFullyQualifiedConstantName: org.slf4j.Logger.ROOT_LOGGER_NAME
+      fullyQualifiedConstantName: org.apache.logging.log4j.LogManager.ROOT_LOGGER_NAME
   # Change types
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.slf4j.Logger

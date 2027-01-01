@@ -138,6 +138,49 @@ class Slf4jToLog4jTest implements RewriteTest {
     }
 
     @Test
+    void contextMapAndRootLoggerName() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+              import org.slf4j.MDC;
+
+              import java.util.Map;
+
+              class Test {
+                  Map<String, String> context() {
+                      return MDC.getCopyOfContextMap();
+                  }
+
+                  Logger root() {
+                      return LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+                  }
+              }
+              """,
+            """
+              import org.apache.logging.log4j.LogManager;
+              import org.apache.logging.log4j.Logger;
+              import org.apache.logging.log4j.ThreadContext;
+
+              import java.util.Map;
+
+              class Test {
+                  Map<String, String> context() {
+                      return ThreadContext.getContext();
+                  }
+
+                  Logger root() {
+                      return LogManager.getLogger(LogManager.ROOT_LOGGER_NAME);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void logBuilder() {
         rewriteRun(
           // The migrated calls keep the flags of SLF4J's fluent API, where Log4j's LogBuilder methods are default methods
