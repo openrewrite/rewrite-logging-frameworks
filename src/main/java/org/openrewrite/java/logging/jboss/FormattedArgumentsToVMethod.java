@@ -18,6 +18,8 @@ package org.openrewrite.java.logging.jboss;
 import com.google.errorprone.refaster.annotation.AfterTemplate;
 import com.google.errorprone.refaster.annotation.BeforeTemplate;
 import org.jboss.logging.Logger;
+import org.openrewrite.java.template.Matches;
+import org.openrewrite.java.template.NotMatches;
 import org.openrewrite.java.template.RecipeDescriptor;
 
 @RecipeDescriptor(
@@ -40,7 +42,7 @@ public class FormattedArgumentsToVMethod {
 
     public static class TraceToVTraceWithThrowable {
         @BeforeTemplate
-        void before(Logger logger, String message, Object[] args, Throwable t) {
+        void before(Logger logger, @NotMatches(AssignsVariable.class) String message, @NotMatches(AssignsVariable.class) Object[] args, @Matches(LocalVariableOrNull.class) Throwable t) {
             logger.trace((Object) message, args, t);
         }
 
@@ -64,7 +66,7 @@ public class FormattedArgumentsToVMethod {
 
     public static class DebugToVDebugWithThrowable {
         @BeforeTemplate
-        void before(Logger logger, String message, Object[] args, Throwable t) {
+        void before(Logger logger, @NotMatches(AssignsVariable.class) String message, @NotMatches(AssignsVariable.class) Object[] args, @Matches(LocalVariableOrNull.class) Throwable t) {
             logger.debug((Object) message, args, t);
         }
 
@@ -88,7 +90,7 @@ public class FormattedArgumentsToVMethod {
 
     public static class InfoToVInfoWithThrowable {
         @BeforeTemplate
-        void before(Logger logger, String message, Object[] args, Throwable t) {
+        void before(Logger logger, @NotMatches(AssignsVariable.class) String message, @NotMatches(AssignsVariable.class) Object[] args, @Matches(LocalVariableOrNull.class) Throwable t) {
             logger.info((Object) message, args, t);
         }
 
@@ -112,7 +114,7 @@ public class FormattedArgumentsToVMethod {
 
     public static class WarnToVWarnWithThrowable {
         @BeforeTemplate
-        void before(Logger logger, String message, Object[] args, Throwable t) {
+        void before(Logger logger, @NotMatches(AssignsVariable.class) String message, @NotMatches(AssignsVariable.class) Object[] args, @Matches(LocalVariableOrNull.class) Throwable t) {
             logger.warn((Object) message, args, t);
         }
 
@@ -136,7 +138,7 @@ public class FormattedArgumentsToVMethod {
 
     public static class ErrorToVErrorWithThrowable {
         @BeforeTemplate
-        void before(Logger logger, String message, Object[] args, Throwable t) {
+        void before(Logger logger, @NotMatches(AssignsVariable.class) String message, @NotMatches(AssignsVariable.class) Object[] args, @Matches(LocalVariableOrNull.class) Throwable t) {
             logger.error((Object) message, args, t);
         }
 
@@ -160,7 +162,7 @@ public class FormattedArgumentsToVMethod {
 
     public static class FatalToVFatalWithThrowable {
         @BeforeTemplate
-        void before(Logger logger, String message, Object[] args, Throwable t) {
+        void before(Logger logger, @NotMatches(AssignsVariable.class) String message, @NotMatches(AssignsVariable.class) Object[] args, @Matches(LocalVariableOrNull.class) Throwable t) {
             logger.fatal((Object) message, args, t);
         }
 

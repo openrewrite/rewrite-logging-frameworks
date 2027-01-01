@@ -98,4 +98,67 @@ class FormattedArgumentsToVMethodTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepTheOrderInWhichArgumentsAreEvaluated() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.jboss.logging.Logger;
+
+              class Test {
+                  int n;
+                  Exception last;
+
+                  Object[] next() {
+                      last = new Exception();
+                      return new Object[]{n++};
+                  }
+
+                  void test(Logger logger, String msg, Exception e) {
+                      logger.info((Object) msg, new Object[]{n++}, new Exception("number " + n));
+                      logger.info((Object) msg, next(), last);
+                      logger.info((Object) msg, new Object[]{e = new Exception()}, e);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void exceptionOfACatchBlock() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.jboss.logging.Logger;
+
+              class Test {
+                  void test(Logger logger, String user) {
+                      try {
+                          System.out.println(user);
+                      } catch (RuntimeException e) {
+                          logger.error((Object) "no output for {0}", new Object[]{user.trim()}, e);
+                      }
+                  }
+              }
+              """,
+            """
+              import org.jboss.logging.Logger;
+
+              class Test {
+                  void test(Logger logger, String user) {
+                      try {
+                          System.out.println(user);
+                      } catch (RuntimeException e) {
+                          logger.errorv(e, "no output for {0}", new Object[]{user.trim()});
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
 }
