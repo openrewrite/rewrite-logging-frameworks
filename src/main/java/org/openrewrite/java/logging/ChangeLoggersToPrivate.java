@@ -163,6 +163,7 @@ public class ChangeLoggersToPrivate extends ScanningRecipe<Set<String>> {
 
                 J.ClassDeclaration classDeclaration = parent.getValue();
                 if (classDeclaration.getKind() == J.ClassDeclaration.Kind.Type.Interface ||
+                        classDeclaration.getKind() == J.ClassDeclaration.Kind.Type.Annotation ||
                         classDeclaration.hasModifier(Abstract)) {
                     return mv;
                 }
