@@ -518,4 +518,65 @@ class CompleteExceptionLoggingTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepWhereTheExceptionCanNotBeRepeated() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+
+              import java.util.List;
+              import java.util.Queue;
+              import java.util.stream.Collectors;
+
+              class TestException extends Exception {
+                  void test(Logger logger, List<Exception> exceptions, Queue<Exception> queue) {
+                      logger.error("Failed: {}", exceptions.stream().map(e -> e.getMessage()).collect(Collectors.joining()));
+                      logger.error("Failed: {}", new Object() {
+                          @Override
+                          public String toString() {
+                              Exception e = exceptions.get(0);
+                              return e.getMessage();
+                          }
+                      });
+                      logger.error("Failed: " + queue.poll().getMessage());
+                      logger.error("Failed: " + super.getMessage());
+                      logger.error(super.getMessage());
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void addTheCauseOfAnException() {
+        rewriteRun(
+          // the recipe changes the call's arguments but keeps its method type, where javac picks another overload for them
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  void test(Logger logger, Exception e) {
+                      logger.error("Failed: " + e.getCause().getMessage());
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  void test(Logger logger, Exception e) {
+                      logger.error("Failed: " + e.getCause().getMessage(), e.getCause());
+                  }
+              }
+              """
+          )
+        );
+    }
 }

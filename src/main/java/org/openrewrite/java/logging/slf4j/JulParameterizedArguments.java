@@ -59,6 +59,11 @@ public class JulParameterizedArguments extends Recipe {
 
     private static class JulParameterizedToSlf4jVisitor extends JavaIsoVisitor<ExecutionContext> {
 
+        /**
+         * A placeholder such as `{0,number,#}`, which SLF4J has no counterpart for.
+         */
+        private static final Pattern FORMATTED_PLACEHOLDER = Pattern.compile("\\{\\d+\\s*,");
+
         public static boolean isStringLiteral(Expression expression) {
             return expression instanceof J.Literal && TypeUtils.isString(((J.Literal) expression).getType());
         }
@@ -110,6 +115,9 @@ public class JulParameterizedArguments extends Recipe {
                 maybeRemoveImport("java.util.logging.Level");
 
                 String originalFormatString = requireNonNull((String) ((J.Literal) messageArgument).getValue());
+                if (FORMATTED_PLACEHOLDER.matcher(originalFormatString).find()) {
+                    return method;
+                }
                 List<Integer> originalIndices = originalLoggedArgumentIndices(originalFormatString);
                 if (!originalIndices.isEmpty()) {
                     if (originalFormatString.replace("''", "").indexOf('\'') >= 0) {

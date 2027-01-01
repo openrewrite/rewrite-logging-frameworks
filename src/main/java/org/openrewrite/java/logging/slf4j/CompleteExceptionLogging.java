@@ -23,6 +23,8 @@ import org.openrewrite.TreeVisitor;
 import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.MethodMatcher;
+import org.openrewrite.java.logging.internal.LogArguments;
+import org.openrewrite.java.search.SemanticallyEqual;
 import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.*;
 import org.openrewrite.marker.Markers;
@@ -121,6 +123,7 @@ public class CompleteExceptionLogging extends Recipe {
                     if (method.getArguments().size() == 1 &&
                         lastParameter instanceof J.MethodInvocation &&
                         ((J.MethodInvocation) lastParameter).getSelect() != null &&
+                        !isSuper(((J.MethodInvocation) lastParameter).getSelect()) &&
                         (THROWABLE_GET_MESSAGE.matches(lastParameter) ||
                          THROWABLE_GET_LOCALIZED_MESSAGE.matches(lastParameter))
                     ) {
@@ -137,14 +140,28 @@ public class CompleteExceptionLogging extends Recipe {
                             if (m.getSelect() != null &&
                                 (THROWABLE_GET_MESSAGE.matches(m) ||
                                  THROWABLE_GET_LOCALIZED_MESSAGE.matches(m))) {
-                                exceptions.add(m.getSelect());
+                                // The argument added for it evaluates the exception a second time
+                                if (!isSuper(m.getSelect()) && !LogArguments.isExpensive(m.getSelect())) {
+                                    exceptions.add(m.getSelect());
+                                }
                                 return m;
                             }
                             return super.visitMethodInvocation(m, exceptions);
                         }
+
+                        // What a lambda or class body declares is out of scope in the arguments
+                        @Override
+                        public J.Lambda visitLambda(J.Lambda lambda, List<Expression> exceptions) {
+                            return lambda;
+                        }
+
+                        @Override
+                        public J.Block visitBlock(J.Block block, List<Expression> exceptions) {
+                            return block;
+                        }
                     }.reduce(method, new ArrayList<>()).stream().findFirst();
 
-                    if (!maybeException.isPresent()) {
+                    if (!maybeException.isPresent() || SemanticallyEqual.areEqual(maybeException.get(), lastParameter)) {
                         return method;
                     }
 
@@ -173,6 +190,10 @@ public class CompleteExceptionLogging extends Recipe {
                 return method;
             }
         });
+    }
+
+    private static boolean isSuper(Expression expression) {
+        return expression instanceof J.Identifier && "super".equals(((J.Identifier) expression).getSimpleName());
     }
 
     private static String removeLastPlaceholder(String s) {

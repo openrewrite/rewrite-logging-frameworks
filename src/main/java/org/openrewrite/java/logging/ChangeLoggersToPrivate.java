@@ -148,6 +148,7 @@ public class ChangeLoggersToPrivate extends ScanningRecipe<Set<String>> {
                 if (mv.getTypeExpression() == null ||
                         !isLoggerType(mv.getTypeExpression().getType()) ||
                         mv.hasModifier(J.Modifier.Type.Private) ||
+                        isOpenOrOverrides(mv) ||
                         isReferencedFromOtherClasses(mv, referencedFromOtherClasses)) {
                     return mv;
                 }
@@ -164,6 +165,7 @@ public class ChangeLoggersToPrivate extends ScanningRecipe<Set<String>> {
 
                 J.ClassDeclaration classDeclaration = parent.getValue();
                 if (classDeclaration.getKind() == J.ClassDeclaration.Kind.Type.Interface ||
+                        classDeclaration.getKind() == J.ClassDeclaration.Kind.Type.Annotation ||
                         classDeclaration.hasModifier(Abstract)) {
                     return mv;
                 }
@@ -214,6 +216,18 @@ public class ChangeLoggersToPrivate extends ScanningRecipe<Set<String>> {
             }
         }
         return true;
+    }
+
+    /**
+     * Kotlin allows neither modifier on a private property.
+     */
+    private static boolean isOpenOrOverrides(J.VariableDeclarations mv) {
+        for (J.Modifier modifier : mv.getModifiers()) {
+            if ("open".equals(modifier.getKeyword()) || "override".equals(modifier.getKeyword())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isReferencedFromOtherClasses(J.VariableDeclarations mv, Set<String> referencedFromOtherClasses) {

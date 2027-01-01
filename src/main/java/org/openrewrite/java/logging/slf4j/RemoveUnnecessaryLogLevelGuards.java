@@ -31,6 +31,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
@@ -62,16 +63,35 @@ public class RemoveUnnecessaryLogLevelGuards extends Recipe {
                         J.If ifStmt = (J.If) stmt;
                         String ifStatementWhitespace = ifStmt.getPrefix().getLastWhitespace();
                         String whitespace = ifStatementWhitespace.substring(Math.max(0, ifStatementWhitespace.lastIndexOf('\n')));
-                        List<Statement> bodyStatements = ListUtils.map(extractStatements(ifStmt.getThenPart()), st -> st.withPrefix(Space.build(whitespace, emptyList())));
-                        return ListUtils.mapFirst(bodyStatements, first -> first.withPrefix(ifStmt.getPrefix()));
+                        List<Statement> bodyStatements = ListUtils.map(extractStatements(ifStmt.getThenPart()), st -> st.withPrefix(unindent(st.getPrefix(), whitespace)));
+                        return ListUtils.mapFirst(bodyStatements, first -> first.withPrefix(ifStmt.getPrefix()
+                                .withComments(ListUtils.concatAll(ifStmt.getPrefix().getComments(), first.getPrefix().getComments()))));
                     }
                     return stmt;
 
                 }));
             }
 
+            /**
+             * Puts the lines of a prefix at the indentation of the guard, and keeps its comments.
+             */
+            private Space unindent(Space prefix, String whitespace) {
+                if (prefix.getComments().isEmpty()) {
+                    return Space.build(whitespace, emptyList());
+                }
+                // A line comment needs the line break after it, even where the guard does not start on a line of its own
+                UnaryOperator<String> indent = old -> old.contains("\n") && whitespace.contains("\n") ? whitespace : old;
+                return prefix.withWhitespace(indent.apply(prefix.getWhitespace()))
+                        .withComments(ListUtils.map(prefix.getComments(), comment -> comment.withSuffix(indent.apply(comment.getSuffix()))));
+            }
+
+            private boolean hasCommentAfterStatements(Statement thenPart) {
+                return thenPart instanceof J.Block && !((J.Block) thenPart).getEnd().getComments().isEmpty();
+            }
+
             private boolean shouldRemoveGuard(J.If ifStatement) {
-                if (ifStatement.getElsePart() == null && IS_X_ENABLED.matches(ifStatement.getIfCondition().getTree())) {
+                if (ifStatement.getElsePart() == null && !hasCommentAfterStatements(ifStatement.getThenPart()) &&
+                    IS_X_ENABLED.matches(ifStatement.getIfCondition().getTree())) {
                     J.MethodInvocation guard = (J.MethodInvocation) ifStatement.getIfCondition().getTree();
                     List<Statement> statements = extractStatements(ifStatement.getThenPart());
                     for (Statement stmt : statements) {

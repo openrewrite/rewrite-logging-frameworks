@@ -20,10 +20,12 @@ import org.junit.jupiter.api.Test;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
+import org.openrewrite.kotlin.KotlinParser;
 import org.openrewrite.test.RecipeSpec;
 import org.openrewrite.test.RewriteTest;
 
 import static org.openrewrite.java.Assertions.java;
+import static org.openrewrite.kotlin.Assertions.kotlin;
 
 class ChangeLoggersToPrivateTest implements RewriteTest {
 
@@ -216,6 +218,23 @@ class ChangeLoggersToPrivateTest implements RewriteTest {
 
                   interface Constants {
                       Logger logger = LoggerFactory.getLogger(Constants.class);
+                  }
+                  """
+              )
+            );
+        }
+
+        @Test
+        void loggerInAnnotationTypeShouldNotChange() {
+            rewriteRun(
+              //language=java
+              java(
+                """
+                  import org.slf4j.Logger;
+                  import org.slf4j.LoggerFactory;
+
+                  @interface Audited {
+                      Logger logger = LoggerFactory.getLogger(Audited.class);
                   }
                   """
               )
@@ -482,6 +501,44 @@ class ChangeLoggersToPrivateTest implements RewriteTest {
               enum Color {
                   RED;
                   private static final Logger LOGGER = LoggerFactory.getLogger(Color.class);
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepKotlinPropertyThatIsOpenOrOverrides() {
+        rewriteRun(
+          spec -> spec.parser(KotlinParser.builder().classpathFromResources(new InMemoryExecutionContext(), "slf4j-api-2")),
+          //language=kotlin
+          kotlin(
+            """
+              import org.slf4j.Logger
+              import org.slf4j.LoggerFactory
+
+              interface Logs {
+                  val logger: Logger
+              }
+
+              open class Test : Logs {
+                  override val logger: Logger = LoggerFactory.getLogger("logs")
+                  open val other: Logger = LoggerFactory.getLogger("other")
+                  val own: Logger = LoggerFactory.getLogger("own")
+              }
+              """,
+            """
+              import org.slf4j.Logger
+              import org.slf4j.LoggerFactory
+
+              interface Logs {
+                  val logger: Logger
+              }
+
+              open class Test : Logs {
+                  override val logger: Logger = LoggerFactory.getLogger("logs")
+                  open val other: Logger = LoggerFactory.getLogger("other")
+                  private val own: Logger = LoggerFactory.getLogger("own")
               }
               """
           )
