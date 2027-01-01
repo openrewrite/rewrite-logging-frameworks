@@ -131,4 +131,69 @@ class Log4jLayoutToLogbackTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepMethodsOfOtherClasses() {
+        //language=java
+        rewriteRun(
+          java(
+            """
+              import org.apache.log4j.Layout;
+              import org.apache.log4j.spi.LoggingEvent;
+
+              class TrivialLayout extends Layout {
+                  @Override
+                  public void activateOptions() {
+                  }
+
+                  @Override
+                  public String format(LoggingEvent event) {
+                      return "";
+                  }
+
+                  @Override
+                  public boolean ignoresThrowable() {
+                      return true;
+                  }
+
+                  static class Options {
+                      public void activateOptions() {
+                          throw new IllegalStateException();
+                      }
+                  }
+
+                  static class NoOptions extends Options {
+                      @Override
+                      public void activateOptions() {
+                      }
+                  }
+              }
+              """,
+            """
+              import ch.qos.logback.classic.spi.ILoggingEvent;
+              import ch.qos.logback.core.LayoutBase;
+
+              class TrivialLayout extends LayoutBase<ILoggingEvent> {
+
+                  @Override
+                  public String doLayout(ILoggingEvent event) {
+                      return "";
+                  }
+
+                  static class Options {
+                      public void activateOptions() {
+                          throw new IllegalStateException();
+                      }
+                  }
+
+                  static class NoOptions extends Options {
+                      @Override
+                      public void activateOptions() {
+                      }
+                  }
+              }
+              """
+          )
+        );
+    }
 }
