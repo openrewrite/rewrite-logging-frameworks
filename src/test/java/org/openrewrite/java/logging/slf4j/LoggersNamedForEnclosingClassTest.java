@@ -410,4 +410,47 @@ class LoggersNamedForEnclosingClassTest implements RewriteTest {
             );
         }
     }
+
+    @Test
+    void keepGetClassOfAnonymousClass() {
+        //language=java
+        rewriteRun(
+          java(
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+
+              final class Test {
+                  final Logger own = LoggerFactory.getLogger(getClass());
+                  final Object anonymous = new Object() {
+                      final Logger field = LoggerFactory.getLogger(getClass());
+
+                      @Override
+                      public String toString() {
+                          LoggerFactory.getLogger(this.getClass()).info("text");
+                          return "";
+                      }
+                  };
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+
+              final class Test {
+                  final Logger own = LoggerFactory.getLogger(Test.class);
+                  final Object anonymous = new Object() {
+                      final Logger field = LoggerFactory.getLogger(getClass());
+
+                      @Override
+                      public String toString() {
+                          LoggerFactory.getLogger(this.getClass()).info("text");
+                          return "";
+                      }
+                  };
+              }
+              """
+          )
+        );
+    }
 }

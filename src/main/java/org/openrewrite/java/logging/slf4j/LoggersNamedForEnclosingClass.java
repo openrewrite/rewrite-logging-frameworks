@@ -16,6 +16,7 @@
 package org.openrewrite.java.logging.slf4j;
 
 import lombok.Getter;
+import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -85,7 +86,7 @@ public class LoggersNamedForEnclosingClass extends Recipe {
 
                 Expression firstArgument = mi.getArguments().get(0);
                 if (isThisClass(firstArgument) || isThisGetClass(firstArgument)) {
-                    if (firstEnclosingClass.hasModifier(J.Modifier.Type.Final)) {
+                    if (firstEnclosingClass.hasModifier(J.Modifier.Type.Final) && !isInAnonymousClass()) {
                         return replaceMethodArgument(mi, firstEnclosingClass);
                     }
                 } else if (isClassLiteral(firstArgument) &&
@@ -97,6 +98,22 @@ public class LoggersNamedForEnclosingClass extends Recipe {
                 }
 
                 return mi;
+            }
+
+            /**
+             * There, `getClass()` is the anonymous class and not the class around it.
+             */
+            private boolean isInAnonymousClass() {
+                Cursor body = getCursor().dropParentUntil(it -> it == Cursor.ROOT_VALUE || it instanceof J.ClassDeclaration ||
+                        it instanceof J.Block);
+                while (body.getValue() instanceof J.Block) {
+                    if (body.getParentTreeCursor().getValue() instanceof J.NewClass) {
+                        return true;
+                    }
+                    body = body.dropParentUntil(it -> it == Cursor.ROOT_VALUE || it instanceof J.ClassDeclaration ||
+                            it instanceof J.Block);
+                }
+                return false;
             }
 
             private boolean isThisGetClass(Expression argument) {
