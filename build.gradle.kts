@@ -32,6 +32,7 @@ dependencies {
     implementation("org.openrewrite:rewrite-java")
     implementation("org.openrewrite:rewrite-groovy")
     implementation("org.openrewrite:rewrite-xml")
+    implementation("org.openrewrite:rewrite-properties")
     implementation("org.openrewrite:rewrite-maven")
     implementation("org.openrewrite:rewrite-gradle")
     implementation("org.openrewrite.recipe:rewrite-java-dependencies:${rewriteVersion}")
@@ -51,12 +52,13 @@ dependencies {
 
     testImplementation("org.openrewrite:rewrite-kotlin")
     testImplementation("org.openrewrite:rewrite-maven")
-    testImplementation("org.openrewrite:rewrite-properties")
     testImplementation("org.openrewrite:rewrite-gradle")
     testImplementation("org.openrewrite.gradle.tooling:model:${rewriteVersion}")
     testImplementation("org.openrewrite:rewrite-test")
 
     testImplementation("org.assertj:assertj-core:latest.release")
+    // Loads the converted Log4j 1.x configuration files
+    testImplementation("org.apache.logging.log4j:log4j-core:2.+")
     testRuntimeOnly(gradleApi())
 }
 
