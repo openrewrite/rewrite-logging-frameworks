@@ -25,6 +25,7 @@ import org.openrewrite.java.JavaTemplate;
 import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.MethodMatcher;
 import org.openrewrite.java.logging.internal.JavaStringEscapes;
+import org.openrewrite.java.logging.internal.LogArguments;
 import org.openrewrite.java.search.SemanticallyEqual;
 import org.openrewrite.java.search.UsesMethod;
 import org.openrewrite.java.tree.Expression;
@@ -76,6 +77,10 @@ public class Slf4jLogShouldBeConstant extends Recipe {
                                 return method;
                             }
                             String updatedStrFormat = FORMAT_SPECIFIER_PATTERN.matcher(strFormat).replaceAll(SLF4J_FORMAT_SPECIFIER);
+                            if (!LogArguments.keepsFormattedText(updatedStrFormat,
+                                    stringFormat.getArguments().subList(1, stringFormat.getArguments().size()), args.size() == 1)) {
+                                return method;
+                            }
                             List<Expression> stringFormatWithArgs = ListUtils.map(stringFormat.getArguments(), (n, arg) -> {
                                 if (n == 0) {
                                     J.Literal str = (J.Literal) arg;

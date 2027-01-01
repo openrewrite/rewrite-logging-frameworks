@@ -245,4 +245,24 @@ class StringFormatToParameterizedLoggingTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepWhereSlf4jLogsOtherText() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  void test(Logger log, Exception e, int[] numbers, String name) {
+                      log.warn(String.format("Failed: %s", e));
+                      log.warn(String.format("Numbers %s", numbers));
+                      log.warn(String.format("C:\\\\%s", name));
+                  }
+              }
+              """
+          )
+        );
+    }
 }

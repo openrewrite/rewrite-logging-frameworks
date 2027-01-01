@@ -23,6 +23,7 @@ import org.openrewrite.Recipe;
 import org.openrewrite.TreeVisitor;
 import org.openrewrite.java.JavaVisitor;
 import org.openrewrite.java.logging.internal.JavaStringEscapes;
+import org.openrewrite.java.logging.internal.LogArguments;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
@@ -94,6 +95,10 @@ public abstract class AbstractFormatToParameterizedLogging extends Recipe {
                 }
 
                 String slf4jTemplate = convertToSlf4jTemplate(formatString);
+                if (!LogArguments.keepsFormattedText(slf4jTemplate, formatArgs.subList(1, formatArgs.size()),
+                        formatArgIndex == args.size() - 1)) {
+                    return m;
+                }
 
                 List<Expression> newArgs = buildNewArguments(args, formatArgIndex, slf4jTemplate, formatArgs);
 
