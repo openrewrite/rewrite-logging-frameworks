@@ -17,6 +17,7 @@ package org.openrewrite.java.logging.jboss;
 
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
+import org.openrewrite.Cursor;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -29,6 +30,7 @@ import org.openrewrite.java.search.UsesType;
 import org.openrewrite.java.tree.Expression;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
+import org.openrewrite.java.tree.Statement;
 import org.openrewrite.java.tree.TypeUtils;
 
 import java.util.List;
@@ -36,6 +38,7 @@ import java.util.List;
 import static java.util.Objects.requireNonNull;
 
 public class LoggerLevelArgumentToMethod extends Recipe {
+    private static final String LOGGER = "org.jboss.logging.Logger";
     private static final MethodMatcher LOG_MATCHER = new MethodMatcher("org.jboss.logging.Logger log(*,*,..)", true);
     private static final MethodMatcher LOGF_MATCHER = new MethodMatcher("org.jboss.logging.Logger logf(*,*,..)", true);
     private static final MethodMatcher LOGV_MATCHER = new MethodMatcher("org.jboss.logging.Logger logv(*,*,..)", true);
@@ -95,7 +98,7 @@ public class LoggerLevelArgumentToMethod extends Recipe {
                         }
 
                         // If we can't extract a log level name, we don't change the method call
-                        if (logLevelName == null) {
+                        if (logLevelName == null || isOverridden(m, logLevelName.toLowerCase())) {
                             return m;
                         }
 
@@ -107,8 +110,50 @@ public class LoggerLevelArgumentToMethod extends Recipe {
                         maybeRemoveImport("org.jboss.logging.Logger.Level");
                         return m
                                 .withArguments(updatedArguments)
-                                .withMethodType(updatedMethodType)
-                                .withName(m.getName().withSimpleName(logLevelName.toLowerCase()));
+                                .withName(m.getName().withSimpleName(logLevelName.toLowerCase()))
+                                .withMethodType(updatedMethodType);
+                    }
+
+                    /**
+                     * A subclass of `Logger` can override `info` to do something else than `log(Level.INFO, ..)`, or to call it.
+                     */
+                    private boolean isOverridden(J.MethodInvocation log, String levelMethod) {
+                        if (log.getSelect() != null) {
+                            return isOverridden(log.getSelect().getType(), levelMethod);
+                        }
+                        for (Cursor c = getCursor(); c != null; c = c.getParent()) {
+                            JavaType type = null;
+                            if (c.getValue() instanceof J.ClassDeclaration) {
+                                type = ((J.ClassDeclaration) c.getValue()).getType();
+                            } else if (c.getValue() instanceof J.NewClass && ((J.NewClass) c.getValue()).getBody() != null) {
+                                // An anonymous class can override the method without a type that says so
+                                for (Statement statement : ((J.NewClass) c.getValue()).getBody().getStatements()) {
+                                    if (statement instanceof J.MethodDeclaration &&
+                                        levelMethod.equals(((J.MethodDeclaration) statement).getSimpleName())) {
+                                        return true;
+                                    }
+                                }
+                                type = ((J.NewClass) c.getValue()).getType();
+                            }
+                            if (TypeUtils.isAssignableTo(LOGGER, type)) {
+                                return isOverridden(type, levelMethod);
+                            }
+                        }
+                        return true;
+                    }
+
+                    private boolean isOverridden(@Nullable JavaType logger, String levelMethod) {
+                        JavaType.FullyQualified type = TypeUtils.asFullyQualified(logger);
+                        while (type != null && !TypeUtils.isOfClassType(type, LOGGER)) {
+                            for (JavaType.Method method : type.getMethods()) {
+                                if (levelMethod.equals(method.getName())) {
+                                    return true;
+                                }
+                            }
+                            type = type.getSupertype();
+                        }
+                        // Without a path up to `Logger` nothing is known about the methods in between
+                        return type == null;
                     }
 
                     @Nullable

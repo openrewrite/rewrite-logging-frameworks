@@ -278,4 +278,119 @@ class LoggerLevelArgumentToMethodTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepCallsOnALoggerThatOverridesTheLevelMethod() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.jboss.logging.Logger;
+
+              abstract class PrefixLogger extends Logger {
+                  PrefixLogger(String name) {
+                      super(name);
+                  }
+
+                  @Override
+                  public void info(Object message) {
+                      log(Level.INFO, "prefix " + message);
+                  }
+
+                  void test(PrefixLogger other) {
+                      this.log(Level.INFO, "this");
+                      other.log(Level.INFO, "other");
+                      Runnable later = new Runnable() {
+                          @Override
+                          public void run() {
+                              log(Level.INFO, "later");
+                          }
+                      };
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepCallsInAnAnonymousLoggerThatOverridesTheLevelMethod() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.jboss.logging.Logger;
+
+              class Test {
+                  Logger logger = new Logger("test") {
+                      @Override
+                      public boolean isEnabled(Level level) {
+                          return true;
+                      }
+
+                      @Override
+                      protected void doLog(Level level, String loggerClassName, Object message, Object[] parameters, Throwable thrown) {
+                      }
+
+                      @Override
+                      protected void doLogf(Level level, String loggerClassName, String format, Object[] parameters, Throwable thrown) {
+                      }
+
+                      @Override
+                      public void info(Object message) {
+                          log(Level.INFO, message);
+                      }
+                  };
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void replaceOnALoggerThatInheritsTheLevelMethod() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.jboss.logging.Logger;
+
+              abstract class ErrorPrefixLogger extends Logger {
+                  ErrorPrefixLogger(String name) {
+                      super(name);
+                  }
+
+                  @Override
+                  public void error(Object message) {
+                      super.error("prefix " + message);
+                  }
+
+                  void test(ErrorPrefixLogger other) {
+                      log(Level.INFO, "unqualified");
+                      other.log(Level.INFO, "other");
+                  }
+              }
+              """,
+            """
+              import org.jboss.logging.Logger;
+
+              abstract class ErrorPrefixLogger extends Logger {
+                  ErrorPrefixLogger(String name) {
+                      super(name);
+                  }
+
+                  @Override
+                  public void error(Object message) {
+                      super.error("prefix " + message);
+                  }
+
+                  void test(ErrorPrefixLogger other) {
+                      info("unqualified");
+                      other.info("other");
+                  }
+              }
+              """
+          )
+        );
+    }
 }
