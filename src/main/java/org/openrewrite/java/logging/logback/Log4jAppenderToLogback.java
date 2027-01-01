@@ -74,25 +74,24 @@ public class Log4jAppenderToLogback extends Recipe {
                         if (usesLayout) {
                             cd = addLayout(cd, ctx);
                         }
-                    }
 
-                    cd = cd.withBody(cd.getBody().withStatements(ListUtils.map(cd.getBody().getStatements(), statement -> {
-                        if (statement instanceof J.MethodDeclaration) {
-                            J.MethodDeclaration method = (J.MethodDeclaration) statement;
-                            if ("requiresLayout".equals(method.getSimpleName())) {
-                                return null;
-                            }
-                            if ("close".equals(method.getSimpleName())) {
-                                if (method.getBody() != null && method.getBody().getStatements().isEmpty()) {
+                        cd = cd.withBody(cd.getBody().withStatements(ListUtils.map(cd.getBody().getStatements(), statement -> {
+                            if (statement instanceof J.MethodDeclaration) {
+                                J.MethodDeclaration method = (J.MethodDeclaration) statement;
+                                if ("requiresLayout".equals(method.getSimpleName())) {
                                     return null;
                                 }
+                                if ("close".equals(method.getSimpleName())) {
+                                    if (method.getBody() != null && method.getBody().getStatements().isEmpty()) {
+                                        return null;
+                                    }
 
-                                return method.withName(method.getName().withSimpleName("stop"));
+                                    return method.withName(method.getName().withSimpleName("stop"));
+                                }
                             }
-                        }
-                        return statement;
-                    })));
-
+                            return statement;
+                        })));
+                    }
                 }
 
                 return cd;
