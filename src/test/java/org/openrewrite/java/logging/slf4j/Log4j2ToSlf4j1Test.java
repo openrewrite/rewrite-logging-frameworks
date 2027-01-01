@@ -254,6 +254,41 @@ class Log4j2ToSlf4j1Test implements RewriteTest {
     }
 
     @Test
+    void exceptionAsMessage() {
+        //language=java
+        rewriteRun(
+          // ParameterizedLogging gives the calls method types SLF4J doesn't declare, such as error(String, Throwable) from error(Object, Throwable)
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          java(
+            """
+              import org.apache.logging.log4j.Logger;
+
+              class Test {
+                  void method(Logger logger, Exception e) {
+                      logger.error(e);
+                      logger.fatal(e.getCause());
+                      logger.warn(e, e.getCause());
+                      logger.error("failed", e);
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  void method(Logger logger, Exception e) {
+                      logger.error(String.valueOf(e));
+                      logger.error(String.valueOf(e.getCause()));
+                      logger.warn(String.valueOf(e), e.getCause());
+                      logger.error("failed", e);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void addSlf4jApiDependency() {
         rewriteRun(
           mavenProject("project",

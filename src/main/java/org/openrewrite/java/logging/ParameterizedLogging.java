@@ -145,6 +145,14 @@ public class ParameterizedLogging extends Recipe {
                         }
 
                         m = JavaTemplate.apply(escapeDollarSign(messageBuilder.toString()), new Cursor(getCursor().getParent(), m), m.getCoordinates().replaceArguments(), newArgList.toArray());
+                    } else if (isSlf4j(m) && TypeUtils.isAssignableTo("java.lang.Throwable", logMsg.getType())) {
+                        // SLF4J has no method that takes an exception as the message, and after "{}" it takes one as the
+                        // cause, which leaves the `{}` in the text
+                        m = JavaTemplate.builder((logMsgIndex == 1 ? "#{any()}, " : "") + "String.valueOf(#{any(java.lang.Object)})" +
+                                        (m.getArguments().size() - logMsgIndex == 2 ? ", #{any()}" : ""))
+                                .contextSensitive()
+                                .build()
+                                .apply(new Cursor(getCursor().getParent(), m), m.getCoordinates().replaceArguments(), m.getArguments().toArray());
                     } else if (logMsg instanceof J.Identifier && TypeUtils.isAssignableTo("java.lang.Throwable", logMsg.getType())) {
                         return m;
                     } else if (isNonStringMessage(logMsg.getType())) {
@@ -171,6 +179,11 @@ public class ParameterizedLogging extends Recipe {
                     return method;
                 }
                 return m;
+            }
+
+            private boolean isSlf4j(J.MethodInvocation m) {
+                return m.getMethodType() != null &&
+                        TypeUtils.isAssignableTo("org.slf4j.Logger", m.getMethodType().getDeclaringType());
             }
 
             private boolean isMarker(Expression expression) {
