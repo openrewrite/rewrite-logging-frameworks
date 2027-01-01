@@ -26,6 +26,7 @@ import org.openrewrite.java.tree.Flag;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.Space;
+import org.openrewrite.java.tree.Statement;
 import org.openrewrite.java.tree.TypeUtils;
 import org.openrewrite.marker.Markers;
 
@@ -167,6 +168,10 @@ public class ChangeLoggersToPrivate extends ScanningRecipe<Set<String>> {
                     return mv;
                 }
 
+                if (changesSerialVersionUid(classDeclaration)) {
+                    return mv;
+                }
+
                 List<J.Modifier> mapped = ListUtils.map(mv.getModifiers(), mod -> {
                     if (mod.getType() == J.Modifier.Type.Public ||
                             mod.getType() == J.Modifier.Type.Protected ||
@@ -188,6 +193,27 @@ public class ChangeLoggersToPrivate extends ScanningRecipe<Set<String>> {
                 return maybeAutoFormat(mv, mv.withModifiers(mapped), mv.getTypeExpression(), ctx, getCursor().getParentTreeCursor());
             }
         });
+    }
+
+    /**
+     * Java computes the version of a serializable class that declares none from its fields and their modifiers.
+     * An object written before the change could then no longer be read.
+     */
+    private static boolean changesSerialVersionUid(J.ClassDeclaration classDeclaration) {
+        if (classDeclaration.getKind() != J.ClassDeclaration.Kind.Type.Class ||
+                !TypeUtils.isAssignableTo("java.io.Serializable", classDeclaration.getType())) {
+            return false;
+        }
+        for (Statement statement : classDeclaration.getBody().getStatements()) {
+            if (statement instanceof J.VariableDeclarations) {
+                J.VariableDeclarations field = (J.VariableDeclarations) statement;
+                if (field.hasModifier(J.Modifier.Type.Static) && field.hasModifier(J.Modifier.Type.Final) &&
+                        field.getVariables().stream().anyMatch(v -> "serialVersionUID".equals(v.getSimpleName()))) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static boolean isReferencedFromOtherClasses(J.VariableDeclarations mv, Set<String> referencedFromOtherClasses) {

@@ -423,4 +423,68 @@ class ChangeLoggersToPrivateTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepFieldOfSerializableClassWithoutSerialVersionUid() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+
+              import java.io.Serializable;
+
+              class Order implements Serializable {
+                  static final Logger LOGGER = LoggerFactory.getLogger(Order.class);
+              }
+
+              class OrderException extends RuntimeException {
+                  public static final Logger LOGGER = LoggerFactory.getLogger(OrderException.class);
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void changeFieldOfSerializableClassWithSerialVersionUid() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+
+              import java.io.Serializable;
+
+              class Versioned implements Serializable {
+                  private static final long serialVersionUID = 1L;
+                  static final Logger LOGGER = LoggerFactory.getLogger(Versioned.class);
+              }
+
+              enum Color {
+                  RED;
+                  static final Logger LOGGER = LoggerFactory.getLogger(Color.class);
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+              import org.slf4j.LoggerFactory;
+
+              import java.io.Serializable;
+
+              class Versioned implements Serializable {
+                  private static final long serialVersionUID = 1L;
+                  private static final Logger LOGGER = LoggerFactory.getLogger(Versioned.class);
+              }
+
+              enum Color {
+                  RED;
+                  private static final Logger LOGGER = LoggerFactory.getLogger(Color.class);
+              }
+              """
+          )
+        );
+    }
 }
