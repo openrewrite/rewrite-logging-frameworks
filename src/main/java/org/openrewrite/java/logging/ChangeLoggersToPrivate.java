@@ -22,6 +22,7 @@ import org.openrewrite.*;
 import org.openrewrite.internal.ListUtils;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.search.UsesType;
+import org.openrewrite.java.tree.Flag;
 import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 import org.openrewrite.java.tree.Space;
@@ -62,11 +63,67 @@ public class ChangeLoggersToPrivate extends ScanningRecipe<Set<String>> {
                 JavaType.Variable fieldType = identifier.getFieldType();
                 if (fieldType != null && isLoggerType(fieldType.getType())) {
                     JavaType.FullyQualified owner = TypeUtils.asFullyQualified(fieldType.getOwner());
-                    if (owner != null && !topLevelName(owner).equals(enclosingTopLevelName())) {
+                    if (owner != null && (!topLevelName(owner).equals(enclosingTopLevelName()) ||
+                                          !isFoundWhenPrivate(identifier, fieldType, owner))) {
                         referencedFromOtherClasses.add(fieldKey(owner, fieldType.getName()));
                     }
                 }
                 return super.visitIdentifier(identifier, ctx);
+            }
+
+            /**
+             * A private field is not inherited. Within the same top level class, a reference finds it only through its own
+             * class: by a target of exactly that type, or from inside that class. A nested class that inherits the field
+             * would not compile, or would find another field of the same name.
+             */
+            private boolean isFoundWhenPrivate(J.Identifier identifier, JavaType.Variable field, JavaType.FullyQualified owner) {
+                Object parent = getCursor().getParentTreeCursor().getValue();
+                if (parent instanceof J.FieldAccess && ((J.FieldAccess) parent).getName().isScope(identifier)) {
+                    return TypeUtils.isOfClassType(((J.FieldAccess) parent).getTarget().getType(), owner.getFullyQualifiedName());
+                }
+                boolean inherited = false;
+                Object inner = null;
+                for (Cursor c = getCursor(); c != null; c = c.getParent()) {
+                    Object value = c.getValue();
+                    if (!(value instanceof J)) {
+                        continue;
+                    }
+                    JavaType.FullyQualified type = null;
+                    if (value instanceof J.ClassDeclaration) {
+                        type = ((J.ClassDeclaration) value).getType();
+                    } else if (value instanceof J.NewClass && inner != null && inner == ((J.NewClass) value).getBody()) {
+                        // The body of an anonymous class, or of an enum constant, is a subclass
+                        if (TypeUtils.isAssignableTo(owner.getFullyQualifiedName(), ((J.NewClass) value).getType())) {
+                            inherited = true;
+                        }
+                    }
+                    inner = value;
+                    if (type == null) {
+                        continue;
+                    }
+                    if (TypeUtils.isOfClassType(type, owner.getFullyQualifiedName())) {
+                        // From a subclass inside it, only a static field is the same one
+                        return !inherited || field.hasFlags(Flag.Static);
+                    }
+                    if (inherited && declaresOrInherits(type, field.getName())) {
+                        return false;
+                    }
+                    if (TypeUtils.isAssignableTo(owner.getFullyQualifiedName(), type)) {
+                        inherited = true;
+                    }
+                }
+                return false;
+            }
+
+            private boolean declaresOrInherits(JavaType.FullyQualified type, String name) {
+                for (JavaType.FullyQualified t = type; t != null; t = t.getSupertype()) {
+                    for (JavaType.Variable member : t.getMembers()) {
+                        if (name.equals(member.getName())) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
             }
 
             private String enclosingTopLevelName() {
