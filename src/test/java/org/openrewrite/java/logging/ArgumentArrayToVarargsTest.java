@@ -237,4 +237,53 @@ class ArgumentArrayToVarargsTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void arrayWithASizeHoldsNulls() {
+        rewriteRun(
+          // the call keeps `info(String, Object...)` once the empty array is dropped, where javac picks `info(String)`
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+              class Test {
+                  void method(Logger logger) {
+                      logger.info("{} {}", new Object[2]);
+                      logger.info("{} {}", new Object[0]);
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+              class Test {
+                  void method(Logger logger) {
+                      logger.info("{} {}", new Object[2]);
+                      logger.info("{} {}");
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void singleElementWhoseTypeDependsOnTheCall() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+              abstract class Test {
+                  abstract <T> T find(String name);
+
+                  void method(Logger logger, String[] ids, boolean known) {
+                      logger.warn("Found: {}", new Object[]{find("id")});
+                      logger.warn("Ids: {}", new Object[]{known ? ids : null});
+                  }
+              }
+              """
+          )
+        );
+    }
 }

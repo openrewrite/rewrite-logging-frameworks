@@ -16,6 +16,7 @@
 package org.openrewrite.java.logging;
 
 import lombok.Getter;
+import org.jspecify.annotations.Nullable;
 import org.openrewrite.ExecutionContext;
 import org.openrewrite.Preconditions;
 import org.openrewrite.Recipe;
@@ -59,6 +60,9 @@ public class ArgumentArrayToVarargs extends Recipe {
                                 // Only make changes if the method has a varargs parameter
                                 if (mi.getMethodType() == null || mi.getMethodType().hasFlags(Flag.Varargs)) {
                                     List<Expression> arrayElements = arrayArg.getInitializer();
+                                    if (arrayElements == null && !isEmptyArray(arrayArg)) {
+                                        return lastArg; // `new Object[2]` holds two nulls
+                                    }
                                     if (arrayElements == null || arrayElements.isEmpty() || arrayElements.get(0) instanceof J.Empty) {
                                         return null; // Remove empty array argument
                                     }
@@ -75,11 +79,43 @@ public class ArgumentArrayToVarargs extends Recipe {
                 return mi;
             }
 
+            private boolean isEmptyArray(J.NewArray array) {
+                if (array.getDimensions().isEmpty()) {
+                    return true;
+                }
+                Expression size = array.getDimensions().get(0).getIndex();
+                return size instanceof J.Empty || J.Literal.isLiteralValue(size, 0);
+            }
+
+            private boolean returnsTypeVariable(JavaType.@Nullable Method call) {
+                if (call == null || !TypeUtils.isObject(call.getReturnType())) {
+                    return false;
+                }
+                // The type of a call has its type variables filled in, and the declaration still has them
+                for (JavaType.Method declared : call.getDeclaringType().getMethods()) {
+                    if (declared.getName().equals(call.getName()) &&
+                        declared.getParameterTypes().size() == call.getParameterTypes().size() &&
+                        declared.getReturnType() instanceof JavaType.GenericTypeVariable) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             /**
              * A single array of objects, or a `null`, is passed as the varargs array itself rather than as its only element.
+             * So can be a conditional of these. The type of a generic call follows from the method that javac then picks.
              */
             private boolean wouldBecomeTheArray(Expression element) {
-                JavaType type = element.getType();
+                Expression e = element.unwrap();
+                if (e instanceof J.Ternary) {
+                    return wouldBecomeTheArray(((J.Ternary) e).getTruePart()) ||
+                           wouldBecomeTheArray(((J.Ternary) e).getFalsePart());
+                }
+                if (e instanceof J.MethodInvocation && returnsTypeVariable(((J.MethodInvocation) e).getMethodType())) {
+                    return true;
+                }
+                JavaType type = e.getType();
                 return type == JavaType.Primitive.Null ||
                        type instanceof JavaType.Array && !(((JavaType.Array) type).getElemType() instanceof JavaType.Primitive);
             }
