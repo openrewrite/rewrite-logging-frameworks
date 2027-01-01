@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import org.openrewrite.java.JavaIsoVisitor;
 import org.openrewrite.java.tree.*;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class LogArguments {
@@ -137,6 +138,36 @@ public final class LogArguments {
                 }
             }
         }.reduce(argument, new AtomicBoolean()).get();
+    }
+
+    /**
+     * Whether SLF4J logs the text a format call made of these arguments, once they are passed to the logger instead.
+     * It does not replace a placeholder after a backslash, prints the elements of an array, and takes an exception in
+     * the last place as the one to log a stack trace of, which leaves its placeholder without an argument.
+     *
+     * @param template the message with SLF4J's placeholders
+     * @param arguments the arguments of the format call, without its format
+     * @param last whether the logger gets no other argument after these
+     */
+    public static boolean keepsFormattedText(String template, List<Expression> arguments, boolean last) {
+        if (template.contains("\\{}")) {
+            return false;
+        }
+        for (Expression argument : arguments) {
+            if (typeWithoutCast(argument) instanceof JavaType.Array) {
+                return false;
+            }
+        }
+        return !last || arguments.isEmpty() ||
+               !TypeUtils.isAssignableTo("java.lang.Throwable", typeWithoutCast(arguments.get(arguments.size() - 1)));
+    }
+
+    private static @Nullable JavaType typeWithoutCast(Expression argument) {
+        Expression expression = argument.unwrap();
+        while (expression instanceof J.TypeCast) {
+            expression = ((J.TypeCast) expression).getExpression().unwrap();
+        }
+        return expression.getType();
     }
 
     private static boolean isSimpleGetter(J.MethodInvocation method) {

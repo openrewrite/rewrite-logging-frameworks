@@ -176,4 +176,26 @@ class MessageFormatToParameterizedLoggingTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepWhereSlf4jLogsOtherText() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.slf4j.Logger;
+
+              import java.text.MessageFormat;
+
+              class Test {
+                  void test(Logger log, Exception e, int[] numbers, String name) {
+                      log.warn(MessageFormat.format("Failed: {0}", e));
+                      log.warn(MessageFormat.format("Numbers {0}", (Object) numbers));
+                      log.warn(MessageFormat.format("C:\\\\{0}", name));
+                  }
+              }
+              """
+          )
+        );
+    }
 }
