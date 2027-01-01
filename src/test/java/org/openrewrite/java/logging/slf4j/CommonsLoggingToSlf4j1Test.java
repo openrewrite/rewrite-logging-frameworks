@@ -147,6 +147,43 @@ class CommonsLoggingToSlf4j1Test implements RewriteTest {
     }
 
     @Test
+    void objectAsMessage() {
+        //language=java
+        rewriteRun(
+          // ChangeMethodName and ChangeType keep `Log.fatal(Object)`'s parameter type, where SLF4J's `error` takes a `String`
+          spec -> spec.recipeQualityValidation(RecipeQualityValidation.builder().parserTypedTrees(false).build()),
+          java(
+            """
+              import org.apache.commons.logging.Log;
+
+              class Test {
+                  static void method(Log logger, StringBuilder text, int count, Exception e) {
+                      logger.info(text);
+                      logger.warn(count);
+                      logger.error(text, e);
+                      logger.fatal(text);
+                      logger.info("plain");
+                  }
+              }
+              """,
+            """
+              import org.slf4j.Logger;
+
+              class Test {
+                  static void method(Logger logger, StringBuilder text, int count, Exception e) {
+                      logger.info("{}", text);
+                      logger.warn("{}", count);
+                      logger.error("{}", text, e);
+                      logger.error("{}", text);
+                      logger.info("plain");
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void changeLombokLogAnnotation() {
         //language=java
         rewriteRun(

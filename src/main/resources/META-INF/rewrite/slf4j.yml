@@ -225,6 +225,8 @@ recipeList:
   - org.openrewrite.java.ChangeType:
       oldFullyQualifiedTypeName: org.apache.commons.logging.Log
       newFullyQualifiedTypeName: org.slf4j.Logger
+  # SLF4J has no method that takes an object as the message
+  - org.openrewrite.java.logging.slf4j.ParameterizedLogging
   - org.openrewrite.java.dependencies.ChangeDependency:
      oldGroupId: commons-logging
      oldArtifactId: commons-logging
