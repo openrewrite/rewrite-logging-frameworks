@@ -77,31 +77,30 @@ public class Log4jLayoutToLogback extends Recipe {
 
                         // should be covered by maybeAddImport, todo
                         doAfterVisit(new AddImport<>("ch.qos.logback.core.LayoutBase", null, false));
-                    }
 
-                    cd = cd.withBody(cd.getBody().withStatements(ListUtils.map(cd.getBody().getStatements(), statement -> {
-                        if (statement instanceof J.MethodDeclaration) {
-                            J.MethodDeclaration method = (J.MethodDeclaration) statement;
-                            if ("ignoresThrowable".equals(method.getSimpleName())) {
-                                return null;
-                            }
-                            if ("activateOptions".equals(method.getSimpleName())) {
-                                if (method.getBody() != null && method.getBody().getStatements().isEmpty()) {
+                        cd = cd.withBody(cd.getBody().withStatements(ListUtils.map(cd.getBody().getStatements(), statement -> {
+                            if (statement instanceof J.MethodDeclaration) {
+                                J.MethodDeclaration method = (J.MethodDeclaration) statement;
+                                if ("ignoresThrowable".equals(method.getSimpleName())) {
                                     return null;
                                 }
-                                J.ClassDeclaration enclosingClass = getCursor().firstEnclosing(J.ClassDeclaration.class);
-                                assert enclosingClass != null;
-                                doAfterVisit(new ImplementInterface<>(enclosingClass, "ch.qos.logback.core.spi.LifeCycle"));
-                                J.MethodDeclaration m = method.withName(method.getName().withSimpleName("start"));
-                                if (method.getMethodType() != null) {
-                                    m = m.withMethodType(requireNonNull(m.getMethodType()).withName("start"));
+                                if ("activateOptions".equals(method.getSimpleName())) {
+                                    if (method.getBody() != null && method.getBody().getStatements().isEmpty()) {
+                                        return null;
+                                    }
+                                    J.ClassDeclaration enclosingClass = getCursor().firstEnclosing(J.ClassDeclaration.class);
+                                    assert enclosingClass != null;
+                                    doAfterVisit(new ImplementInterface<>(enclosingClass, "ch.qos.logback.core.spi.LifeCycle"));
+                                    J.MethodDeclaration m = method.withName(method.getName().withSimpleName("start"));
+                                    if (method.getMethodType() != null) {
+                                        m = m.withMethodType(requireNonNull(m.getMethodType()).withName("start"));
+                                    }
+                                    return m;
                                 }
-                                return m;
                             }
-                        }
-                        return statement;
-                    })));
-
+                            return statement;
+                        })));
+                    }
                 }
 
                 return cd;
