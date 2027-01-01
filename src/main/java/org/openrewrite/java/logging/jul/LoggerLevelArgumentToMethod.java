@@ -17,6 +17,7 @@ package org.openrewrite.java.logging.jul;
 
 import com.google.errorprone.refaster.annotation.AfterTemplate;
 import com.google.errorprone.refaster.annotation.BeforeTemplate;
+import org.openrewrite.java.template.NotMatches;
 import org.openrewrite.java.template.RecipeDescriptor;
 
 import java.util.function.Supplier;
@@ -34,7 +35,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelFinestToMethod {
         @BeforeTemplate
-        void before(Logger logger, String message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, String message) {
             logger.log(Level.FINEST, message);
         }
 
@@ -50,7 +51,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelFinestSupplierToMethod {
         @BeforeTemplate
-        void before(Logger logger, Supplier<String> message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, Supplier<String> message) {
             logger.log(Level.FINEST, message);
         }
 
@@ -66,7 +67,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelFinerToMethod {
         @BeforeTemplate
-        void before(Logger logger, String message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, String message) {
             logger.log(Level.FINER, message);
         }
 
@@ -83,7 +84,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelFinerSupplierToMethod {
         @BeforeTemplate
-        void before(Logger logger, Supplier<String> message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, Supplier<String> message) {
             logger.log(Level.FINER, message);
         }
 
@@ -99,7 +100,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelFineToMethod {
         @BeforeTemplate
-        void before(Logger logger, String message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, String message) {
             logger.log(Level.FINE, message);
         }
 
@@ -115,7 +116,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelFineSupplierToMethod {
         @BeforeTemplate
-        void before(Logger logger, Supplier<String> message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, Supplier<String> message) {
             logger.log(Level.FINE, message);
         }
 
@@ -131,7 +132,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelInfoToMethod {
         @BeforeTemplate
-        void before(Logger logger, String message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, String message) {
             logger.log(Level.INFO, message);
         }
 
@@ -147,7 +148,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelInfoSupplierToMethod {
         @BeforeTemplate
-        void before(Logger logger, Supplier<String> message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, Supplier<String> message) {
             logger.log(Level.INFO, message);
         }
 
@@ -163,7 +164,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelWarningToMethod {
         @BeforeTemplate
-        void before(Logger logger, String message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, String message) {
             logger.log(Level.WARNING, message);
         }
 
@@ -179,7 +180,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelWarningSupplierToMethod {
         @BeforeTemplate
-        void before(Logger logger, Supplier<String> message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, Supplier<String> message) {
             logger.log(Level.WARNING, message);
         }
 
@@ -195,7 +196,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelSevereToMethod {
         @BeforeTemplate
-        void before(Logger logger, String message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, String message) {
             logger.log(Level.SEVERE, message);
         }
 
@@ -211,7 +212,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelSevereSupplierToMethod {
         @BeforeTemplate
-        void before(Logger logger, Supplier<String> message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, Supplier<String> message) {
             logger.log(Level.SEVERE, message);
         }
 
@@ -227,7 +228,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelConfigToMethod {
         @BeforeTemplate
-        void before(Logger logger, String message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, String message) {
             logger.log(Level.CONFIG, message);
         }
 
@@ -243,7 +244,7 @@ public class LoggerLevelArgumentToMethod {
     )
     public static class LogLevelConfigSupplierToMethod {
         @BeforeTemplate
-        void before(Logger logger, Supplier<String> message) {
+        void before(@NotMatches(OverridesLevelMethod.class) Logger logger, Supplier<String> message) {
             logger.log(Level.CONFIG, message);
         }
 

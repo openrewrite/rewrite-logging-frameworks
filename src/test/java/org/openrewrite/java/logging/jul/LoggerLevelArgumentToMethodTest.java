@@ -131,4 +131,98 @@ class LoggerLevelArgumentToMethodTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepLogInsideOverrideOfLevelMethod() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import java.util.logging.Level;
+              import java.util.logging.Logger;
+
+              class PrefixLogger extends Logger {
+                  PrefixLogger() {
+                      super("prefix", null);
+                  }
+
+                  @Override
+                  public void info(String message) {
+                      this.log(Level.INFO, "prefix " + message);
+                  }
+              }
+
+              class Test {
+                  void test(PrefixLogger logger) {
+                      logger.log(Level.INFO, "message");
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void keepLogOnSuper() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import java.util.logging.Level;
+              import java.util.logging.Logger;
+
+              class InfoLogger extends Logger {
+                  InfoLogger() {
+                      super("info", null);
+                  }
+
+                  @Override
+                  public void log(Level level, String message) {
+                      super.log(Level.INFO, message);
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
+    void replaceOnSubclassThatInheritsLevelMethods() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import java.util.logging.Level;
+              import java.util.logging.Logger;
+
+              class NamedLogger extends Logger {
+                  NamedLogger() {
+                      super("named", null);
+                  }
+              }
+
+              class Test {
+                  void test(NamedLogger logger) {
+                      logger.log(Level.INFO, "message");
+                  }
+              }
+              """,
+            """
+              import java.util.logging.Logger;
+
+              class NamedLogger extends Logger {
+                  NamedLogger() {
+                      super("named", null);
+                  }
+              }
+
+              class Test {
+                  void test(NamedLogger logger) {
+                      logger.info("message");
+                  }
+              }
+              """
+          )
+        );
+    }
 }
