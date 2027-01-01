@@ -36,7 +36,7 @@ public class Log4jLayoutToLogback extends Recipe {
     final String description = "Migrates custom Log4j 2.x Layout components to `logback-classic`. This recipe operates on the following assumptions: " +
             "1. A logback-classic layout must extend the `LayoutBase<ILoggingEvent>` class. " +
             "2. log4j's `format()` is renamed to `doLayout()` in a logback-classic layout. " +
-            "3. LoggingEvent `getRenderedMessage()` is converted to LoggingEvent `getMessage()`. " +
+            "3. LoggingEvent `getRenderedMessage()` is converted to ILoggingEvent `getFormattedMessage()`. " +
             "4. The log4j ignoresThrowable() method is not needed and has no equivalent in logback-classic. " +
             "5. The activateOptions() method merits further discussion. In log4j, a layout will have its activateOptions() method invoked by log4j configurators, that is PropertyConfigurator or DOMConfigurator just after all the options of the layout have been set. Thus, the layout will have an opportunity to check that its options are coherent and if so, proceed to fully initialize itself. " +
             "6. In logback-classic, layouts must implement the LifeCycle interface which includes a method called start(). The start() method is the equivalent of log4j's activateOptions() method. " +
@@ -51,7 +51,7 @@ public class Log4jLayoutToLogback extends Recipe {
             @Override
             public J.CompilationUnit visitCompilationUnit(J.CompilationUnit cu, ExecutionContext ctx) {
                 doAfterVisit(new ChangeMethodName("org.apache.log4j.Layout format(..)", "doLayout", true, null).getVisitor());
-                doAfterVisit(new ChangeMethodName("org.apache.log4j.spi.LoggingEvent getRenderedMessage()", "getMessage", true, null).getVisitor());
+                doAfterVisit(new ChangeMethodName("org.apache.log4j.spi.LoggingEvent getRenderedMessage()", "getFormattedMessage", true, null).getVisitor());
                 return super.visitCompilationUnit(cu, ctx);
             }
 

@@ -77,7 +77,7 @@ class Log4jLayoutToLogbackTest implements RewriteTest {
 
                   @Override
                   public String doLayout(ILoggingEvent event) {
-                      return event.getMessage();
+                      return event.getFormattedMessage();
                   }
               }
               """
@@ -124,7 +124,7 @@ class Log4jLayoutToLogbackTest implements RewriteTest {
 
                   @Override
                   public String doLayout(ILoggingEvent event) {
-                      return event.getMessage();
+                      return event.getFormattedMessage();
                   }
               }
               """
