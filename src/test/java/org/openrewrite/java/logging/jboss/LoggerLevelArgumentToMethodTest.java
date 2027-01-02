@@ -256,6 +256,27 @@ class LoggerLevelArgumentToMethodTest implements RewriteTest {
     }
 
     @Test
+    void noChangeIfLevelIsReadThroughACall() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.jboss.logging.Logger;
+
+              abstract class Test {
+                  abstract Logger.Level next();
+
+                  void test(Logger logger, String msg) {
+                      logger.log(next().INFO, msg);
+                      logger.log("fqcn", next().INFO, msg, new Exception());
+                  }
+              }
+              """
+          )
+        );
+    }
+
+    @Test
     void noChangeIfLevelIsAnotherField() {
         rewriteRun(
           //language=java

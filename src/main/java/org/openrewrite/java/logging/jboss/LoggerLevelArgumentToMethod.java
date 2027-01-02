@@ -160,10 +160,18 @@ public class LoggerLevelArgumentToMethod extends Recipe {
                     String extractLogLevelName(Expression expression) {
                         if (expression instanceof J.Identifier) {
                             return extractLogLevelName((J.Identifier) expression);
-                        } else if (expression instanceof J.FieldAccess) {
+                        } else if (expression instanceof J.FieldAccess && isName(((J.FieldAccess) expression).getTarget())) {
                             return extractLogLevelName(((J.FieldAccess) expression).getName());
                         }
                         return null;
+                    }
+
+                    /**
+                     * `level().INFO` is the constant `INFO` too, and it calls `level()`.
+                     */
+                    private boolean isName(Expression expression) {
+                        return expression instanceof J.Identifier ||
+                               expression instanceof J.FieldAccess && isName(((J.FieldAccess) expression).getTarget());
                     }
 
                     // Another field that holds a level doesn't name a method of the logger
