@@ -311,7 +311,7 @@ displayName: Upgrade to the latest Log4j 2.x
 description: |-
   Brings a project on Log4j 1.x or 2.x to the latest Log4j 2.x. A repository on Log4j 1.x is migrated to the Log4j 2.x
   API first. Then the Log4j 2.x dependencies are upgraded, replacing or pinning the modules that are no longer released,
-  and the Log4j API methods deprecated in favor of others are inlined in the modules that use Log4j 2.18 or later.
+  and the Log4j API methods deprecated in favor of others are inlined in the modules that use Log4j 2.22 or later.
 preconditions:
   - org.openrewrite.Singleton
 tags:
@@ -327,9 +327,10 @@ type: specs.openrewrite.org/v1beta/recipe
 name: org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsWhereAvailable
 displayName: Inline deprecated Log4j API methods where their replacements exist
 description: >-
-  Inlines the Log4j API methods deprecated in favor of others, in the modules that use `log4j-api` 2.18 or later.
-  Some replacements, such as the `StructuredDataId` constructors that take a `String` enterprise number, only exist from
-  Log4j 2.18 on, so a module whose Log4j was not raised, for example because it comes in transitively, is left alone.
+  Inlines the Log4j API methods deprecated in favor of others, in the modules that use `log4j-api` 2.22 or later.
+  Log4j marks these methods for inlining from 2.22 on. Before that a class could override `StructuredDataId.makeId`, and
+  some replacements don't exist or do something else. So a module whose Log4j was not raised, for example because it
+  comes in transitively, is left alone.
 tags:
   - logging
   - log4j
@@ -339,7 +340,7 @@ preconditions:
   - org.openrewrite.java.dependencies.search.ModuleHasDependency:
       groupIdPattern: org.apache.logging.log4j
       artifactIdPattern: log4j-api
-      version: '[2.18.0,)'
+      version: '[2.22.0,)'
 recipeList:
   - org.apache.logging.log4j.InlineLog4jApiMethods
 

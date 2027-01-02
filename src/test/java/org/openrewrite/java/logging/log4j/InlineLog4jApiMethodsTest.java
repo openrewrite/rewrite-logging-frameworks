@@ -17,6 +17,8 @@ package org.openrewrite.java.logging.log4j;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.openrewrite.DocumentExample;
 import org.openrewrite.InMemoryExecutionContext;
 import org.openrewrite.java.JavaParser;
@@ -37,8 +39,12 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
           .parser(JavaParser.fromJavaVersion().classpathFromResources(new InMemoryExecutionContext(), "log4j-api-2"));
     }
 
-    // Some replacements only exist from Log4j 2.18 on, so each case runs in a module that uses a later `log4j-api`
+    // Some replacements only exist from Log4j 2.18 on, so most cases run in a module that uses a later `log4j-api`
     private static SourceSpecs log4jApiProject(SourceSpecs... sources) {
+        return log4jApiProject("2.26.0", sources);
+    }
+
+    private static SourceSpecs log4jApiProject(String version, SourceSpecs... sources) {
         return mavenProject("app",
           srcMainJava(sources),
           //language=xml
@@ -52,11 +58,11 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
                       <dependency>
                           <groupId>org.apache.logging.log4j</groupId>
                           <artifactId>log4j-api</artifactId>
-                          <version>2.26.0</version>
+                          <version>%s</version>
                       </dependency>
                   </dependencies>
               </project>
-              """
+              """.formatted(version)
           )
         );
     }
@@ -282,5 +288,57 @@ class InlineLog4jApiMethodsTest implements RewriteTest {
               )
             );
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2.18.0", "2.21.1"})
+    void keepWhereLog4jDoesNotMarkTheMethodsForInlining(String version) {
+        rewriteRun(
+          spec -> spec.recipeFromResources("org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsWhereAvailable"),
+          log4jApiProject(version,
+            //language=java
+            java(
+              """
+                import org.apache.logging.log4j.message.StructuredDataId;
+
+                class Test {
+                    StructuredDataId make(StructuredDataId id) {
+                        return id.makeId("origin", 32473);
+                    }
+                }
+                """
+            )
+          )
+        );
+    }
+
+    @Test
+    void inlineFromTheFirstReleaseThatMarksTheMethods() {
+        rewriteRun(
+          spec -> spec.recipeFromResources("org.openrewrite.java.logging.log4j.InlineLog4jApiMethodsWhereAvailable"),
+          log4jApiProject("2.22.0",
+            //language=java
+            java(
+              """
+                import org.apache.logging.log4j.message.StructuredDataId;
+
+                class Test {
+                    StructuredDataId make(StructuredDataId id) {
+                        return id.makeId("origin", 32473);
+                    }
+                }
+                """,
+              """
+                import org.apache.logging.log4j.message.StructuredDataId;
+
+                class Test {
+                    StructuredDataId make(StructuredDataId id) {
+                        return id.makeId("origin", String.valueOf(32473));
+                    }
+                }
+                """
+            )
+          )
+        );
     }
 }
