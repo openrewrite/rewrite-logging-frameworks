@@ -21,16 +21,17 @@ import org.openrewrite.java.tree.J;
 import org.openrewrite.java.tree.JavaType;
 
 /**
- * An argument that can be evaluated before the others: reading a local variable, a parameter or `null` has no effect, and
- * no other method can change what it reads.
+ * An argument that can be evaluated before the others: reading a local variable or a parameter has no effect, and no other
+ * method can change what it reads. A literal `null` doesn't match, because `infov(null, "text", args)` is ambiguous: `null`
+ * can be the exception or the text.
  */
-public class LocalVariableOrNull implements Matcher<Expression> {
+public class LocalVariable implements Matcher<Expression> {
     @Override
     public boolean matches(Expression argument) {
         if (argument instanceof J.Identifier) {
             JavaType.Variable variable = ((J.Identifier) argument).getFieldType();
             return variable != null && variable.getOwner() instanceof JavaType.Method;
         }
-        return J.Literal.isLiteralValue(argument, null);
+        return false;
     }
 }

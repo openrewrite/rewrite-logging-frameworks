@@ -161,4 +161,22 @@ class FormattedArgumentsToVMethodTest implements RewriteTest {
           )
         );
     }
+
+    @Test
+    void keepNullAsTheException() {
+        rewriteRun(
+          //language=java
+          java(
+            """
+              import org.jboss.logging.Logger;
+
+              class Test {
+                  void test(Logger logger, Object[] args) {
+                      logger.warn((Object) "text {0}", args, null);
+                  }
+              }
+              """
+          )
+        );
+    }
 }
