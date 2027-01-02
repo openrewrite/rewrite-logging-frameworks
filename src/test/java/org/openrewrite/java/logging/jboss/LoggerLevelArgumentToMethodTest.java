@@ -268,7 +268,7 @@ class LoggerLevelArgumentToMethodTest implements RewriteTest {
 
                   void test(Logger logger, String msg) {
                       logger.log(next().INFO, msg);
-                      logger.log("fqcn", next().INFO, msg, new Exception());
+                      logger.log("fqcn", next().INFO, msg, new String[]{"a"}, null);
                   }
               }
               """
